@@ -28,6 +28,17 @@ Based on Prism Launcher **11.1.1**
 
 </div>
 
+## Download
+
+Every push to `main` is built automatically: open **[Actions → Build](https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/actions/workflows/build.yml)**,
+click the newest successful run and download from **Artifacts** at the bottom:
+
+- **Windows**: `BRTHRHD-Client-Windows-MSVC-Setup-…` (installer) or `…-Windows-MSVC-Portable-…` (zip, no install)
+- **Linux**: `BRTHRHD-Client-Linux-…AppImage` or `BRTHRHD-Client-Linux-Qt6-Portable-…` (tar.gz)
+- **macOS**: `BRTHRHD-Client-macOS-…`
+
+You need to be signed in to GitHub to download artifacts.
+
 ## ✨ Lobby & Party
 
 This fork adds a **game-menu style lobby** in front of the launcher — 3D player preview, a big *Play* button that asks
