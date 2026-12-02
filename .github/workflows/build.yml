@@ -6,6 +6,7 @@ concurrency:
 
 on:
   # BRTHRHD Client: build downloadable Windows / Linux / macOS packages on every push to main
+  # (find them under Actions -> Build -> latest run -> Artifacts)
   push:
     branches: [ main ]
     paths-ignore:
