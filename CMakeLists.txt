@@ -206,6 +206,9 @@ set(Launcher_IMGUR_CLIENT_ID "5b97b0713fba4a3" CACHE STRING "Client ID you can g
 # Discord Client ID
 set(Launcher_DISCORD_CLIENT_ID "1378362128125263882" CACHE STRING "Discord application ID")
 
+# Party server used by the lobby (friends, parties, world hosting). See party-server/README.md
+set(Launcher_PARTY_SERVER_URL "" CACHE STRING "Default party server URL for the lobby party features (empty = user configures it)")
+
 # Bug tracker URL
 set(Launcher_BUG_TRACKER_URL "https://github.com/FreesmTeam/FreesmLauncher/issues" CACHE STRING "URL for the bug tracker.")
 

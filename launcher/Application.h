@@ -65,6 +65,7 @@ class HttpMetaCache;
 class SettingsObject;
 class InstanceList;
 class AccountList;
+class PartyClient;
 class IconList;
 class QNetworkAccessManager;
 class JavaInstallList;
@@ -145,6 +146,9 @@ class Application : public QApplication {
     MCEditTool* mcedit() const { return m_mcedit.get(); }
 
     AccountList* accounts() const { return m_accounts.get(); }
+
+    /** Party / friends client used by the lobby (created on first use). */
+    PartyClient* party();
 
     Status status() const { return m_status; }
 
@@ -259,6 +263,7 @@ class Application : public QApplication {
 
     std::unique_ptr<ExternalUpdater> m_updater;
     std::unique_ptr<AccountList> m_accounts;
+    PartyClient* m_party = nullptr;
 
     std::unique_ptr<HttpMetaCache> m_metacache;
     std::unique_ptr<Meta::Index> m_metadataIndex;

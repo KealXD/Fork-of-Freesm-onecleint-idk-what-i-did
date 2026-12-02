@@ -156,6 +156,11 @@ class Config {
     QString DISCORD_CLIENT_ID;
 
     /**
+     * Default party server for the lobby's party/friends features (empty = users configure it themselves)
+     */
+    QString PARTY_SERVER_URL;
+
+    /**
      * Client ID you can get from Microsoft Identity Platform when you register an application
      */
     QString MSA_CLIENT_ID;

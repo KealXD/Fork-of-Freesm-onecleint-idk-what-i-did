@@ -881,6 +881,38 @@ SET(LAUNCHER_SOURCES
     ui/GuiUtil.cpp
     ui/MainWindow.h
     ui/MainWindow.cpp
+
+    # Lobby view (game-menu style home screen) and party / friends support
+    party/PartyTypes.h
+    party/PartyTypes.cpp
+    party/PartyClient.h
+    party/PartyClient.cpp
+    party/PartyTunnels.h
+    party/PartyTunnels.cpp
+    party/GameActivityMonitor.h
+    party/GameActivityMonitor.cpp
+    party/PlayerSkins.h
+    party/PlayerSkins.cpp
+    ui/lobby/LobbySettings.h
+    ui/lobby/LobbySettings.cpp
+    ui/lobby/LobbyBackground.h
+    ui/lobby/LobbyBackground.cpp
+    ui/lobby/LobbyUtils.h
+    ui/lobby/LobbyUtils.cpp
+    ui/lobby/LobbyWidget.h
+    ui/lobby/LobbyWidget.cpp
+    ui/lobby/LobbySidebar.h
+    ui/lobby/LobbySidebar.cpp
+    ui/lobby/LobbyToasts.h
+    ui/lobby/LobbyToasts.cpp
+    ui/lobby/PartyPanel.h
+    ui/lobby/PartyPanel.cpp
+    ui/lobby/PlayerModelWidget.h
+    ui/lobby/PlayerModelWidget.cpp
+    ui/lobby/InstancePickerDialog.h
+    ui/lobby/InstancePickerDialog.cpp
+    ui/pages/global/LobbyPage.h
+    ui/pages/global/LobbyPage.cpp
     ui/InstanceWindow.h
     ui/InstanceWindow.cpp
     ui/ViewLogWindow.h

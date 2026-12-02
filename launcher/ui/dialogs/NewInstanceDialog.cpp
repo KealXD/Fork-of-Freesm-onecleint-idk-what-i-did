@@ -334,3 +334,8 @@ void NewInstanceDialog::selectedPageChanged(BasePage* previous, BasePage* select
         nextPage->setSearchTerm(m_searchTerm);
     }
 }
+
+void NewInstanceDialog::selectPage(const QString& pageId)
+{
+    m_container->selectPage(pageId);
+}

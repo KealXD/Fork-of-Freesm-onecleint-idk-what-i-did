@@ -1,0 +1,609 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ *  Freesm Launcher - Minecraft Launcher
+ *  Lobby view settings
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, version 3.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#include "LobbyPage.h"
+
+#include <QCheckBox>
+#include <QColorDialog>
+#include <QComboBox>
+#include <QFileDialog>
+#include <QFontDatabase>
+#include <QFormLayout>
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QInputDialog>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QMessageBox>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QSlider>
+#include <QSpinBox>
+#include <QTabWidget>
+#include <QVBoxLayout>
+
+#include "Application.h"
+#include "FileSystem.h"
+#include "settings/SettingsObject.h"
+#include "ui/lobby/LobbySettings.h"
+#include "ui/lobby/LobbyUtils.h"
+
+namespace {
+SettingsObject* S()
+{
+    return APPLICATION->settings();
+}
+
+QWidget* scrollable(QWidget* content)
+{
+    auto scroll = new QScrollArea();
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidget(content);
+    return scroll;
+}
+}  // namespace
+
+LobbyPage::LobbyPage(QWidget* parent) : QWidget(parent)
+{
+    for (const auto& key : LobbySettings::keys())
+        m_snapshot.insert(QString::fromLatin1(key.name), S()->get(QString::fromLatin1(key.name)));
+
+    auto layout = new QVBoxLayout(this);
+    layout->setContentsMargins(0, 0, 0, 0);
+    auto intro = new QLabel(tr("Changes show up in the lobby straight away. Cancel puts everything back."), this);
+    intro->setWordWrap(true);
+    intro->setContentsMargins(6, 6, 6, 0);
+    layout->addWidget(intro);
+    auto tabs = new QTabWidget(this);
+    tabs->addTab(scrollable(buildAppearance()), tr("Appearance"));
+    tabs->addTab(scrollable(buildLayout()), tr("Layout"));
+    tabs->addTab(scrollable(buildLaunching()), tr("Play button && servers"));
+    tabs->addTab(scrollable(buildParty()), tr("Party && friends"));
+    layout->addWidget(tabs);
+    loadValues();
+}
+
+LobbyPage::~LobbyPage()
+{
+    if (m_applied)
+        return;
+    // cancelled: restore the values from when the page was opened
+    for (auto it = m_snapshot.cbegin(); it != m_snapshot.cend(); ++it) {
+        if (S()->get(it.key()) != it.value())
+            S()->set(it.key(), it.value());
+    }
+}
+
+bool LobbyPage::apply()
+{
+    if (m_partyUrl && m_partyUrl->text().trimmed() != S()->get("PartyServerUrl").toString())
+        S()->set("PartyServerUrl", m_partyUrl->text().trimmed());
+    m_applied = true;
+    return true;
+}
+
+void LobbyPage::loadValues()
+{
+    for (const auto& load : m_loaders)
+        load();
+    refreshFeaturedList();
+}
+
+// ------------------------------------------------------------------------------------------------ binding helpers
+
+QCheckBox* LobbyPage::check(const QString& text, const char* key)
+{
+    auto box = new QCheckBox(text);
+    const QString k = QString::fromLatin1(key);
+    m_loaders.append([box, k] {
+        QSignalBlocker b(box);
+        box->setChecked(S()->get(k).toBool());
+    });
+    connect(box, &QCheckBox::toggled, this, [k](bool on) { S()->set(k, on); });
+    return box;
+}
+
+QComboBox* LobbyPage::combo(const QList<QPair<QString, QString>>& items, const char* key)
+{
+    auto box = new QComboBox();
+    for (const auto& [label, value] : items)
+        box->addItem(label, value);
+    const QString k = QString::fromLatin1(key);
+    m_loaders.append([box, k] {
+        QSignalBlocker b(box);
+        box->setCurrentIndex(qMax(0, box->findData(S()->get(k).toString())));
+    });
+    connect(box, &QComboBox::currentIndexChanged, this, [box, k] { S()->set(k, box->currentData().toString()); });
+    return box;
+}
+
+QSlider* LobbyPage::slider(int min, int max, const char* key, QLabel* valueLabel, const QString& suffix)
+{
+    auto s = new QSlider(Qt::Horizontal);
+    s->setRange(min, max);
+    const QString k = QString::fromLatin1(key);
+    m_loaders.append([s, k, valueLabel, suffix] {
+        QSignalBlocker b(s);
+        s->setValue(S()->get(k).toInt());
+        valueLabel->setText(QString::number(s->value()) + suffix);
+    });
+    connect(s, &QSlider::valueChanged, this, [k, valueLabel, suffix](int v) {
+        valueLabel->setText(QString::number(v) + suffix);
+        S()->set(k, v);
+    });
+    return s;
+}
+
+void LobbyPage::setColorButton(QPushButton* button, const QString& color)
+{
+    const QColor c(color);
+    button->setText(c.name());
+    button->setStyleSheet(QString("QPushButton { background: %1; color: %2; border-radius: 4px; padding: 4px 14px; }")
+                              .arg(c.name(), c.lightness() > 150 ? "#111" : "#fff"));
+}
+
+// ------------------------------------------------------------------------------------------------ tabs
+
+QWidget* LobbyPage::buildAppearance()
+{
+    auto w = new QWidget();
+    auto v = new QVBoxLayout(w);
+
+    // presets
+    auto presetBox = new QGroupBox(tr("Theme presets"), w);
+    auto pl = new QHBoxLayout(presetBox);
+    m_preset = new QComboBox(presetBox);
+    for (const auto& p : LobbySettings::builtinPresets())
+        m_preset->addItem(p.name, p.id);
+    auto applyPreset = new QPushButton(tr("Apply"), presetBox);
+    auto importButton = new QPushButton(tr("Import…"), presetBox);
+    auto exportButton = new QPushButton(tr("Export…"), presetBox);
+    auto resetButton = new QPushButton(tr("Reset"), presetBox);
+    pl->addWidget(m_preset, 1);
+    pl->addWidget(applyPreset);
+    pl->addWidget(importButton);
+    pl->addWidget(exportButton);
+    pl->addWidget(resetButton);
+    v->addWidget(presetBox);
+    connect(applyPreset, &QPushButton::clicked, this, [this] {
+        for (const auto& p : LobbySettings::builtinPresets()) {
+            if (p.id == m_preset->currentData().toString())
+                LobbySettings::importAppearance(S(), p.values);
+        }
+        loadValues();
+    });
+    connect(resetButton, &QPushButton::clicked, this, [this] {
+        LobbySettings::resetAppearance(S());
+        loadValues();
+    });
+    connect(exportButton, &QPushButton::clicked, this, [this] {
+        const auto path = QFileDialog::getSaveFileName(this, tr("Export lobby theme"), "lobby-theme.json", tr("Lobby theme (*.json)"));
+        if (path.isEmpty())
+            return;
+        QJsonObject obj = LobbySettings::exportAppearance(S());
+        obj.insert("format", "freesm-lobby-theme-1");
+        try {
+            FS::write(path, QJsonDocument(obj).toJson());
+        } catch (const Exception& e) {
+            QMessageBox::warning(this, tr("Export failed"), e.cause());
+        }
+    });
+    connect(importButton, &QPushButton::clicked, this, [this] {
+        const auto path = QFileDialog::getOpenFileName(this, tr("Import lobby theme"), QString(), tr("Lobby theme (*.json)"));
+        if (path.isEmpty())
+            return;
+        QFile f(path);
+        if (!f.open(QIODevice::ReadOnly)) {
+            QMessageBox::warning(this, tr("Import failed"), f.errorString());
+            return;
+        }
+        const auto obj = QJsonDocument::fromJson(f.readAll()).object();
+        if (LobbySettings::importAppearance(S(), obj) == 0)
+            QMessageBox::warning(this, tr("Import failed"), tr("That file doesn't contain a lobby theme."));
+        loadValues();
+    });
+
+    // colours
+    auto colors = new QGroupBox(tr("Colours"), w);
+    auto cf = new QFormLayout(colors);
+    m_accent = new QPushButton(colors);
+    m_loaders.append([this] { setColorButton(m_accent, S()->get("LobbyAccentColor").toString()); });
+    connect(m_accent, &QPushButton::clicked, this, [this] {
+        const auto c = QColorDialog::getColor(QColor(S()->get("LobbyAccentColor").toString()), this, tr("Accent colour"));
+        if (c.isValid()) {
+            S()->set("LobbyAccentColor", c.name());
+            setColorButton(m_accent, c.name());
+        }
+    });
+    cf->addRow(tr("Accent colour:"), m_accent);
+    cf->addRow(tr("Colour scheme:"), combo({ { tr("Dark"), "dark" }, { tr("Light"), "light" } }, "LobbyColorScheme"));
+    cf->addRow(tr("Play button style:"), combo({ { tr("Gradient"), "gradient" }, { tr("Filled"), "filled" }, { tr("Outline"), "outline" } },
+                                               "LobbyLaunchButtonStyle"));
+    v->addWidget(colors);
+
+    // background
+    auto bg = new QGroupBox(tr("Background"), w);
+    auto bf = new QFormLayout(bg);
+    bf->addRow(tr("Background:"), combo({ { tr("Blocky landscape (tinted with the accent)"), "procedural" },
+                                          { tr("Image file"), "image" },
+                                          { tr("Latest screenshot of the selected instance"), "instance" },
+                                          { tr("Current cat pack"), "cat" },
+                                          { tr("Solid colour"), "solid" } },
+                                        "LobbyBackgroundMode"));
+    auto imageRow = new QHBoxLayout();
+    m_image = new QLineEdit(bg);
+    m_image->setPlaceholderText(tr("Path to a PNG or JPG"));
+    auto browse = new QPushButton(tr("Browse…"), bg);
+    imageRow->addWidget(m_image, 1);
+    imageRow->addWidget(browse);
+    bf->addRow(tr("Image:"), imageRow);
+    m_loaders.append([this] {
+        QSignalBlocker b(m_image);
+        m_image->setText(S()->get("LobbyBackgroundImage").toString());
+    });
+    connect(m_image, &QLineEdit::editingFinished, this, [this] { S()->set("LobbyBackgroundImage", m_image->text().trimmed()); });
+    connect(browse, &QPushButton::clicked, this, [this] {
+        const auto path =
+            QFileDialog::getOpenFileName(this, tr("Background image"), QString(), tr("Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif)"));
+        if (path.isEmpty())
+            return;
+        m_image->setText(path);
+        S()->set("LobbyBackgroundImage", path);
+        S()->set("LobbyBackgroundMode", "image");
+        loadValues();
+    });
+    bf->addRow(tr("Image fit:"), combo({ { tr("Fill (crop)"), "cover" },
+                                         { tr("Fit inside"), "contain" },
+                                         { tr("Stretch"), "stretch" },
+                                         { tr("Tile"), "tile" },
+                                         { tr("Centre"), "center" } },
+                                       "LobbyBackgroundFit"));
+    m_solid = new QPushButton(bg);
+    m_loaders.append([this] { setColorButton(m_solid, S()->get("LobbySolidColor").toString()); });
+    connect(m_solid, &QPushButton::clicked, this, [this] {
+        const auto c = QColorDialog::getColor(QColor(S()->get("LobbySolidColor").toString()), this, tr("Background colour"));
+        if (c.isValid()) {
+            S()->set("LobbySolidColor", c.name());
+            setColorButton(m_solid, c.name());
+        }
+    });
+    bf->addRow(tr("Solid colour:"), m_solid);
+    auto addSlider = [&](QFormLayout* form, const QString& label, int min, int max, const char* key, const QString& suffix) {
+        auto row = new QHBoxLayout();
+        auto value = new QLabel();
+        value->setMinimumWidth(44);
+        row->addWidget(slider(min, max, key, value, suffix), 1);
+        row->addWidget(value);
+        form->addRow(label, row);
+    };
+    addSlider(bf, tr("Darken:"), 0, 90, "LobbyBackgroundDim", "%");
+    addSlider(bf, tr("Blur:"), 0, 40, "LobbyBackgroundBlur", " px");
+    v->addWidget(bg);
+
+    // panels & text
+    auto panels = new QGroupBox(tr("Panels && text"), w);
+    auto pf = new QFormLayout(panels);
+    addSlider(pf, tr("Panel opacity:"), 0, 100, "LobbyPanelOpacity", "%");
+    addSlider(pf, tr("Corner roundness:"), 0, 28, "LobbyCornerRadius", " px");
+    addSlider(pf, tr("Text size:"), 70, 160, "LobbyFontScale", "%");
+    m_font = new QComboBox(panels);
+    m_font->addItem(tr("Default"), QString());
+    for (const auto& family : QFontDatabase::families())
+        m_font->addItem(family, family);
+    m_loaders.append([this] {
+        QSignalBlocker b(m_font);
+        m_font->setCurrentIndex(qMax(0, m_font->findData(S()->get("LobbyFontFamily").toString())));
+    });
+    connect(m_font, &QComboBox::currentIndexChanged, this, [this] { S()->set("LobbyFontFamily", m_font->currentData().toString()); });
+    pf->addRow(tr("Font:"), m_font);
+    v->addWidget(panels);
+
+    // custom QSS
+    auto advanced = new QGroupBox(tr("Advanced"), w);
+    auto af = new QVBoxLayout(advanced);
+    auto qssHelp = new QLabel(tr("Load your own Qt stylesheet on top of the lobby. Widgets are named #lobbyRoot, #lobbySidebar, "
+                                 "#lobbyPartyPanel and #lobbyLaunchButton; cards have the property lobbyCard=\"true\"."),
+                              advanced);
+    qssHelp->setWordWrap(true);
+    auto qssRow = new QHBoxLayout();
+    m_qss = new QLineEdit(advanced);
+    m_qss->setPlaceholderText(tr("No custom stylesheet"));
+    auto qssBrowse = new QPushButton(tr("Browse…"), advanced);
+    auto qssClear = new QPushButton(tr("Clear"), advanced);
+    qssRow->addWidget(m_qss, 1);
+    qssRow->addWidget(qssBrowse);
+    qssRow->addWidget(qssClear);
+    af->addWidget(qssHelp);
+    af->addLayout(qssRow);
+    v->addWidget(advanced);
+    m_loaders.append([this] {
+        QSignalBlocker b(m_qss);
+        m_qss->setText(S()->get("LobbyCustomQss").toString());
+    });
+    connect(m_qss, &QLineEdit::editingFinished, this, [this] { S()->set("LobbyCustomQss", m_qss->text().trimmed()); });
+    connect(qssBrowse, &QPushButton::clicked, this, [this] {
+        const auto path = QFileDialog::getOpenFileName(this, tr("Lobby stylesheet"), QString(), tr("Qt stylesheets (*.qss *.css)"));
+        if (!path.isEmpty()) {
+            m_qss->setText(path);
+            S()->set("LobbyCustomQss", path);
+        }
+    });
+    connect(qssClear, &QPushButton::clicked, this, [this] {
+        m_qss->clear();
+        S()->set("LobbyCustomQss", QString());
+    });
+
+    v->addStretch(1);
+    return w;
+}
+
+QWidget* LobbyPage::buildLayout()
+{
+    auto w = new QWidget();
+    auto v = new QVBoxLayout(w);
+
+    auto general = new QGroupBox(tr("General"), w);
+    auto gl = new QVBoxLayout(general);
+    gl->addWidget(check(tr("Open the launcher in the lobby (otherwise the classic instance grid)"), "LobbyEnabled"));
+    v->addWidget(general);
+
+    auto sidebar = new QGroupBox(tr("Side menu"), w);
+    auto sf = new QFormLayout(sidebar);
+    sf->addRow(check(tr("Show the side menu"), "LobbySidebarVisible"));
+    sf->addRow(check(tr("Compact (icons only)"), "LobbySidebarCompact"));
+    sf->addRow(tr("Position:"), combo({ { tr("Left"), "left" }, { tr("Right"), "right" } }, "LobbySidebarPosition"));
+    auto sectionsLabel = new QLabel(tr("Sections:"), sidebar);
+    auto sectionsBox = new QWidget(sidebar);
+    auto sectionsLayout = new QHBoxLayout(sectionsBox);
+    sectionsLayout->setContentsMargins(0, 0, 0, 0);
+    for (const auto& id : LobbySettings::sidebarSections()) {
+        auto box = new QCheckBox(LobbySettings::sidebarSectionTitle(id), sectionsBox);
+        sectionsLayout->addWidget(box);
+        m_loaders.append([box, id] {
+            QSignalBlocker b(box);
+            box->setChecked(!S()->get("LobbySidebarHiddenSections").toString().split(',', Qt::SkipEmptyParts).contains(id));
+        });
+        connect(box, &QCheckBox::toggled, this, [id](bool on) {
+            auto hidden = S()->get("LobbySidebarHiddenSections").toString().split(',', Qt::SkipEmptyParts);
+            hidden.removeAll(id);
+            if (!on)
+                hidden.append(id);
+            S()->set("LobbySidebarHiddenSections", hidden.join(','));
+        });
+    }
+    sectionsLayout->addStretch(1);
+    sf->addRow(sectionsLabel, sectionsBox);
+    v->addWidget(sidebar);
+
+    auto social = new QGroupBox(tr("Party panel"), w);
+    auto pf = new QFormLayout(social);
+    pf->addRow(check(tr("Show the party && friends panel"), "LobbyPartyPanelVisible"));
+    pf->addRow(tr("Position:"), combo({ { tr("Right"), "right" }, { tr("Left"), "left" } }, "LobbyPartyPanelPosition"));
+    v->addWidget(social);
+
+    auto show = new QGroupBox(tr("Show in the lobby"), w);
+    auto sl = new QVBoxLayout(show);
+    sl->addWidget(check(tr("3D player model"), "LobbyShowPlayerModel"));
+    sl->addWidget(check(tr("Animate the player model"), "LobbyAnimatePlayerModel"));
+    sl->addWidget(check(tr("Greeting"), "LobbyShowGreeting"));
+    sl->addWidget(check(tr("Selected instance details"), "LobbyShowInstanceDetails"));
+    sl->addWidget(check(tr("Quick play servers"), "LobbyShowQuickPlay"));
+    sl->addWidget(check(tr("News headline"), "LobbyShowNews"));
+    v->addWidget(show);
+
+    v->addStretch(1);
+    return w;
+}
+
+QWidget* LobbyPage::buildLaunching()
+{
+    auto w = new QWidget();
+    auto v = new QVBoxLayout(w);
+
+    auto play = new QGroupBox(tr("Play button"), w);
+    auto pf = new QFormLayout(play);
+    auto text = new QLineEdit(play);
+    text->setPlaceholderText(tr("PLAY"));
+    text->setMaxLength(24);
+    m_loaders.append([text] {
+        QSignalBlocker b(text);
+        text->setText(S()->get("LobbyLaunchButtonText").toString());
+    });
+    connect(text, &QLineEdit::textChanged, this, [](const QString& t) { S()->set("LobbyLaunchButtonText", t); });
+    pf->addRow(tr("Button text:"), text);
+    pf->addRow(tr("When pressed:"),
+               combo({ { tr("Ask which instance to launch"), "ask" }, { tr("Launch the selected instance right away"), "selected" } },
+                     "LobbyLaunchBehavior"));
+    v->addWidget(play);
+
+    auto servers = new QGroupBox(tr("Favourite servers (Quick Play)"), w);
+    auto sl = new QVBoxLayout(servers);
+    m_featured = new QListWidget(servers);
+    m_featured->setMinimumHeight(140);
+    auto buttons = new QHBoxLayout();
+    auto add = new QPushButton(tr("Add…"), servers);
+    auto edit = new QPushButton(tr("Edit…"), servers);
+    auto remove = new QPushButton(tr("Remove"), servers);
+    auto clearRecent = new QPushButton(tr("Clear recent servers"), servers);
+    buttons->addWidget(add);
+    buttons->addWidget(edit);
+    buttons->addWidget(remove);
+    buttons->addStretch(1);
+    buttons->addWidget(clearRecent);
+    sl->addWidget(m_featured);
+    sl->addLayout(buttons);
+    v->addWidget(servers);
+
+    auto askServer = [this](LobbyUtils::ServerEntry& entry) {
+        bool ok = false;
+        const auto name = QInputDialog::getText(this, tr("Favourite server"), tr("Name:"), QLineEdit::Normal, entry.name, &ok);
+        if (!ok)
+            return false;
+        const auto address = QInputDialog::getText(this, tr("Favourite server"), tr("Address:"), QLineEdit::Normal, entry.address, &ok);
+        if (!ok || address.trimmed().isEmpty())
+            return false;
+        entry.address = address.trimmed();
+        entry.name = name.trimmed().isEmpty() ? entry.address : name.trimmed();
+        return true;
+    };
+    connect(add, &QPushButton::clicked, this, [this, askServer] {
+        LobbyUtils::ServerEntry e;
+        if (!askServer(e))
+            return;
+        auto list = LobbyUtils::featuredServers();
+        list.append(e);
+        LobbyUtils::saveFeaturedServers(list);
+        refreshFeaturedList();
+    });
+    connect(edit, &QPushButton::clicked, this, [this, askServer] {
+        const int row = m_featured->currentRow();
+        auto list = LobbyUtils::featuredServers();
+        if (row < 0 || row >= list.size())
+            return;
+        if (!askServer(list[row]))
+            return;
+        LobbyUtils::saveFeaturedServers(list);
+        refreshFeaturedList();
+    });
+    connect(remove, &QPushButton::clicked, this, [this] {
+        const int row = m_featured->currentRow();
+        auto list = LobbyUtils::featuredServers();
+        if (row < 0 || row >= list.size())
+            return;
+        list.removeAt(row);
+        LobbyUtils::saveFeaturedServers(list);
+        refreshFeaturedList();
+    });
+    connect(clearRecent, &QPushButton::clicked, this, [] { S()->set("LobbyRecentServers", "[]"); });
+
+    v->addStretch(1);
+    return w;
+}
+
+void LobbyPage::refreshFeaturedList()
+{
+    if (!m_featured)
+        return;
+    m_featured->clear();
+    for (const auto& s : LobbyUtils::featuredServers())
+        m_featured->addItem(s.name == s.address ? s.address : QString("%1 — %2").arg(s.name, s.address));
+}
+
+QWidget* LobbyPage::buildParty()
+{
+    auto w = new QWidget();
+    auto v = new QVBoxLayout(w);
+
+    auto about = new QLabel(tr("Parties, friends, \"join friend\" and world sharing go through a small party server. "
+                               "It checks who you are with your account's own login service (Ely.by, Microsoft or an "
+                               "authlib-injector server) — your password and tokens never reach it. "
+                               "You can host one yourself: see <i>party-server/README.md</i> in the launcher's source."),
+                            w);
+    about->setWordWrap(true);
+    v->addWidget(about);
+
+    auto server = new QGroupBox(tr("Party server"), w);
+    auto sf = new QFormLayout(server);
+    auto urlRow = new QHBoxLayout();
+    m_partyUrl = new QLineEdit(server);
+    m_partyUrl->setPlaceholderText(tr("https://party.example.com"));
+    auto test = new QPushButton(tr("Test"), server);
+    urlRow->addWidget(m_partyUrl, 1);
+    urlRow->addWidget(test);
+    sf->addRow(tr("Address:"), urlRow);
+    m_partyTest = new QLabel(server);
+    m_partyTest->setWordWrap(true);
+    sf->addRow(QString(), m_partyTest);
+    sf->addRow(check(tr("Connect automatically when the launcher starts"), "PartyAutoConnect"));
+    m_loaders.append([this] {
+        QSignalBlocker b(m_partyUrl);
+        m_partyUrl->setText(S()->get("PartyServerUrl").toString());
+    });
+    connect(m_partyUrl, &QLineEdit::editingFinished, this, [this] {
+        if (m_partyUrl->text().trimmed() != S()->get("PartyServerUrl").toString())
+            S()->set("PartyServerUrl", m_partyUrl->text().trimmed());
+    });
+    connect(test, &QPushButton::clicked, this, &LobbyPage::testPartyServer);
+    v->addWidget(server);
+
+    auto privacy = new QGroupBox(tr("Privacy && joining"), w);
+    auto pf = new QFormLayout(privacy);
+    pf->addRow(check(tr("Show friends which server I'm on (party members always see it)"), "PartyShareServer"));
+    pf->addRow(tr("Who can join my LAN world:"), combo({ { tr("Friends and party members"), "friends" },
+                                                         { tr("Only party members"), "party" },
+                                                         { tr("Nobody (don't share)"), "nobody" } },
+                                                       "PartyWorldAccess"));
+    auto lanHelp = new QLabel(tr("When you use “Open to LAN” in game, the launcher shares the world through the party server, so "
+                                 "friends can join without port forwarding."),
+                              privacy);
+    lanHelp->setWordWrap(true);
+    pf->addRow(lanHelp);
+    v->addWidget(privacy);
+
+    auto follow = new QGroupBox(tr("Playing together"), w);
+    auto ff = new QFormLayout(follow);
+    ff->addRow(
+        tr("When my party leader starts a game:"),
+        combo({ { tr("Ask me"), "ask" }, { tr("Launch automatically (matching instance)"), "auto" }, { tr("Only notify me"), "ignore" } },
+              "PartyFollowLeader"));
+    ff->addRow(check(tr("Show pop-up notifications for invites, requests and joins"), "PartyShowToasts"));
+    v->addWidget(follow);
+
+    v->addStretch(1);
+    return w;
+}
+
+void LobbyPage::testPartyServer()
+{
+    auto text = m_partyUrl->text().trimmed();
+    if (text.isEmpty()) {
+        m_partyTest->setText(tr("Enter an address first."));
+        return;
+    }
+    if (!text.contains("://"))
+        text.prepend("https://");
+    while (text.endsWith('/'))
+        text.chop(1);
+    QNetworkRequest request(QUrl(text + "/api/v1/info"));
+    request.setHeader(QNetworkRequest::UserAgentHeader, APPLICATION->getUserAgent());
+    request.setTransferTimeout(10000);
+    m_partyTest->setText(tr("Testing…"));
+    auto reply = APPLICATION->network()->get(request);
+    connect(reply, &QNetworkReply::finished, this, [this, reply] {
+        reply->deleteLater();
+        const auto obj = QJsonDocument::fromJson(reply->readAll()).object();
+        if (reply->error() != QNetworkReply::NoError || !obj.contains("providers")) {
+            m_partyTest->setText(tr("✗ Not a party server, or unreachable: %1").arg(reply->errorString()));
+            return;
+        }
+        QStringList providers;
+        for (const auto& p : obj.value("providers").toArray())
+            providers << p.toObject().value("name").toString();
+        if (obj.value("allowOffline").toBool())
+            providers << tr("offline accounts");
+        const bool relay = obj.value("relay").toObject().value("enabled").toBool();
+        m_partyTest->setText(tr("✓ %1 — accepts %2. World sharing is %3.")
+                                 .arg(obj.value("name").toString(), providers.join(", "), relay ? tr("on") : tr("off")));
+    });
+}

@@ -61,12 +61,14 @@
 #include <QInputDialog>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMainWindow>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QProgressDialog>
 #include <QShortcut>
+#include <QStackedWidget>
 #include <QStatusBar>
 #include <QToolBar>
 #include <QToolButton>
@@ -108,6 +110,7 @@
 #include "ui/instanceview/InstanceDelegate.h"
 #include "ui/instanceview/InstanceProxyModel.h"
 #include "ui/instanceview/InstanceView.h"
+#include "ui/lobby/LobbyWidget.h"
 #include "ui/themes/ITheme.h"
 #include "ui/themes/ThemeManager.h"
 #include "ui/widgets/LabeledToolButton.h"
@@ -425,6 +428,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
     }
 
     connect(ui->actionUndoTrashInstance, &QAction::triggered, this, &MainWindow::undoTrashInstance);
+
+    setupLobby();
 
     setSelectedInstanceById(APPLICATION->settings()->get("SelectedInstance").toString());
 
@@ -810,6 +815,8 @@ void MainWindow::updateNewsLabel()
             newsLabel->setText(entries[0]->title);
             newsLabel->setEnabled(true);
             ui->actionMoreNews->setVisible(true);
+            if (m_lobby)
+                m_lobby->setNewsHeadline(entries[0]->title, true);
         } else {
             newsLabel->setText(tr("No news available."));
             newsLabel->setEnabled(false);
@@ -890,7 +897,7 @@ void MainWindow::on_actionCopyInstance_triggered()
     runModalTask(task.get());
 }
 
-void MainWindow::addInstance(const QString& url, const QMap<QString, QString>& extra_info)
+void MainWindow::addInstance(const QString& url, const QMap<QString, QString>& extra_info, const QString& page)
 {
     QString groupName;
     do {
@@ -911,6 +918,8 @@ void MainWindow::addInstance(const QString& url, const QMap<QString, QString>& e
     }
 
     NewInstanceDialog newInstDlg(groupName, url, extra_info, this);
+    if (!page.isEmpty())
+        newInstDlg.selectPage(page);
     if (!newInstDlg.exec())
         return;
 
@@ -1370,7 +1379,11 @@ void MainWindow::globalSettingsClosed()
     updateStatusCenter();
     // This needs to be done to prevent UI elements disappearing in the event the config is changed
     // but Prism Launcher exits abnormally, causing the window state to never be saved:
+    if (m_lobbyMode)
+        setLobbyBarsVisible(true);
     APPLICATION->settings()->set("MainWindowState", QString::fromUtf8(saveState().toBase64()));
+    if (m_lobbyMode)
+        setLobbyBarsVisible(false);
     update();
 }
 
@@ -1549,9 +1562,17 @@ void MainWindow::on_actionExportInstanceFlamePack_triggered()
 
 void MainWindow::on_actionRenameInstance_triggered()
 {
-    if (m_selectedInstance) {
-        view->edit(view->currentIndex());
+    if (!m_selectedInstance)
+        return;
+    if (m_lobbyMode) {
+        bool ok = false;
+        const auto name =
+            QInputDialog::getText(this, tr("Rename instance"), tr("New name:"), QLineEdit::Normal, m_selectedInstance->name(), &ok);
+        if (ok && !name.trimmed().isEmpty())
+            m_selectedInstance->setName(name.trimmed());
+        return;
     }
+    view->edit(view->currentIndex());
 }
 
 void MainWindow::on_actionViewSelectedInstFolder_triggered()
@@ -1564,6 +1585,9 @@ void MainWindow::on_actionViewSelectedInstFolder_triggered()
 
 void MainWindow::closeEvent(QCloseEvent* event)
 {
+    // the lobby hides the classic toolbars; store the classic layout, not the lobby one
+    if (m_lobbyMode)
+        setLobbyBarsVisible(true);
     // Save the window state and geometry.
     APPLICATION->settings()->set("MainWindowState", QString::fromUtf8(saveState().toBase64()));
     APPLICATION->settings()->set("MainWindowGeometry", QString::fromUtf8(saveGeometry().toBase64()));
@@ -1664,6 +1688,8 @@ void MainWindow::instanceChanged(const QModelIndex& current, [[maybe_unused]] co
         updateInstanceToolIcon(m_selectedInstance->iconKey());
 
         updateLaunchButton();
+        if (m_lobby)
+            m_lobby->setCurrentInstance(m_selectedInstance);
 
         APPLICATION->settings()->set("SelectedInstance", m_selectedInstance->id());
 
@@ -1702,6 +1728,9 @@ void MainWindow::selectionBad()
     updateLaunchButton();
     renameButton->setText(tr("Rename Instance"));
     updateInstanceToolIcon("grass");
+    ui->actionKillInstance->setEnabled(false);
+    if (m_lobby)
+        m_lobby->setCurrentInstance(nullptr);
 
     // ...and then see if we can enable the previously selected instance
     setSelectedInstanceById(APPLICATION->settings()->get("SelectedInstance").toString());
@@ -1768,4 +1797,141 @@ void MainWindow::refreshCurrentInstance()
 {
     auto current = view->selectionModel()->currentIndex();
     instanceChanged(current, current);
+}
+
+// ------------------------------------------------------------------------------------------------ lobby
+
+void MainWindow::setupLobby()
+{
+    // switch back from the classic grid
+    m_actionLobbyView = new QAction(QIcon::fromTheme("launch"), tr("Lobby"), this);
+    m_actionLobbyView->setToolTip(tr("Back to the lobby"));
+    m_actionLobbyView->setShortcut(QKeySequence(tr("Ctrl+L")));
+    connect(m_actionLobbyView, &QAction::triggered, this, [this] { setLobbyMode(true); });
+    ui->mainToolBar->insertAction(ui->actionAddInstance, m_actionLobbyView);
+    ui->viewMenu->addSeparator();
+    ui->viewMenu->addAction(m_actionLobbyView);
+
+    auto libraryView = new QAction(QIcon::fromTheme("viewfolder"), tr("Library (classic view)"), this);
+    libraryView->setToolTip(tr("The classic instance grid"));
+    connect(libraryView, &QAction::triggered, this, [this] { setLobbyMode(false); });
+
+    auto importInstance = new QAction(QIcon::fromTheme("viewfolder"), tr("Import instance…"), this);
+    importInstance->setToolTip(tr("Import a zip, .mrpack or CurseForge modpack"));
+    connect(importInstance, &QAction::triggered, this, [this] { addInstance(QString(), {}, "import"); });
+    auto browseModpacks = new QAction(QIcon::fromTheme("new"), tr("Browse modpacks…"), this);
+    browseModpacks->setToolTip(tr("Find modpacks on Modrinth, CurseForge, ATLauncher, FTB and Technic"));
+    connect(browseModpacks, &QAction::triggered, this, [this] { addInstance(QString(), {}, "modrinth"); });
+
+    LobbyActions actions;
+    actions.sidebar = {
+        { "instance", ui->actionKillInstance },
+        { "instance", ui->actionEditInstance },
+        { "instance", ui->actionRenameInstance },
+        { "instance", ui->actionChangeInstIcon },
+        { "instance", ui->actionChangeInstGroup },
+        { "instance", ui->actionViewSelectedInstFolder },
+        { "instance", ui->actionExportInstance },
+        { "instance", ui->actionCopyInstance },
+        { "instance", ui->actionCreateInstanceShortcut },
+        { "instance", ui->actionDeleteInstance },
+        { "instance", ui->actionUndoTrashInstance },
+        { "library", ui->actionAddInstance },
+        { "library", importInstance },
+        { "library", browseModpacks },
+        { "library", libraryView },
+        { "launcher", ui->actionSettings },
+        { "launcher", ui->actionManageAccounts },
+        { "launcher", ui->actionChangeTheme },
+        { "launcher", ui->actionCAT },
+        { "launcher", ui->actionCheckUpdate },
+        { "launcher", ui->actionViewLog },
+        { "launcher", ui->actionClearMetadata },
+        { "launcher", ui->actionAddToPATH },
+        { "folders", ui->actionViewLauncherRootFolder },
+        { "folders", ui->actionViewInstanceFolder },
+        { "folders", ui->actionViewCentralModsFolder },
+        { "folders", ui->actionViewSkinsFolder },
+        { "folders", ui->actionViewJavaFolder },
+        { "folders", ui->actionViewIconThemeFolder },
+        { "folders", ui->actionViewWidgetThemeFolder },
+        { "folders", ui->actionViewCatPackFolder },
+        { "folders", ui->actionViewIconsFolder },
+        { "folders", ui->actionViewLogsFolder },
+        { "help", ui->actionOpenWiki },
+        { "help", ui->actionReportBug },
+        { "help", ui->actionDISCORD },
+        { "help", ui->actionTELEGRAM },
+        { "help", ui->actionREDDIT },
+        { "help", ui->actionMoreNews },
+        { "help", ui->actionAbout },
+    };
+    actions.addInstance = ui->actionAddInstance;
+    actions.editInstance = ui->actionEditInstance;
+    actions.instanceFolder = ui->actionViewSelectedInstFolder;
+    actions.killInstance = ui->actionKillInstance;
+    actions.manageAccounts = ui->actionManageAccounts;
+    actions.moreNews = ui->actionMoreNews;
+    actions.settings = ui->actionSettings;
+    actions.browseModpacks = browseModpacks;
+
+    m_lobby = new LobbyWidget(actions, this);
+    connect(m_lobby, &LobbyWidget::selectInstanceRequested, this, [this](const QString& id) { setSelectedInstanceById(id); });
+    connect(m_lobby, &LobbyWidget::showLibraryRequested, this, [this] { setLobbyMode(false); });
+    updateNewsLabel();
+    // nothing selected yet: the lobby picks the most recently played instance unless a saved selection is restored next
+    ui->actionKillInstance->setEnabled(false);
+    m_lobby->setCurrentInstance(nullptr);
+
+    auto classic = takeCentralWidget();
+    m_centralStack = new QStackedWidget(this);
+    m_centralStack->addWidget(m_lobby);
+    m_centralStack->addWidget(classic);
+    setCentralWidget(m_centralStack);
+    m_centralStack->setCurrentWidget(APPLICATION->settings()->get("LobbyEnabled").toBool() ? static_cast<QWidget*>(m_lobby) : classic);
+}
+
+void MainWindow::showEvent(QShowEvent* event)
+{
+    // applied here (not in the constructor) because the saved window state is restored in between
+    if (!m_lobbyInitialized && m_lobby) {
+        m_lobbyInitialized = true;
+        setLobbyMode(APPLICATION->settings()->get("LobbyEnabled").toBool());
+    }
+    QMainWindow::showEvent(event);
+}
+
+void MainWindow::setLobbyBarsVisible(bool classicBarsVisible)
+{
+    if (classicBarsVisible) {
+        ui->mainToolBar->setVisible(m_classicBars.main);
+        ui->instanceToolBar->setVisible(m_classicBars.instance);
+        ui->newsToolBar->setVisible(m_classicBars.news);
+        statusBar()->setVisible(m_classicBars.status);
+    } else {
+        ui->mainToolBar->setVisible(false);
+        ui->instanceToolBar->setVisible(false);
+        ui->newsToolBar->setVisible(false);
+        statusBar()->setVisible(false);
+    }
+}
+
+void MainWindow::setLobbyMode(bool lobby)
+{
+    if (!m_lobby)
+        return;
+    if (lobby && !m_lobbyMode) {
+        m_classicBars.main = !ui->mainToolBar->isHidden();
+        m_classicBars.instance = !ui->instanceToolBar->isHidden();
+        m_classicBars.news = !ui->newsToolBar->isHidden();
+        m_classicBars.status = !statusBar()->isHidden();
+        setLobbyBarsVisible(false);
+    } else if (!lobby && m_lobbyMode) {
+        setLobbyBarsVisible(true);
+    }
+    m_lobbyMode = lobby;
+    m_centralStack->setCurrentWidget(lobby ? static_cast<QWidget*>(m_lobby) : ui->centralWidget);
+    m_actionLobbyView->setVisible(!lobby);
+    if (!lobby)
+        view->setFocus();
 }

@@ -61,6 +61,8 @@ class InstanceView;
 class KonamiCode;
 class InstanceTask;
 class LabeledToolButton;
+class LobbyWidget;
+class QStackedWidget;
 
 namespace Ui {
 class MainWindow;
@@ -86,6 +88,7 @@ class MainWindow : public QMainWindow {
 
    protected:
     QMenu* createPopupMenu() override;
+    void showEvent(QShowEvent* event) override;
 
    private slots:
     void onCatToggled(bool);
@@ -219,7 +222,10 @@ class MainWindow : public QMainWindow {
    private:
     void retranslateUi();
 
-    void addInstance(const QString& url = QString(), const QMap<QString, QString>& extra_info = {});
+    void addInstance(const QString& url = QString(), const QMap<QString, QString>& extra_info = {}, const QString& page = {});
+    void setupLobby();
+    void setLobbyMode(bool lobby);
+    void setLobbyBarsVisible(bool classicBarsVisible);
     void activateInstance(BaseInstance* instance);
     void setCatBackground(bool enabled);
     void updateInstanceToolIcon(QString new_icon);
@@ -252,4 +258,17 @@ class MainWindow : public QMainWindow {
 
     // managed by the application object
     Task* m_versionLoadTask = nullptr;
+
+    // lobby view (OneClient-style home screen)
+    LobbyWidget* m_lobby = nullptr;
+    QStackedWidget* m_centralStack = nullptr;
+    QAction* m_actionLobbyView = nullptr;
+    bool m_lobbyMode = false;
+    bool m_lobbyInitialized = false;
+    struct {
+        bool main = true;
+        bool instance = true;
+        bool news = true;
+        bool status = true;
+    } m_classicBars;
 };

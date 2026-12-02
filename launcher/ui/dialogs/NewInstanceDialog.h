@@ -68,6 +68,9 @@ class NewInstanceDialog : public QDialog, public BasePageProvider {
 
     InstanceTask* extractTask();
 
+    /** Opens the dialog on a specific page ("import", "modrinth", "flame", ...). */
+    void selectPage(const QString& pageId);
+
     QString dialogTitle() override;
     QList<BasePage*> getPages() override;
 
