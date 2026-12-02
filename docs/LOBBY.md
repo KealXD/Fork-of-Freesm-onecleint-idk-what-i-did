@@ -1,0 +1,105 @@
+# Lobby & Party
+
+This fork replaces the launcher's start screen with a **lobby** that looks and feels like a modern
+in-game main menu — before the game is even running — and adds **parties, friends, "join friend" and
+world sharing** that work with Ely.by accounts.
+
+<div align="center">
+  <img src="assets/screenshots/lobby/lobby.webp" alt="The lobby" width="900" />
+</div>
+
+## The lobby
+
+- **Your character in 3D**, rendered from your account's skin (drag to turn it). Ely.by skins are loaded
+  automatically; accounts without a skin get a default character in your accent colour.
+- **Play** opens an instance picker ("What do you want to play?") with search, groups and sorting.
+  You can also pick a server to join right away, and — if you lead a party — bring your party along.
+  Prefer the old behaviour? *Settings → Lobby & Party → Play button* → "Launch the selected instance right away".
+- **Selected instance** card with version, loader, last played and play time; *Change*, *Edit* and *Folder*.
+- **▾ next to Play**: launch offline / demo / with a profiler, kill a running instance, create an instance.
+- **Quick Play**: your favourite servers (★) and the servers you joined recently. Click to play, right-click
+  to add to favourites or forget.
+- **Account switcher** (top right), **news headline**, launcher settings and lobby customisation buttons.
+- **Library** (top left) switches to the classic instance grid with every Prism tool; the **Lobby** button
+  in its toolbar (or <kbd>Ctrl</kbd>+<kbd>L</kbd>) brings you back.
+
+<div align="center">
+  <img src="assets/screenshots/lobby/picker.webp" alt="Instance picker" width="440" />
+  <img src="assets/screenshots/lobby/partylaunch.webp" alt="A party member is asked to follow the leader" width="440" />
+</div>
+
+### The side menu
+
+Everything the launcher can do, without leaving the lobby:
+
+| Section | What's in it |
+| --- | --- |
+| Instance | Kill, Edit, Rename, Change icon, Change group, Folder, Export (zip / Modrinth / CurseForge), Copy, Create shortcut, Delete, Undo delete |
+| Content | Version & loaders, Mods, Resource packs, Shader packs, Data packs, Worlds, Servers, Screenshots, Notes, Game log, Instance settings |
+| Library | Add instance, Import instance, Browse modpacks, Library (classic view) |
+| Launcher | Settings, Accounts, Theme, Cat, Check for updates, Launcher log, Clear metadata cache, Customize lobby |
+| Folders | Launcher root, Instances, Central mods, Skins, Java, Icon themes, Widget themes, Cat packs, Icons, Logs |
+| Help & community | Wiki, Report a bug, Discord, Telegram, Reddit, News, About |
+
+Collapse it to icons with ☰, move it to the other side or hide sections in the settings.
+
+## Customising
+
+*Settings → Lobby & Party* (or the brush button in the lobby). Every change previews live; *Cancel* puts
+everything back.
+
+- **Theme presets**: Midnight, Ely green, Nether, Ocean, Glass, Daylight, Minimal — plus **Import / Export**
+  of your own theme as a small JSON file to share with friends.
+- **Colours**: any accent colour, dark or light scheme, gradient / filled / outline Play button.
+- **Background**: a blocky landscape tinted with your accent, any image (fill, fit, stretch, tile, centre),
+  the latest screenshot of the selected instance, the current cat pack, or a solid colour — with adjustable
+  darkening and blur.
+- **Panels & text**: panel opacity (glass look), corner roundness, text size, font.
+- **Layout**: side menu left/right/compact/hidden and which sections it shows; party panel left/right/hidden;
+  show or hide the 3D model (and its idle animation), greeting, instance details, Quick Play, news.
+- **Play button**: your own text, and whether it asks which instance to launch.
+- **Advanced**: load your own Qt stylesheet on top (`#lobbyRoot`, `#lobbySidebar`, `#lobbyPartyPanel`,
+  `#lobbyLaunchButton`, cards have `lobbyCard="true"`).
+- Prefer the old start screen? Untick *Open the launcher in the lobby*.
+
+<div align="center">
+  <img src="assets/screenshots/lobby/light.webp" alt="Light scheme, menu on the right, party on the left" width="440" />
+  <img src="assets/screenshots/lobby/glass.webp" alt="Blurred wallpaper with glass panels" width="440" />
+  <img src="assets/screenshots/lobby/settings.webp" alt="Lobby settings" width="440" />
+</div>
+
+## Party & friends
+
+These features talk to a small **party server** — included in [`party-server/`](../party-server/README.md).
+Host one (a cheap VPS or a home server is plenty), then put its address into
+*Settings → Lobby & Party → Party & friends* on every launcher that should play together.
+If you build the launcher yourself, `-DLauncher_PARTY_SERVER_URL=https://…` makes it the default.
+
+Your identity is checked with Ely.by itself (the same "join server" handshake the game uses), so the party
+server never sees your password or tokens, and nobody can pretend to be you.
+
+- **Friends**: add by username, accept requests (also right from the pop-up), see who's online and what
+  they're playing.
+- **Parties**: create one, invite friends (or share the 6-letter code; *Open* lets anyone with the code in),
+  party chat, *Ready* marks, promote/kick.
+- **Launch together**: when the leader presses Play with *Bring my party along*, every member gets
+  "Steve is launching *Pack (1.21.1 Fabric)* on *play.example.net*" and can join with their matching
+  instance in one click (or automatically — see *When my party leader starts a game*).
+- **Join a friend**: friends who are on a server show a **Join** button that launches your matching
+  instance straight into that server (they can hide their server from friends; party members always see it).
+- **Share your world without port forwarding**: use *Open to LAN* in game and the launcher shares the
+  world through the party server. Your party (and, if you allow it, your friends) see **Join world** and connect
+  through the server's relay. Everyone needs the same Minecraft version/mods — and accounts from the same
+  service (e.g. all Ely.by), because your game checks who joins.
+
+## For developers
+
+| Path | What |
+| --- | --- |
+| `launcher/ui/lobby/` | Lobby widget, side menu, 3D player model (software renderer), instance picker, party panel, toasts, backgrounds, settings & presets |
+| `launcher/ui/pages/global/LobbyPage.*` | *Settings → Lobby & Party* |
+| `launcher/party/` | Party client (REST + server-sent events), world tunnels, game log watcher, skin cache |
+| `party-server/` | Node.js party server (no dependencies) with tests |
+| `tests/LobbyParty_test.cpp` | Log parsing across Minecraft versions, relay tunnel, JSON parsing, presets, blur |
+
+Run the tests with `ctest -R LobbyParty` and `cd party-server && npm test`.

@@ -26,6 +26,17 @@ Based on Prism Launcher **11.1.1**
 
 </div>
 
+## ✨ Lobby & Party
+
+This fork adds a **game-menu style lobby** in front of the launcher — 3D player preview, a big *Play* button that asks
+which instance to launch, Quick Play servers, every launcher option in a side menu, and deep customisation (themes,
+backgrounds, layout, presets you can share) — plus **parties, friends, "join friend" and world sharing without port
+forwarding** for Ely.by accounts. See **[LOBBY.md](./LOBBY.md)** and the [party server](../party-server/README.md).
+
+<div align="center">
+  <img src="assets/screenshots/lobby/lobby.webp" alt="The lobby" width="720" />
+</div>
+
 ## Screenshots
 
 <details>
@@ -51,6 +62,7 @@ Based on Prism Launcher **11.1.1**
 - Offline mode doesn't require signing in with a Microsoft account anymore
 - [Ely.by](https://ely.by/) can be used as an account auth option, providing a seamless integration with Minecraft. You will see your Minecraft skin anywhere without any mods or plugins
 - Custom authentication server support
+- A customisable lobby home screen with parties, friends, launch-together, "join friend" and LAN world sharing ([details](./LOBBY.md))
 - Polished, minimalist dark and light themes based on a [Fluent-Dark](https://github.com/PrismLauncher/Themes/tree/main/themes/Fluent-Dark) theme with [catppuccin](https://catppuccin.com/)/[rosé pine](https://rosepinetheme.com/) colors and [Microsoft Fluent](https://fluent2.microsoft.design/iconography) icons
 - Animated GIF cat packs with image cropping support
 - In-game screenshots copying to the buffer history without any mods support
