@@ -37,7 +37,7 @@ function loadConfig(env = process.env) {
         publicRelayHost: env.PARTY_PUBLIC_RELAY_HOST || '',
         publicRelayPort: int(env.PARTY_PUBLIC_RELAY_PORT, relayPort),
         dataDir: env.PARTY_DATA_DIR || path.join(process.cwd(), 'data'),
-        serverName: env.PARTY_SERVER_NAME || 'Freesm Party Server',
+        serverName: env.PARTY_SERVER_NAME || 'BRTHRHD Party Server',
         allowOffline: bool(env.PARTY_ALLOW_OFFLINE, false),
         maxPartySize: int(env.PARTY_MAX_SIZE, 8),
         maxTunnelsPerHost: int(env.PARTY_MAX_TUNNELS_PER_HOST, 16),

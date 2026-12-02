@@ -55,7 +55,7 @@ const QList<Key>& keys()
         { "LobbyShowPlayerModel", true, false },
         { "LobbyAnimatePlayerModel", true, false },
         { "LobbyShowQuickPlay", true, false },
-        { "LobbyShowNews", true, false },
+        { "LobbyShowNews", false, false },
         { "LobbyShowGreeting", true, false },
         { "LobbyShowInstanceDetails", true, false },
         // ---- launching

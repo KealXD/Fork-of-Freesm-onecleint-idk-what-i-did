@@ -1,25 +1,7 @@
 name: "Cachix build"
 on:
-  push:
-    branches-ignore:
-      - "renovate/**"
-      - "docs/**"
-    paths-ignore:
-      - "docs"
-      - "**.md"
-      - "packages"
-      - ".github/ISSUE_TEMPLATE"
-      - ".markdownlint"
-  pull_request:
-    paths-ignore:
-      - "docs"
-      - "**.md"
-      - "flake.lock"
-      - "packages"
-      - ".github/ISSUE_TEMPLATE"
-      - ".markdownlint"
+  # upstream's Nix binary cache needs their CACHIX_AUTH_TOKEN; run by hand only
   workflow_dispatch:
-
 jobs:
   build-and-cache:
     runs-on: ubuntu-latest

@@ -137,11 +137,11 @@ runs:
     - name: Upload binary tarball
       uses: actions/upload-artifact@v7
       with:
-        name: FreesmLauncher-${{ inputs.artifact-name }}-${{ inputs.version }}-${{ inputs.build-type }}
+        name: BRTHRHD-Client-${{ inputs.artifact-name }}-${{ inputs.version }}-${{ inputs.build-type }}
         path: FreesmLauncher.zip
 
     - name: Upload disk image
       uses: actions/upload-artifact@v7
       with:
-        name: FreesmLauncher-${{ inputs.artifact-name }}-${{ inputs.version }}-${{ inputs.build-type }}.dmg
+        name: BRTHRHD-Client-${{ inputs.artifact-name }}-${{ inputs.version }}-${{ inputs.build-type }}.dmg
         path: FreesmLauncher.dmg

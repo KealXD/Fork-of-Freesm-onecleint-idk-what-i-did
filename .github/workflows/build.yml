@@ -5,6 +5,13 @@ concurrency:
   cancel-in-progress: true
 
 on:
+  # BRTHRHD Client: build downloadable Windows / Linux / macOS packages on every push to main
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "party-server/**"
   merge_group:
     types: [ checks_requested ]
   pull_request:
@@ -93,7 +100,7 @@ jobs:
     env:
       ARTIFACT_NAME: ${{ matrix.artifact-name }}-Qt6
       BUILD_PLATFORM: official
-      BUILD_TYPE: ${{ inputs.build-type || 'Debug' }}
+      BUILD_TYPE: ${{ inputs.build-type || (github.event_name == 'push' && 'Release') || 'Debug' }}
       CMAKE_PRESET: ${{ matrix.cmake-preset }}
 
       MACOSX_DEPLOYMENT_TARGET: ${{ matrix.macosx-deployment-target }}

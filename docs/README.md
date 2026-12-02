@@ -3,10 +3,12 @@
 <img width="160" height="160" align="center" src="./favicon.webp" alt="Favicon">
 
 <h1>
-<a style="color:#f5c2e7" href="https://freesmlauncher.org/">Freesm Launcher</a>
+BRTHRHD (Brotherhood) Client
 </h1>
 
-A Prism Launcher fork that **removes offline account restrictions**, adds custom auth server support, and provides more customization
+A fork of [Freesm Launcher](https://github.com/FreesmTeam/FreesmLauncher) with a game-menu style **lobby**, parties and friends for Ely.by players.
+
+Freesm Launcher itself is a Prism Launcher fork that **removes offline account restrictions**, adds custom auth server support, and provides more customization
 
 This fork is **not** endorsed by Prism Launcher
 

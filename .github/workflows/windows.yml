@@ -280,19 +280,19 @@ jobs:
       - name: Upload binary zip (Windows)
         uses: actions/upload-artifact@v4
         with:
-          name: FreesmLauncher-${{ matrix.name }}-${{ env.VERSION }}-${{ inputs.build_type }}
+          name: BRTHRHD-Client-${{ matrix.name }}-${{ env.VERSION }}-${{ inputs.build_type }}
           path: ${{ env.INSTALL_DIR }}/**
 
       - name: Upload binary zip (Windows, portable)
         uses: actions/upload-artifact@v4
         with:
-          name: FreesmLauncher-${{ matrix.name }}-Portable-${{ env.VERSION }}-${{ inputs.build_type }}
+          name: BRTHRHD-Client-${{ matrix.name }}-Portable-${{ env.VERSION }}-${{ inputs.build_type }}
           path: ${{ env.INSTALL_PORTABLE_DIR }}/**
 
       - name: Upload installer (Windows)
         uses: actions/upload-artifact@v4
         with:
-          name: FreesmLauncher-${{ matrix.name }}-Setup-${{ env.VERSION }}-${{ inputs.build_type }}
+          name: BRTHRHD-Client-${{ matrix.name }}-Setup-${{ env.VERSION }}-${{ inputs.build_type }}
           path: FreesmLauncher-Setup.exe
 
       - name: ccache stats (Windows MinGW-w64)
