@@ -1,0 +1,18 @@
+{
+  "name": "freesm-party-server",
+  "version": "1.0.0",
+  "description": "Party, friends and world-relay server for the Freesm Launcher lobby (ely.by / Microsoft / authlib-injector identities)",
+  "license": "GPL-3.0-only",
+  "private": true,
+  "main": "src/index.js",
+  "bin": {
+    "freesm-party-server": "src/index.js"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18.17"
+  }
+}

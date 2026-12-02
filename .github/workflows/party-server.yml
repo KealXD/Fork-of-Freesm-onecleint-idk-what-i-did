@@ -1,0 +1,32 @@
+name: Party server
+
+on:
+  push:
+    paths:
+      - "party-server/**"
+      - ".github/workflows/party-server.yml"
+  pull_request:
+    paths:
+      - "party-server/**"
+      - ".github/workflows/party-server.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22]
+    defaults:
+      run:
+        working-directory: party-server
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test

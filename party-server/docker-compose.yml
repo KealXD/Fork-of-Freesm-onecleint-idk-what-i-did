@@ -1,0 +1,23 @@
+# Example deployment. `docker compose up -d` and point the launcher at https://<your-domain> (see README.md).
+services:
+  party:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8787:8787" # HTTP API + live events - put a HTTPS reverse proxy in front of this one
+      - "8788:8788" # world relay (raw TCP) - must be reachable directly
+    environment:
+      PARTY_SERVER_NAME: "My party server"
+      # Only accept Ely.by accounts (default: elyby,msa)
+      # PARTY_ENABLED_PROVIDERS: "elyby"
+      # Host name launchers should use for the world relay when it differs from the API host
+      # PARTY_PUBLIC_RELAY_HOST: "party.example.com"
+      # Allow unverified offline accounts (anyone can pretend to be anyone - only for LAN/testing)
+      # PARTY_ALLOW_OFFLINE: "false"
+      # Behind a reverse proxy: trust X-Forwarded-For for rate limiting
+      # PARTY_TRUST_PROXY: "true"
+    volumes:
+      - party-data:/data
+
+volumes:
+  party-data:
