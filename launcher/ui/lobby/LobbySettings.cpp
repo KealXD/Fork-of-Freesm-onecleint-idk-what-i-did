@@ -39,6 +39,7 @@ const QList<Key>& keys()
         { "LobbyBackgroundBlur", 0, true },
         { "LobbySolidColor", "#15131d", true },
         { "LobbyPanelOpacity", 72, true },
+        { "LobbySolidPanels", true, true },
         { "LobbyCornerRadius", 14, true },
         { "LobbyFontScale", 100, true },
         { "LobbyFontFamily", "", true },
@@ -195,6 +196,7 @@ LobbyStyle LobbyStyle::load(SettingsObject* settings)
     if (!s.solidColor.isValid())
         s.solidColor = QColor("#15131d");
     s.panelOpacity = qBound(0, settings->get("LobbyPanelOpacity").toInt(), 100);
+    s.solidPanels = settings->get("LobbySolidPanels").toBool();
     s.radius = qBound(0, settings->get("LobbyCornerRadius").toInt(), 28);
     s.fontScale = qBound(70, settings->get("LobbyFontScale").toInt(), 160);
     s.fontFamily = settings->get("LobbyFontFamily").toString();
@@ -359,6 +361,13 @@ QString LobbyStyle::styleSheet() const
                       .arg(launchBg)                       // 18
                       .arg(px(22))                         // 19
                       .arg(dark ? "#1b1926" : "#ffffff");  // 20
+
+    if (solidPanels) {
+        // Fully opaque side panels: scrolling a see-through list over the lobby background makes the
+        // background appear to smear behind the moving text, and some GPU/compositor setups leave trails.
+        const QString solid = (dark ? QColor(22, 21, 32) : QColor(250, 250, 253)).name();
+        qss += QString("\n#lobbyRoot QFrame#lobbySidebar, #lobbyRoot QFrame#lobbyPartyPanel { background: %1; }\n").arg(solid);
+    }
 
     if (!customQssPath.isEmpty()) {
         QFile f(customQssPath);

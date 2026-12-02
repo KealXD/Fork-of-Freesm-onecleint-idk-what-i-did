@@ -68,6 +68,7 @@ struct LobbyStyle {
     int backgroundBlur = 0;
     QColor solidColor;
     int panelOpacity = 72;
+    bool solidPanels = true;  // opaque side menu / party panel (no see-through ghosting while scrolling)
     int radius = 14;
     int fontScale = 100;
     QString fontFamily;

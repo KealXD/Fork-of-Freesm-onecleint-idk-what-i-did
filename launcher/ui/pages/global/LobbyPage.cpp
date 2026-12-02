@@ -304,6 +304,7 @@ QWidget* LobbyPage::buildAppearance()
     // panels & text
     auto panels = new QGroupBox(tr("Panels && text"), w);
     auto pf = new QFormLayout(panels);
+    pf->addRow(check(tr("Solid side panels (recommended; smoother scrolling)"), "LobbySolidPanels"));
     addSlider(pf, tr("Panel opacity:"), 0, 100, "LobbyPanelOpacity", "%");
     addSlider(pf, tr("Corner roundness:"), 0, 28, "LobbyCornerRadius", " px");
     addSlider(pf, tr("Text size:"), 70, 160, "LobbyFontScale", "%");
