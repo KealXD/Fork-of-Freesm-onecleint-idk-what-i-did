@@ -39,36 +39,4 @@ click the newest successful run and download from **Artifacts** at the bottom:
 
 You need to be signed in to GitHub to download artifacts.
 
-## ✨ Lobby & Party
-
-This fork adds a **game-menu style lobby** in front of the launcher — 3D player preview, a big *Play* button that asks
-which instance to launch, Quick Play servers, every launcher option in a side menu, and deep customisation (themes,
-backgrounds, layout, presets you can share) — plus **parties, friends, "join friend" and world sharing without port
-forwarding** for Ely.by accounts. See **[LOBBY.md](./LOBBY.md)** and the [party server](../party-server/README.md).
-
-<div align="center">
-  <img src="assets/screenshots/lobby/lobby.webp" alt="The lobby" width="720" />
-</div>
-
-## Screenshots
-
-<details>
-  <summary>Show</summary>
-
-  <div align="center">
-    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
-      <img src="assets/screenshots/home/base.webp" alt="Dark theme dashboard" width="512" />
-      <img src="assets/screenshots/home/opacity.webp" alt="Dashboard with opacity" width="512" />
-      <img src="assets/screenshots/home/mita.webp" alt="Mita catpack" width="512" />
-      <img src="assets/screenshots/home/maxwell.webp" alt="Maxwell catpack" width="512" />
-      <img src="assets/screenshots/settings/accounts.webp" alt="Accounts settings" width="512" />
-      <img src="assets/screenshots/instance/add.webp" alt="Add instance" width="512" />
-      <img src="assets/screenshots/instance/settings.webp" alt="Instance settings" width="512" />
-      <img src="assets/screenshots/settings/theme.webp" alt="Theme settings" width="512" />
-    </div>
-  </div>
-
-</details>
-
-
-[![GitHub](https://img.shields.io/github/license/freesmteam/freesmlauncher?style=for-the-badge)](https://github.com/freesmteam/freesmlauncher/blob/main/LICENSE)
+Guanxv is my goat btw
