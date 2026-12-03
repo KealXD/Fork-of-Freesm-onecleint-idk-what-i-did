@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.KealXD.BRTHRHDClient</id>
+  <name>BRTHRHD Client</name>
+  <summary>Minecraft launcher with a lobby, parties and friends</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <description><p>BRTHRHD (Brotherhood) Client is a Freesm/Prism Launcher fork with a customisable lobby, an instance picker on Play, parties, friends and world sharing for Ely.by.</p></description>
+  <launchable type="desktop-id">io.github.KealXD.BRTHRHDClient.desktop</launchable>
+  <url type="homepage">https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did</url>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="2.3.2" date="2026-12-03"/></releases>
+</component>

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=BRTHRHD Client
+GenericName=Minecraft Launcher
+Comment=Minecraft launcher with a lobby, parties and friends (Ely.by)
+Exec=brthrhd-client %U
+Icon=io.github.KealXD.BRTHRHDClient
+Terminal=false
+Categories=Game;
+Keywords=minecraft;launcher;elyby;brotherhood;
+StartupWMClass=FreesmLauncher
