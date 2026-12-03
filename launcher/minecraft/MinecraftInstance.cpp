@@ -197,6 +197,7 @@ void MinecraftInstance::loadSpecificSettings()
     if (auto global_settings = globalSettings()) {
         m_settings->registerOverride(global_settings->getSetting("JavaPath"), locationOverride);
         m_settings->registerOverride(global_settings->getSetting("JvmArgs"), argsOverride);
+        m_settings->registerOverride(global_settings->getSetting("OptimizedJvmFlags"), argsOverride);
         m_settings->registerOverride(global_settings->getSetting("IgnoreJavaCompatibility"), locationOverride);
 
         // special!
@@ -644,6 +645,30 @@ QStringList MinecraftInstance::javaArguments(AuthSessionPtr session)
 
     // No PermGen in newer java.
     JavaVersion javaVersion = getJavaVersion();
+
+    // Tuned G1 garbage collector: short, frequent collections instead of long "stop the world" pauses,
+    // which show up in game as random freezes and frame drops. Skipped if the user picked their own GC flags.
+    if (settings()->get("OptimizedJvmFlags").toBool() && javaVersion.major() >= 8) {
+        bool userTunedGc = false;
+        for (const auto& arg : args) {
+            if ((arg.startsWith("-XX:+Use") && arg.endsWith("GC")) || arg.contains("G1") || arg.contains("MaxGCPauseMillis") ||
+                arg.contains("Shenandoah") || arg.contains("ZGenerational")) {
+                userTunedGc = true;
+                break;
+            }
+        }
+        if (!userTunedGc) {
+            args << "-XX:+UnlockExperimentalVMOptions"
+                 << "-XX:+UseG1GC"
+                 << "-XX:G1NewSizePercent=20"
+                 << "-XX:G1ReservePercent=20"
+                 << "-XX:MaxGCPauseMillis=50"
+                 << "-XX:G1HeapRegionSize=32M"
+                 << "-XX:+ParallelRefProcEnabled"
+                 << "-XX:+DisableExplicitGC"
+                 << "-XX:+PerfDisableSharedMem";
+        }
+    }
     if (javaVersion.requiresPermGen()) {
         auto permgen = settings()->get("PermGen").toInt();
         if (permgen != 64) {

@@ -804,6 +804,8 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_settings->registerSetting("JavaVendor", "");
         m_settings->registerSetting("LastHostname", "");
         m_settings->registerSetting("JvmArgs", "");
+        // BRTHRHD: tuned garbage collector flags (fewer lag spikes / freezes), skipped when the user sets their own GC flags
+        m_settings->registerSetting("OptimizedJvmFlags", true);
         m_settings->registerSetting("IgnoreJavaCompatibility", true);
         m_settings->registerSetting("IgnoreJavaWizard", false);
         auto defaultEnableAutoJava = m_settings->get("JavaPath").toString().isEmpty();
@@ -828,7 +830,7 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_settings->registerSetting("CustomGLFWPath", "");
 
         // Performance related options
-        m_settings->registerSetting("EnableFeralGamemode", false);
+        m_settings->registerSetting("EnableFeralGamemode", true);  // BRTHRHD: on by default; only used where GameMode is installed
         m_settings->registerSetting("EnableMangoHud", false);
         m_settings->registerSetting("UseDiscreteGpu", false);
         m_settings->registerSetting("UseZink", false);

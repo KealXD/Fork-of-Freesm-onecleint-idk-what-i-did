@@ -145,6 +145,11 @@ GameActivityMonitor::LogEvent GameActivityMonitor::parseLogLine(const QString& l
         QStringLiteral("Server thread/INFO\\].*: (?:Stopping server|Stopping singleplayer server)"));
 
     LogEvent event;
+    // fast path: almost every log line is irrelevant, skip the regexes for them (games can log thousands of lines)
+    if (!line.contains(QLatin1String("Connecting to")) && !line.contains(QLatin1String("Started")) &&
+        !line.contains(QLatin1String("Starting integrated")) && !line.contains(QLatin1String("Stopping")) &&
+        !line.contains(QLatin1String("Local game hosted")))
+        return event;
     auto lanPort = [&event](const QRegularExpressionMatch& m) {
         const int port = m.captured(1).toInt();
         if (port > 0 && port < 65536) {

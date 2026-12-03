@@ -320,6 +320,18 @@ QWidget* LobbyPage::buildAppearance()
     pf->addRow(tr("Font:"), m_font);
     v->addWidget(panels);
 
+    // game performance (global defaults; instances can still override them in their own settings)
+    auto perf = new QGroupBox(tr("Game performance"), w);
+    auto perfLayout = new QVBoxLayout(perf);
+    perfLayout->addWidget(check(tr("Tuned Java memory cleanup (fewer random freezes and lag spikes)"), "OptimizedJvmFlags"));
+    if (APPLICATION->capabilities() & Application::SupportsGameMode)
+        perfLayout->addWidget(check(tr("Use Feral GameMode while playing (Linux)"), "EnableFeralGamemode"));
+    perfLayout->addWidget(check(tr("Close the launcher while the game is running"), "CloseAfterLaunch"));
+    auto perfHint = new QLabel(tr("Memory for the game: Settings → Java. 4–6 GB suits most modpacks; more is not faster."), perf);
+    perfHint->setWordWrap(true);
+    perfLayout->addWidget(perfHint);
+    v->addWidget(perf);
+
     // custom QSS
     auto advanced = new QGroupBox(tr("Advanced"), w);
     auto af = new QVBoxLayout(advanced);

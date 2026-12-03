@@ -18,6 +18,8 @@
 
 #include "PlayerModelWidget.h"
 
+#include <QGuiApplication>
+
 #include <QMatrix4x4>
 #include <QMouseEvent>
 #include <QPainter>
@@ -54,6 +56,9 @@ PlayerModelWidget::PlayerModelWidget(QWidget* parent) : QWidget(parent)
     m_timer.setInterval(33);
     connect(&m_timer, &QTimer::timeout, this, qOverload<>(&QWidget::update));
     m_clock.start();
+    // the idle animation is software-rendered: never let it compete with the game for CPU time.
+    // It only runs while the launcher window is focused (the game window has focus while playing).
+    connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState) { updateTimer(); });
 }
 
 void PlayerModelWidget::setSkin(const QImage& skin, bool slim)
@@ -83,7 +88,10 @@ void PlayerModelWidget::setShadowColor(const QColor& color)
 
 void PlayerModelWidget::updateTimer()
 {
-    if (m_animated && isVisible())
+    const auto win = window();
+    const bool focused = QGuiApplication::applicationState() == Qt::ApplicationActive && win && win->isActiveWindow() &&
+                         !(win->windowState() & Qt::WindowMinimized);
+    if (m_animated && isVisible() && focused)
         m_timer.start();
     else
         m_timer.stop();
@@ -93,6 +101,14 @@ void PlayerModelWidget::showEvent(QShowEvent* event)
 {
     QWidget::showEvent(event);
     updateTimer();
+}
+
+void PlayerModelWidget::changeEvent(QEvent* event)
+{
+    QWidget::changeEvent(event);
+    // sent to every widget of a window when it gains or loses focus
+    if (event->type() == QEvent::ActivationChange)
+        updateTimer();
 }
 
 void PlayerModelWidget::hideEvent(QHideEvent* event)
