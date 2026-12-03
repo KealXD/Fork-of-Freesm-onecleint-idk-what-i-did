@@ -43,6 +43,7 @@
  */
 
 #include "Application.h"
+#include "brthrhd/AutoUpdater.h"
 #include "BuildConfig.h"
 
 #include "DataMigrationTask.h"
@@ -806,6 +807,9 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_settings->registerSetting("JvmArgs", "");
         // BRTHRHD: tuned garbage collector flags (fewer lag spikes / freezes), skipped when the user sets their own GC flags
         m_settings->registerSetting("OptimizedJvmFlags", true);
+        // BRTHRHD auto updates
+        m_settings->registerSetting("BrthrhdAutoUpdate", true);
+        m_settings->registerSetting("BrthrhdSkippedBuild", 0);
         m_settings->registerSetting("IgnoreJavaCompatibility", true);
         m_settings->registerSetting("IgnoreJavaWizard", false);
         auto defaultEnableAutoJava = m_settings->get("JavaPath").toString().isEmpty();
@@ -1753,6 +1757,13 @@ PartyClient* Application::party()
     return m_party;
 }
 
+AutoUpdater* Application::brthrhdUpdater()
+{
+    if (!m_brthrhdUpdater)
+        m_brthrhdUpdater = new AutoUpdater(this);
+    return m_brthrhdUpdater;
+}
+
 MainWindow* Application::showMainWindow(bool minimized)
 {
     if (m_mainWindow) {
@@ -1773,6 +1784,7 @@ MainWindow* Application::showMainWindow(bool minimized)
         m_mainWindow->checkInstancePathForProblems();
         // connect to the party server once the window is up
         QTimer::singleShot(500, party(), &PartyClient::start);
+        brthrhdUpdater()->start();
         connect(this, &Application::updateAllowedChanged, m_mainWindow, &MainWindow::updatesAllowedChanged);
         connect(m_mainWindow, &MainWindow::isClosing, this, &Application::on_windowClose);
         m_openWindows++;

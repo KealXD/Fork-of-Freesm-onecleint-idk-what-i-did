@@ -887,6 +887,8 @@ SET(LAUNCHER_SOURCES
     party/PartyTypes.cpp
     party/PartyClient.h
     party/PartyClient.cpp
+    brthrhd/AutoUpdater.h
+    brthrhd/AutoUpdater.cpp
     party/PartyTunnels.h
     party/PartyTunnels.cpp
     party/GameActivityMonitor.h

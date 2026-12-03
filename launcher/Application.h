@@ -149,6 +149,7 @@ class Application : public QApplication {
 
     /** Party / friends client used by the lobby (created on first use). */
     PartyClient* party();
+    class AutoUpdater* brthrhdUpdater();
 
     Status status() const { return m_status; }
 
@@ -264,6 +265,7 @@ class Application : public QApplication {
     std::unique_ptr<ExternalUpdater> m_updater;
     std::unique_ptr<AccountList> m_accounts;
     PartyClient* m_party = nullptr;
+    class AutoUpdater* m_brthrhdUpdater = nullptr;
 
     std::unique_ptr<HttpMetaCache> m_metacache;
     std::unique_ptr<Meta::Index> m_metadataIndex;

@@ -161,6 +161,12 @@ class Config {
     QString PARTY_SERVER_URL;
 
     /**
+     * BRTHRHD Client build number and the update feed it is compared with
+     */
+    int BRTHRHD_BUILD = 0;
+    QString BRTHRHD_UPDATE_URL;
+
+    /**
      * Client ID you can get from Microsoft Identity Platform when you register an application
      */
     QString MSA_CLIENT_ID;

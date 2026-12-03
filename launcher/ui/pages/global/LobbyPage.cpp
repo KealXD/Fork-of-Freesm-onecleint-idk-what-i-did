@@ -43,6 +43,8 @@
 #include <QVBoxLayout>
 
 #include "Application.h"
+#include "BuildConfig.h"
+#include "brthrhd/AutoUpdater.h"
 #include "FileSystem.h"
 #include "settings/SettingsObject.h"
 #include "ui/lobby/LobbySettings.h"
@@ -80,6 +82,7 @@ LobbyPage::LobbyPage(QWidget* parent) : QWidget(parent)
     tabs->addTab(scrollable(buildLayout()), tr("Layout"));
     tabs->addTab(scrollable(buildLaunching()), tr("Play button && servers"));
     tabs->addTab(scrollable(buildParty()), tr("Party && friends"));
+    tabs->addTab(scrollable(buildUpdates()), tr("Updates"));
     layout->addWidget(tabs);
     loadValues();
 }
@@ -164,6 +167,32 @@ void LobbyPage::setColorButton(QPushButton* button, const QString& color)
 }
 
 // ------------------------------------------------------------------------------------------------ tabs
+
+QWidget* LobbyPage::buildUpdates()
+{
+    auto w = new QWidget(this);
+    auto v = new QVBoxLayout(w);
+    auto box = new QGroupBox(tr("BRTHRHD Client updates"), w);
+    auto bl = new QVBoxLayout(box);
+    bl->addWidget(check(tr("Check for updates automatically and ask before installing them"), "BrthrhdAutoUpdate"));
+    auto version = new QLabel(tr("You have version %1, build %2.").arg(BuildConfig.printableVersionString()).arg(BuildConfig.BRTHRHD_BUILD), box);
+    bl->addWidget(version);
+    auto status = new QLabel(box);
+    status->setWordWrap(true);
+    bl->addWidget(status);
+    auto checkButton = new QPushButton(tr("Check for updates now"), box);
+    checkButton->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+    bl->addWidget(checkButton);
+    auto updater = APPLICATION->brthrhdUpdater();
+    connect(updater, &AutoUpdater::statusChanged, status, &QLabel::setText);
+    connect(checkButton, &QPushButton::clicked, updater, [updater] { updater->checkNow(true); });
+    if (AutoUpdater::packageKind().isEmpty())
+        status->setText(tr("This copy can only tell you about new versions. Install the Flatpak (Linux) or the Windows "
+                           "installer to get one-click updates."));
+    v->addWidget(box);
+    v->addStretch(1);
+    return w;
+}
 
 QWidget* LobbyPage::buildAppearance()
 {

@@ -57,6 +57,7 @@ class LobbyPage : public QWidget, public BasePage {
     QWidget* buildLayout();
     QWidget* buildLaunching();
     QWidget* buildParty();
+    QWidget* buildUpdates();
     void loadValues();
     void refreshFeaturedList();
     void testPartyServer();
