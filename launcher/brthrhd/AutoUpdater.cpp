@@ -283,24 +283,42 @@ bool AutoUpdater::installFlatpak(const QString& file)
     const auto appId = flatpakInfo.value("Application/name").toString();
     const QString scope = appPath.contains("/.local/share/flatpak/") ? "--user" : "--system";
 
-    QProcess process;
-    process.setProgram("flatpak-spawn");
-    process.setArguments({ "--host", "flatpak", "install", scope, "-y", "--noninteractive", "--reinstall", "--bundle", file });
-    process.setProcessChannelMode(QProcess::MergedChannels);
-    process.start();
-    while (!process.waitForFinished(100)) {
-        if (process.state() == QProcess::NotRunning)
-            break;
-        QApplication::processEvents();
+    auto run = [](const QStringList& args, QString& output) {
+        QProcess process;
+        process.setProgram("flatpak-spawn");
+        process.setArguments(QStringList{ "--host", "flatpak" } + args);
+        process.setProcessChannelMode(QProcess::MergedChannels);
+        process.start();
+        while (!process.waitForFinished(100)) {
+            if (process.state() == QProcess::NotRunning)
+                break;
+            QApplication::processEvents();
+        }
+        output = QString::fromUtf8(process.readAll()).trimmed();
+        return process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
+    };
+
+    QString output;
+    QString runScope = scope;
+    // a system-wide install needs the user's password: let polkit ask for it (no --noninteractive here)
+    bool ok = run({ "install", scope, "-y", "--reinstall", "--bundle", file }, output);
+    if (!ok && scope == "--system") {
+        // no password prompt available or refused: install a per-user copy instead, which never needs one again
+        // (flatpak prefers the user copy over the old system one)
+        QString userOutput;
+        ok = run({ "install", "--user", "-y", "--noninteractive", "--reinstall", "--bundle", file }, userOutput);
+        if (ok)
+            runScope = "--user";
+        else
+            output += "\n" + userOutput;
     }
-    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
-        QMessageBox::warning(dialogParent(), tr("Update"),
-                             tr("Installing the update failed:\n%1").arg(QString::fromUtf8(process.readAll()).trimmed().right(600)));
+    if (!ok) {
+        QMessageBox::warning(dialogParent(), tr("Update"), tr("Installing the update failed:\n%1").arg(output.right(600)));
         return false;
     }
     // start the new version once we have exited
     QProcess::startDetached("flatpak-spawn",
-                            { "--host", "sh", "-c", QString("sleep 2; flatpak run %1 >/dev/null 2>&1 &").arg(appId.isEmpty() ? "io.github.KealXD.BRTHRHDClient" : appId) });
+                            { "--host", "sh", "-c", QString("sleep 2; flatpak run %1 %2 >/dev/null 2>&1 &").arg(runScope, appId.isEmpty() ? "io.github.KealXD.BRTHRHDClient" : appId) });
     return true;
 }
 
