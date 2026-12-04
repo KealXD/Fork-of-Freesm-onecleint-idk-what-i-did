@@ -21,7 +21,7 @@ flatpak build-finish build --command=brthrhd-client \
   --share=ipc --share=network --socket=x11 --socket=wayland --socket=pulseaudio --device=all \
   --filesystem=xdg-download:ro \
   --talk-name=org.freedesktop.Notifications --talk-name=com.feralinteractive.GameMode \
-  --talk-name=org.freedesktop.Flatpak \
+  --talk-name=org.freedesktop.Flatpak --system-talk-name=net.hadess.SwitcherooControl \
   --env=QT_QPA_PLATFORMTHEME=xdgdesktopportal
 flatpak build-export repo build stable
 flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo repo "$OUT" "$ID" stable

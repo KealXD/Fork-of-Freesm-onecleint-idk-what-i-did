@@ -44,6 +44,7 @@
 
 #include "Application.h"
 #include "brthrhd/AutoUpdater.h"
+#include "brthrhd/GpuCheck.h"
 #include "BuildConfig.h"
 
 #include "DataMigrationTask.h"
@@ -837,6 +838,8 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_settings->registerSetting("EnableFeralGamemode", true);  // BRTHRHD: on by default; only used where GameMode is installed
         m_settings->registerSetting("EnableMangoHud", false);
         m_settings->registerSetting("UseDiscreteGpu", false);
+        m_settings->registerSetting("BrthrhdDiscreteGpuAuto", false);
+        m_settings->registerSetting("BrthrhdIgnoreSoftwareGl", false);
         m_settings->registerSetting("UseZink", false);
 
         // Game time
@@ -1785,6 +1788,7 @@ MainWindow* Application::showMainWindow(bool minimized)
         // connect to the party server once the window is up
         QTimer::singleShot(500, party(), &PartyClient::start);
         brthrhdUpdater()->start();
+        QTimer::singleShot(1500, m_mainWindow, [this] { GpuCheck::runStartupCheck(m_mainWindow); });
         connect(this, &Application::updateAllowedChanged, m_mainWindow, &MainWindow::updatesAllowedChanged);
         connect(m_mainWindow, &MainWindow::isClosing, this, &Application::on_windowClose);
         m_openWindows++;

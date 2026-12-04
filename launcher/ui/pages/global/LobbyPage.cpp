@@ -16,6 +16,7 @@
  *  along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "brthrhd/GpuCheck.h"
 #include "LobbyPage.h"
 
 #include <QCheckBox>
@@ -356,6 +357,13 @@ QWidget* LobbyPage::buildAppearance()
     if (APPLICATION->capabilities() & Application::SupportsGameMode)
         perfLayout->addWidget(check(tr("Use Feral GameMode while playing (Linux)"), "EnableFeralGamemode"));
     perfLayout->addWidget(check(tr("Close the launcher while the game is running"), "CloseAfterLaunch"));
+    auto gpuLabel = new QLabel(tr("Graphics card in use: %1").arg(GpuCheck::summary()), perf);
+    gpuLabel->setWordWrap(true);
+    gpuLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    perfLayout->addWidget(gpuLabel);
+#ifdef Q_OS_LINUX
+    perfLayout->addWidget(check(tr("Run the game on the dedicated graphics card (laptops with two GPUs)"), "UseDiscreteGpu"));
+#endif
     auto perfHint = new QLabel(tr("Memory for the game: Settings → Java. 4–6 GB suits most modpacks; more is not faster."), perf);
     perfHint->setWordWrap(true);
     perfLayout->addWidget(perfHint);

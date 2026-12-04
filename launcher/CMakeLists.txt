@@ -889,6 +889,8 @@ SET(LAUNCHER_SOURCES
     party/PartyClient.cpp
     brthrhd/AutoUpdater.h
     brthrhd/AutoUpdater.cpp
+    brthrhd/GpuCheck.h
+    brthrhd/GpuCheck.cpp
     party/PartyTunnels.h
     party/PartyTunnels.cpp
     party/GameActivityMonitor.h
