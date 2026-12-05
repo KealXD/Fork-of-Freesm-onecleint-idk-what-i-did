@@ -1,0 +1,23 @@
+{
+  "build": 5,
+  "version": "build 5",
+  "date": "2026-12-05",
+  "notes": [
+    "About \u2192 Credits now names the developers: KEALXD, with help from GUANXV"
+  ],
+  "page": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/tree/downloads",
+  "downloads": {
+    "linux-flatpak": {
+      "url": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/raw/downloads/BRTHRHD-Client.flatpak",
+      "sha256": "a79b5d85af269f5dd1301338059de42aa5670fa8bd5a646483160159ac2cf024"
+    },
+    "windows-installer": {
+      "url": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/raw/downloads/BRTHRHD-Client-Windows-Setup.exe",
+      "sha256": "7cceb1846fab9da622db51604f58452d6d71db46e77de42a5bcbe22610d2b53c"
+    },
+    "windows-portable": {
+      "url": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/raw/downloads/BRTHRHD-Client-Windows-Portable.zip",
+      "sha256": "8ddb48060260c01bc738907213f1456f8eeffb7430eff57bb09b81c5416cdf97"
+    }
+  }
+}
