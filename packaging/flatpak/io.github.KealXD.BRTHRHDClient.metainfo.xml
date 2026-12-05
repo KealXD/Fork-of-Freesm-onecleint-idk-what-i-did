@@ -2,6 +2,7 @@
 <component type="desktop-application">
   <id>io.github.KealXD.BRTHRHDClient</id>
   <name>BRTHRHD Client</name>
+  <developer id="io.github.kealxd"><name>KEALXD, with help from GUANXV</name></developer>
   <summary>Minecraft launcher with a lobby, parties and friends</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-only</project_license>
