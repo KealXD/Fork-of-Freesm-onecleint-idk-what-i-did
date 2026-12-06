@@ -234,7 +234,7 @@ QWidget* PlatinumPage::buildLock()
 
     auto title = LobbyUtils::label(tr("PLATINUM CHIP PROTOCOL"), "title", w);
     title->setAlignment(Qt::AlignHCenter);
-    auto sub = LobbyUtils::label(tr("Restricted access. Insert the access code to engage the Platinum edition of the client."), "muted", w);
+    auto sub = LobbyUtils::label(tr("Restricted access."), "muted", w);
     sub->setAlignment(Qt::AlignHCenter);
     sub->setWordWrap(true);
     col->addWidget(title);
@@ -262,11 +262,6 @@ QWidget* PlatinumPage::buildLock()
     m_status->setAlignment(Qt::AlignHCenter);
     col->addWidget(m_status);
 
-    auto perks = LobbyUtils::label(tr("Unlocks: Skin Studio  •  Mod Config Studio  •  Platinum interface  •  V loading screen"), "section", w);
-    perks->setAlignment(Qt::AlignHCenter);
-    perks->setWordWrap(true);
-    col->addSpacing(8);
-    col->addWidget(perks);
     col->addStretch(1);
 
     connect(m_engage, &QPushButton::clicked, this, &PlatinumPage::tryCode);
