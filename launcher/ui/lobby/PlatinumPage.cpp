@@ -164,17 +164,6 @@ void ProtocolBadge::paintCube(QPainter& p, QRectF area, QColor glow, double t, d
         edge.setAlpha(engaged ? 230 : 140);
         p.setPen(QPen(edge, engaged ? 1.8 : 1.2));
         p.drawPolygon(poly);
-        // engraved "W" (tungsten) on the front-most face
-        if (n.z < -0.75) {
-            QFont wf = font();
-            wf.setPixelSize(int(size * 0.9));
-            wf.setWeight(QFont::Black);
-            p.setFont(wf);
-            QColor wc = glow;
-            wc.setAlpha(int(110 + 110 * pulse));
-            p.setPen(wc);
-            p.drawText(poly.boundingRect(), Qt::AlignCenter, "W");
-        }
     }
 
     // scan line while locked
