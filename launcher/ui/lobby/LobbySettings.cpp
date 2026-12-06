@@ -202,6 +202,14 @@ LobbyStyle LobbyStyle::load(SettingsObject* settings)
     s.fontFamily = settings->get("LobbyFontFamily").toString();
     s.launchStyle = settings->get("LobbyLaunchButtonStyle").toString();
     s.customQssPath = settings->get("LobbyCustomQss").toString();
+    s.platinum = settings->contains("BrthrhdPlatinum") && settings->get("BrthrhdPlatinum").toBool();
+    if (s.platinum) {
+        s.accent = QColor("#e6e9ef");
+        s.dark = true;
+        s.solidColor = QColor("#050505");
+        s.radius = qMin(s.radius, 4);
+        s.launchStyle = "platinum";
+    }
     return s;
 }
 
@@ -241,7 +249,7 @@ QString LobbyStyle::backgroundKey() const
 {
     return QStringList{
         backgroundMode,    backgroundImage, backgroundFit,   QString::number(backgroundDim), QString::number(backgroundBlur),
-        solidColor.name(), accent.name(),   dark ? "d" : "l"
+        solidColor.name(), accent.name(),   dark ? "d" : "l", platinum ? "p" : ""
     }
         .join('|');
 }
@@ -274,7 +282,10 @@ QString LobbyStyle::styleSheet() const
     const QString font = fontFamily.isEmpty() ? QString() : QString("font-family: \"%1\";").arg(fontFamily);
 
     QString launchBg;
-    if (launchStyle == "outline")
+    if (launchStyle == "platinum")
+        launchBg = "background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #ffffff, stop:0.5 #c9ced8, stop:1 #8a909c); color: #050505; "
+                   "border: 1px solid #ffffff;";
+    else if (launchStyle == "outline")
         launchBg = QString("background: %1; color: %2; border: 2px solid %2;").arg(rgba(panel()), A);
     else if (launchStyle == "filled")
         launchBg = QString("background: %1; color: %2; border: none;").arg(A, onAccent);
@@ -301,6 +312,7 @@ QString LobbyStyle::styleSheet() const
 #lobbyRoot QPushButton:checked { background: %15; color: %16; border-color: %15; }
 #lobbyRoot QPushButton[lobbyAccent="true"] { background: %15; color: %16; border: none; font-weight: 700; }
 #lobbyRoot QPushButton[lobbyAccent="true"]:hover { background: %17; }
+#lobbyRoot QPushButton[lobbyAccent="true"]:disabled { background: %14; color: %4; border: 1px solid %10; }
 #lobbyRoot QPushButton[lobbyFlat="true"], #lobbyRoot QToolButton[lobbyFlat="true"] { background: transparent; border: none; padding: 4px 8px; }
 #lobbyRoot QPushButton[lobbyFlat="true"]:hover, #lobbyRoot QToolButton[lobbyFlat="true"]:hover { background: %13; }
 #lobbyRoot QPushButton#lobbyLaunchButton { %18 border-radius: %11px; padding: 12px 40px; font-size: %19px; font-weight: 900; }
@@ -367,6 +379,23 @@ QString LobbyStyle::styleSheet() const
         // background appear to smear behind the moving text, and some GPU/compositor setups leave trails.
         const QString solid = (dark ? QColor(22, 21, 32) : QColor(250, 250, 253)).name();
         qss += QString("\n#lobbyRoot QFrame#lobbySidebar, #lobbyRoot QFrame#lobbyPartyPanel { background: %1; }\n").arg(solid);
+    }
+
+    if (platinum) {
+        qss += QStringLiteral(R"(
+#lobbyRoot QFrame#lobbySidebar, #lobbyRoot QFrame#lobbyPartyPanel { background: #0a0a0b; border: 1px solid #3a3d44; }
+#lobbyRoot QFrame[lobbyCard="true"] { background: rgba(10,10,12,215); border: 1px solid #4a4e57; }
+#lobbyRoot QLabel[lobbyRole="title"] { font-weight: 900; }
+#lobbyRoot QLabel[lobbyRole="section"] { color: #9aa0ab; }
+#lobbyRoot QPushButton[lobbyNav="true"] { border-radius: 0px; border-bottom: 2px solid transparent; }
+#lobbyRoot QPushButton[lobbyNav="true"]:checked { background: transparent; color: #ffffff; border-bottom: 2px solid #ffffff; }
+#lobbyRoot QPushButton#lobbyLaunchButton:hover { background: #ffffff; }
+#lobbyRoot QPushButton#platinumNav { color: #ffffff; }
+)");
+    } else {
+        qss += QStringLiteral(R"(
+#lobbyRoot QPushButton#platinumNav { color: #e0b030; }
+)");
     }
 
     if (!customQssPath.isEmpty()) {

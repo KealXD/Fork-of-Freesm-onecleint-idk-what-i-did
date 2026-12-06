@@ -1,0 +1,9 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+    <qresource prefix="/brthrhd">
+        <file>emblem-normal.png</file>
+        <file>emblem-platinum.png</file>
+        <file>splash-normal.png</file>
+        <file>splash-platinum.png</file>
+    </qresource>
+</RCC>

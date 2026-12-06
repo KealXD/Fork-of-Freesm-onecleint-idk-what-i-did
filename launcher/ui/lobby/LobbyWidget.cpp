@@ -56,6 +56,10 @@
 #include "ui/lobby/LobbyUtils.h"
 #include "ui/lobby/PartyPanel.h"
 #include "ui/lobby/PlayerModelWidget.h"
+#include "ui/lobby/PlatinumPage.h"
+#include "brthrhd/Platinum.h"
+#include "brthrhd/SkinStudioDialog.h"
+#include <QStackedWidget>
 
 namespace {
 QScrollArea* transparentScroll(QWidget* parent)
@@ -86,6 +90,10 @@ LobbyWidget::LobbyWidget(const LobbyActions& actions, QWidget* parent) : QWidget
     m_sidebar = new LobbySidebar(this);
     buildSidebar();
     buildCenter();
+    m_centerStack = new QStackedWidget(this);
+    m_centerStack->addWidget(m_center);
+    m_platinumPage = new PlatinumPage(m_centerStack);
+    m_centerStack->addWidget(m_platinumPage);
     m_partyPanel = new PartyPanel(m_party, this);
     m_toasts = new LobbyToasts(this);
 
@@ -95,6 +103,7 @@ LobbyWidget::LobbyWidget(const LobbyActions& actions, QWidget* parent) : QWidget
     connect(m_partyPanel, &PartyPanel::joinWorldRequested, this, &LobbyWidget::joinFriendWorld);
     connect(m_partyPanel, &PartyPanel::openSettingsRequested, this, [this] { APPLICATION->ShowGlobalSettings(this, "lobby-settings"); });
     connect(m_partyPanel, &PartyPanel::toastRequested, this, &LobbyWidget::toast);
+    connect(m_platinumPage, &PlatinumPage::toast, this, &LobbyWidget::toast);
 
     connect(m_party, &PartyClient::partyLaunchRequested, this, &LobbyWidget::onPartyLaunch);
     connect(m_party, &PartyClient::notice, this, &LobbyWidget::onPartyNotice);
@@ -133,8 +142,12 @@ LobbyWidget::LobbyWidget(const LobbyActions& actions, QWidget* parent) : QWidget
         const auto id = setting.id();
         if (id == "LobbyRecentServers" || id == "LobbyFeaturedServers")
             refreshQuickPlay();
-        else if (id.startsWith("Lobby") || id == "PartyShowToasts")
+        else if (id.startsWith("Lobby") || id == "PartyShowToasts" || id == "BrthrhdPlatinum")
             m_styleTimer.start();
+        else if (id.startsWith("BrthrhdLobbySkin"))
+            refreshAccount();
+        if (id == "BrthrhdPlatinum")
+            m_platinumPage->refresh();
     });
     connect(APPLICATION->settings(), &SettingsObject::settingReset, this, [this](const Setting&) { m_styleTimer.start(); });
 
@@ -154,10 +167,9 @@ void LobbyWidget::buildTopBar(QVBoxLayout* root)
     auto bar = new QHBoxLayout();
     bar->setSpacing(8);
 
-    auto logo = new QLabel(this);
-    logo->setPixmap(APPLICATION->logo().pixmap(28, 28));
+    m_logo = new QLabel(this);
     m_brand = LobbyUtils::label(BuildConfig.LAUNCHER_DISPLAYNAME, "subtitle", this);
-    bar->addWidget(logo);
+    bar->addWidget(m_logo);
     bar->addWidget(m_brand);
     bar->addSpacing(18);
 
@@ -171,9 +183,15 @@ void LobbyWidget::buildTopBar(QVBoxLayout* root)
     bar->addWidget(m_navLobby);
     bar->addWidget(m_navLibrary);
     bar->addWidget(m_navBrowse);
-    connect(m_navLobby, &QPushButton::clicked, this, [this] { m_navLobby->setChecked(true); });
+    m_navPlatinum = LobbyUtils::button(tr("Platinum Chip Protocol"), this, "lobbyNav");
+    m_navPlatinum->setObjectName("platinumNav");
+    m_navPlatinum->setCheckable(true);
+    m_navPlatinum->setToolTip(tr("Restricted: the Platinum edition of the client"));
+    bar->addWidget(m_navPlatinum);
+    connect(m_navPlatinum, &QPushButton::clicked, this, [this] { showPlatinumTab(true); });
+    connect(m_navLobby, &QPushButton::clicked, this, [this] { showPlatinumTab(false); });
     connect(m_navLibrary, &QPushButton::clicked, this, [this] {
-        m_navLobby->setChecked(true);
+        showPlatinumTab(false);
         emit showLibraryRequested();
     });
     connect(m_navBrowse, &QPushButton::clicked, this, [this] {
@@ -400,6 +418,8 @@ void LobbyWidget::reloadStyle()
     m_background.setStyle(m_style);
     LobbyUtils::applyStyle(this, m_style);
     m_partyPanel->setLobbyStyle(m_style);
+    m_platinumPage->setLobbyStyle(m_style);
+    refreshBranding();
     m_player->setShadowColor(m_style.dark ? QColor(0, 0, 0, 110) : QColor(0, 0, 0, 60));
     applyLayoutSettings();
     refreshLaunchButton();
@@ -421,7 +441,7 @@ void LobbyWidget::applyLayoutSettings()
     (partyLeft ? left : rightSide).append(m_partyPanel);
     for (auto w : left)
         m_body->addWidget(w);
-    m_body->addWidget(m_center, 1);
+    m_body->addWidget(m_centerStack, 1);
     for (auto w : rightSide)
         m_body->addWidget(w);
 
@@ -456,6 +476,24 @@ void LobbyWidget::paintEvent(QPaintEvent*)
 
 // ------------------------------------------------------------------------------------------------ refresh
 
+void LobbyWidget::refreshBranding()
+{
+    const bool platinum = Platinum::active();
+    m_logo->setPixmap(Platinum::emblem(30, platinum));
+    m_brand->setText(platinum ? QStringLiteral("BRTHRHD // PLATINUM") : BuildConfig.LAUNCHER_DISPLAYNAME);
+    m_navPlatinum->setText(platinum ? tr("Platinum") : tr("Platinum Chip Protocol"));
+    m_navPlatinum->setIcon(QIcon(Platinum::emblem(16, true)));
+}
+
+void LobbyWidget::showPlatinumTab(bool show)
+{
+    m_centerStack->setCurrentWidget(show ? static_cast<QWidget*>(m_platinumPage) : m_center);
+    m_navLobby->setChecked(!show);
+    m_navPlatinum->setChecked(show);
+    if (show)
+        m_platinumPage->refresh();
+}
+
 void LobbyWidget::setCurrentInstance(BaseInstance* instance)
 {
     if (!instance && APPLICATION->instances()->count() > 0) {
@@ -476,6 +514,7 @@ void LobbyWidget::setCurrentInstance(BaseInstance* instance)
         }
     }
     m_instance = instance;
+    m_platinumPage->setInstance(instance);
     m_background.setInstanceImage(instance ? LobbyBackground::latestScreenshot(instance->gameRoot()) : QString());
     for (auto a : m_contentActions)
         a->setEnabled(instance != nullptr);
@@ -537,6 +576,15 @@ void LobbyWidget::refreshAccount()
     } else {
         m_accountButton->setText(tr("Add account"));
         m_accountButton->setIcon(QIcon::fromTheme("noaccount"));
+    }
+    // Platinum: the skin picked in Skin Studio replaces the account skin in the lobby preview
+    const auto lobbySkin = APPLICATION->settings()->get("BrthrhdLobbySkin").toString();
+    if (Platinum::active() && !lobbySkin.isEmpty()) {
+        QImage chosen(lobbySkin);
+        if (SkinStudioDialog::isValidSkin(chosen)) {
+            skin = chosen;
+            slim = APPLICATION->settings()->get("BrthrhdLobbySkinSlim").toBool();
+        }
     }
     if (skin.isNull())
         skin = PlayerSkins::defaultSkin(m_style.accent);

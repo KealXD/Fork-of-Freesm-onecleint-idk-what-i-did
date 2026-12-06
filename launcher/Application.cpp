@@ -45,6 +45,8 @@
 #include "Application.h"
 #include "brthrhd/AutoUpdater.h"
 #include "brthrhd/GpuCheck.h"
+#include "brthrhd/Platinum.h"
+#include "brthrhd/SplashScreen.h"
 #include "BuildConfig.h"
 
 #include "DataMigrationTask.h"
@@ -840,6 +842,10 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_settings->registerSetting("UseDiscreteGpu", false);
         m_settings->registerSetting("BrthrhdDiscreteGpuAuto", false);
         m_settings->registerSetting("BrthrhdIgnoreSoftwareGl", false);
+        m_settings->registerSetting("BrthrhdPlatinum", false);
+        m_settings->registerSetting("BrthrhdSplash", true);
+        m_settings->registerSetting("BrthrhdLobbySkin", QString());
+        m_settings->registerSetting("BrthrhdLobbySkinSlim", false);
         m_settings->registerSetting("UseZink", false);
 
         // Game time
@@ -1596,7 +1602,7 @@ std::shared_ptr<DiscordIntegration> Application::discord()
 
 QIcon Application::logo()
 {
-    return QIcon(":/" + BuildConfig.LAUNCHER_SVGFILENAME);
+    return Platinum::logo();
 }
 
 bool Application::openJsonEditor(const QString& filename)
@@ -1774,6 +1780,9 @@ MainWindow* Application::showMainWindow(bool minimized)
         m_mainWindow->raise();
         m_mainWindow->activateWindow();
     } else {
+        if (!minimized && m_settings->get("BrthrhdSplash").toBool())
+            SplashScreen::play(Platinum::active());
+        Platinum::applyWindowIcon();
         m_mainWindow = new MainWindow();
         m_mainWindow->restoreState(QByteArray::fromBase64(APPLICATION->settings()->get("MainWindowState").toString().toUtf8()));
         m_mainWindow->restoreGeometry(QByteArray::fromBase64(APPLICATION->settings()->get("MainWindowGeometry").toString().toUtf8()));

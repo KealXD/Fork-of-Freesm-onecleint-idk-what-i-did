@@ -891,6 +891,16 @@ SET(LAUNCHER_SOURCES
     brthrhd/AutoUpdater.cpp
     brthrhd/GpuCheck.h
     brthrhd/GpuCheck.cpp
+    brthrhd/Platinum.h
+    brthrhd/Platinum.cpp
+    brthrhd/SplashScreen.h
+    brthrhd/SplashScreen.cpp
+    brthrhd/SkinStudioDialog.h
+    brthrhd/SkinStudioDialog.cpp
+    brthrhd/ModConfigDialog.h
+    brthrhd/ModConfigDialog.cpp
+    ui/lobby/PlatinumPage.h
+    ui/lobby/PlatinumPage.cpp
     party/PartyTunnels.h
     party/PartyTunnels.cpp
     party/GameActivityMonitor.h
@@ -1389,6 +1399,7 @@ endif()
 
 qt_add_resources(LAUNCHER_RESOURCES
     resources/backgrounds/backgrounds.qrc
+    resources/brthrhd/brthrhd.qrc
     resources/multimc/multimc.qrc
     resources/pe_dark/pe_dark.qrc
     resources/pe_light/pe_light.qrc

@@ -55,6 +55,7 @@ int main(int argc, char* argv[])
         case Application::Initialized: {
             Q_INIT_RESOURCE(multimc);
             Q_INIT_RESOURCE(backgrounds);
+            Q_INIT_RESOURCE(brthrhd);
             Q_INIT_RESOURCE(documents);
             Q_INIT_RESOURCE(freesmlauncher);
 

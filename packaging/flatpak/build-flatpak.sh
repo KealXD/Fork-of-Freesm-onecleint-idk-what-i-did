@@ -9,14 +9,14 @@ HERE="$(dirname "$(readlink -f "$0")")"; ID=io.github.KealXD.BRTHRHDClient; RT=2
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT; cd "$WORK"
 flatpak build-init build "$ID" org.freedesktop.Platform org.freedesktop.Platform "$RT"
 A=build/files
-mkdir -p $A/brthrhd $A/bin $A/share/applications $A/share/icons/hicolor/scalable/apps $A/share/metainfo
+mkdir -p $A/brthrhd $A/bin $A/share/applications $A/share/icons/hicolor/512x512/apps $A/share/metainfo
 cp -a "$SRC"/bin "$SRC"/lib "$SRC"/plugins "$SRC"/share $A/brthrhd/
 rm -f $A/brthrhd/lib/libgamemode.so.0                       # the runtime's GameMode client is used instead
 [ -e $A/brthrhd/lib/libbz2.so.1.0 ] || cp -L "$(ldconfig -p | awk '/libbz2.so.1.0 /{print $NF; exit}')" $A/brthrhd/lib/  # runtime only has libbz2.so.1
 install -m755 "$HERE/brthrhd-client.sh" $A/bin/brthrhd-client
 cp "$HERE/$ID.desktop" $A/share/applications/
 cp "$HERE/$ID.metainfo.xml" $A/share/metainfo/
-cp "$(ls "$SRC"/share/icons/hicolor/scalable/apps/*.svg | head -1)" $A/share/icons/hicolor/scalable/apps/$ID.svg
+cp "$HERE/icon-512.png" $A/share/icons/hicolor/512x512/apps/$ID.png
 flatpak build-finish build --command=brthrhd-client \
   --share=ipc --share=network --socket=x11 --socket=wayland --socket=pulseaudio --device=all \
   --filesystem=xdg-download:ro \

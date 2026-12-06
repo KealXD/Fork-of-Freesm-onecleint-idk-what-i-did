@@ -36,6 +36,8 @@ class LobbyToasts;
 class PartyClient;
 class PartyPanel;
 class PlayerModelWidget;
+class PlatinumPage;
+class QStackedWidget;
 class QAction;
 class QHBoxLayout;
 class QLabel;
@@ -95,6 +97,8 @@ class LobbyWidget : public QWidget {
     void refreshLaunchButton();
     void showLaunchMenu();
     void openInstancePage(const QString& page);
+    void refreshBranding();
+    void showPlatinumTab(bool show);
 
     /** Opens the picker. Returns false when cancelled. */
     bool pickAndLaunch(const QString& title,
@@ -124,6 +128,10 @@ class LobbyWidget : public QWidget {
 
     // top bar
     QLabel* m_brand = nullptr;
+    QLabel* m_logo = nullptr;
+    QPushButton* m_navPlatinum = nullptr;
+    QStackedWidget* m_centerStack = nullptr;
+    PlatinumPage* m_platinumPage = nullptr;
     QPushButton* m_navLobby = nullptr;
     QPushButton* m_navLibrary = nullptr;
     QPushButton* m_navBrowse = nullptr;

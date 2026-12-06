@@ -74,6 +74,7 @@ struct LobbyStyle {
     QString fontFamily;
     QString launchStyle;  // gradient, filled, outline
     QString customQssPath;
+    bool platinum = false;  // Platinum Chip Protocol: monochrome platinum look
 
     static LobbyStyle load(SettingsObject* settings);
 

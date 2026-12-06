@@ -109,6 +109,21 @@ QPixmap LobbyBackground::render(const QSize& size)
             drewImage = true;
         }
     }
+    if (!drewImage && m_style.platinum) {
+        // Platinum: black field, the V emblem large and faint, fine silver diagonals
+        p.fillRect(rect, QColor(4, 4, 5));
+        QImage art(":/brthrhd/splash-platinum.png");
+        if (!art.isNull()) {
+            const auto scaled = art.size().scaled(size, Qt::KeepAspectRatioByExpanding);
+            p.setOpacity(0.16);
+            p.drawImage(QRect(QPoint((size.width() - scaled.width()) / 2, (size.height() - scaled.height()) / 2), scaled), art);
+            p.setOpacity(1);
+        }
+        p.setPen(QPen(QColor(255, 255, 255, 10), 1));
+        for (int x = -size.height(); x < size.width(); x += 22)
+            p.drawLine(x, size.height(), x + size.height(), 0);
+        drewImage = true;
+    }
     if (!drewImage)
         paintProcedural(p, rect, m_style.accent, m_style.dark);
     p.end();
