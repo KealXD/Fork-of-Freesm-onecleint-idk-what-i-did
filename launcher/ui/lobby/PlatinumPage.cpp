@@ -23,6 +23,7 @@
 #include "Application.h"
 #include "BaseInstance.h"
 #include "brthrhd/ModConfigDialog.h"
+#include "brthrhd/PlatinumActivation.h"
 #include "brthrhd/Platinum.h"
 #include "brthrhd/SkinStudioDialog.h"
 #include "settings/SettingsObject.h"
@@ -292,8 +293,7 @@ void PlatinumPage::tryCode()
     // short dramatic pause before the verdict
     QTimer::singleShot(650, this, [this, code] {
         m_engage->setEnabled(true);
-        // check without applying yet, so the "granted" animation plays first
-        if (!Platinum::unlock(code)) {
+        if (!Platinum::checkCode(code)) {
             ++m_attempts;
             m_chip->setState(PlatinumChip::State::Denied);
             m_status->setText(m_attempts >= 3 ? tr("Access denied. The Brotherhood is watching.") : tr("Access denied."));
@@ -301,15 +301,19 @@ void PlatinumPage::tryCode()
             shake(m_code);
             return;
         }
-        // unlock() already switched the mode on; play the burst, then show the hub
         m_attempts = 0;
         m_granting = true;
         m_chip->setState(PlatinumChip::State::Granted);
-        m_status->setText(tr("Access granted. Welcome, brother."));
-        QTimer::singleShot(1500, this, [this] {
-            m_granting = false;
-            refresh();
-            emit toast(tr("Platinum Chip Protocol engaged"));
+        m_status->setText(tr("Access granted."));
+        // short beat on the chip, then the full activation sequence over the whole window
+        QTimer::singleShot(900, this, [this, code] {
+            PlatinumActivation::play(
+                window(), [code] { Platinum::unlock(code); },
+                [this] {
+                    m_granting = false;
+                    refresh();
+                    emit toast(tr("Platinum Chip Protocol engaged"));
+                });
         });
     });
 }

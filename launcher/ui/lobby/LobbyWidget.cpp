@@ -57,6 +57,7 @@
 #include "ui/lobby/PartyPanel.h"
 #include "ui/lobby/PlayerModelWidget.h"
 #include "ui/lobby/PlatinumPage.h"
+#include "ui/lobby/LibraryPage.h"
 #include "brthrhd/Platinum.h"
 #include "brthrhd/SkinStudioDialog.h"
 #include <QStackedWidget>
@@ -94,6 +95,21 @@ LobbyWidget::LobbyWidget(const LobbyActions& actions, QWidget* parent) : QWidget
     m_centerStack->addWidget(m_center);
     m_platinumPage = new PlatinumPage(m_centerStack);
     m_centerStack->addWidget(m_platinumPage);
+    m_libraryPage = new LibraryPage(m_centerStack);
+    m_centerStack->addWidget(m_libraryPage);
+    {
+        QList<QAction*> instanceActions;
+        for (const auto& [section, action] : m_actions.sidebar)
+            if (section == "instance")
+                instanceActions.append(action);
+        m_libraryPage->setInstanceActions(instanceActions);
+        m_libraryPage->setHeaderActions(m_actions.addInstance, m_actions.importInstance, m_actions.browseModpacks, m_actions.classicView);
+    }
+    connect(m_libraryPage, &LibraryPage::selectInstanceRequested, this, &LobbyWidget::selectInstanceRequested);
+    connect(m_libraryPage, &LibraryPage::launchRequested, this, [this](const QString& id) {
+        const bool withParty = m_party->isLeader() && m_party->party().members.size() > 1;
+        launchInstance(id, QString(), withParty);
+    });
     m_partyPanel = new PartyPanel(m_party, this);
     m_toasts = new LobbyToasts(this);
 
@@ -184,7 +200,8 @@ void LobbyWidget::buildTopBar(QVBoxLayout* root)
     m_navLobby->setCheckable(true);
     m_navLobby->setChecked(true);
     m_navLibrary = LobbyUtils::button(tr("Library"), this, "lobbyNav");
-    m_navLibrary->setToolTip(tr("The classic instance grid with all its tools"));
+    m_navLibrary->setToolTip(tr("All your instances"));
+    m_navLibrary->setCheckable(true);
     m_navBrowse = LobbyUtils::button(tr("Browse"), this, "lobbyNav");
     m_navBrowse->setToolTip(tr("Find modpacks on Modrinth, CurseForge and more"));
     bar->addWidget(m_navLobby);
@@ -195,12 +212,9 @@ void LobbyWidget::buildTopBar(QVBoxLayout* root)
     m_navPlatinum->setCheckable(true);
     m_navPlatinum->setToolTip(tr("Restricted: the Platinum edition of the client"));
     bar->addWidget(m_navPlatinum);
-    connect(m_navPlatinum, &QPushButton::clicked, this, [this] { showPlatinumTab(true); });
-    connect(m_navLobby, &QPushButton::clicked, this, [this] { showPlatinumTab(false); });
-    connect(m_navLibrary, &QPushButton::clicked, this, [this] {
-        showPlatinumTab(false);
-        emit showLibraryRequested();
-    });
+    connect(m_navPlatinum, &QPushButton::clicked, this, [this] { showTab(Tab::Platinum); });
+    connect(m_navLobby, &QPushButton::clicked, this, [this] { showTab(Tab::Lobby); });
+    connect(m_navLibrary, &QPushButton::clicked, this, [this] { showTab(Tab::Library); });
     connect(m_navBrowse, &QPushButton::clicked, this, [this] {
         if (m_actions.browseModpacks)
             m_actions.browseModpacks->trigger();
@@ -426,6 +440,7 @@ void LobbyWidget::reloadStyle()
     LobbyUtils::applyStyle(this, m_style);
     m_partyPanel->setLobbyStyle(m_style);
     m_platinumPage->setLobbyStyle(m_style);
+    m_libraryPage->setLobbyStyle(m_style);
     refreshBranding();
     m_player->setShadowColor(m_style.dark ? QColor(0, 0, 0, 110) : QColor(0, 0, 0, 60));
     applyLayoutSettings();
@@ -492,12 +507,18 @@ void LobbyWidget::refreshBranding()
     m_navPlatinum->setIcon(QIcon(Platinum::emblem(16, true)));
 }
 
-void LobbyWidget::showPlatinumTab(bool show)
+void LobbyWidget::showTab(Tab tab)
 {
-    m_centerStack->setCurrentWidget(show ? static_cast<QWidget*>(m_platinumPage) : m_center);
-    m_navLobby->setChecked(!show);
-    m_navPlatinum->setChecked(show);
-    if (show)
+    QWidget* page = m_center;
+    if (tab == Tab::Platinum)
+        page = m_platinumPage;
+    else if (tab == Tab::Library)
+        page = m_libraryPage;
+    m_centerStack->setCurrentWidget(page);
+    m_navLobby->setChecked(tab == Tab::Lobby);
+    m_navLibrary->setChecked(tab == Tab::Library);
+    m_navPlatinum->setChecked(tab == Tab::Platinum);
+    if (tab == Tab::Platinum)
         m_platinumPage->refresh();
 }
 
@@ -522,6 +543,7 @@ void LobbyWidget::setCurrentInstance(BaseInstance* instance)
     }
     m_instance = instance;
     m_platinumPage->setInstance(instance);
+    m_libraryPage->setCurrentInstance(instance ? instance->id() : QString());
     m_background.setInstanceImage(instance ? LobbyBackground::latestScreenshot(instance->gameRoot()) : QString());
     for (auto a : m_contentActions)
         a->setEnabled(instance != nullptr);

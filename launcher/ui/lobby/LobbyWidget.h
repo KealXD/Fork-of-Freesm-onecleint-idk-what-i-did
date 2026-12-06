@@ -37,6 +37,7 @@ class PartyClient;
 class PartyPanel;
 class PlayerModelWidget;
 class PlatinumPage;
+class LibraryPage;
 class QStackedWidget;
 class QAction;
 class QHBoxLayout;
@@ -58,6 +59,8 @@ struct LobbyActions {
     QAction* moreNews = nullptr;
     QAction* settings = nullptr;
     QAction* browseModpacks = nullptr;
+    QAction* importInstance = nullptr;
+    QAction* classicView = nullptr;
 };
 
 /**
@@ -98,7 +101,8 @@ class LobbyWidget : public QWidget {
     void showLaunchMenu();
     void openInstancePage(const QString& page);
     void refreshBranding();
-    void showPlatinumTab(bool show);
+    enum class Tab { Lobby, Library, Platinum };
+    void showTab(Tab tab);
 
     /** Opens the picker. Returns false when cancelled. */
     bool pickAndLaunch(const QString& title,
@@ -132,6 +136,7 @@ class LobbyWidget : public QWidget {
     QPushButton* m_navPlatinum = nullptr;
     QStackedWidget* m_centerStack = nullptr;
     PlatinumPage* m_platinumPage = nullptr;
+    LibraryPage* m_libraryPage = nullptr;
     QPushButton* m_navLobby = nullptr;
     QPushButton* m_navLibrary = nullptr;
     QPushButton* m_navBrowse = nullptr;

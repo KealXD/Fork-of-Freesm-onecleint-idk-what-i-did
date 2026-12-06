@@ -327,6 +327,7 @@ QString LobbyStyle::styleSheet() const
 #lobbySidebar QToolButton:pressed { background: %8; }
 #lobbySidebar QToolButton:disabled { color: %4; }
 #lobbySidebar QToolButton::menu-indicator { image: none; width: 0px; }
+#lobbySidebar QToolButton[lobbyCompact="true"] { padding: 6px 0px; text-align: center; }
 #lobbyRoot QToolButton[lobbyMore="true"] { background: transparent; border: none; border-radius: %12px; padding: 2px 8px; color: %1; font-weight: 900; }
 #lobbyRoot QToolButton[lobbyMore="true"]:hover { background: %13; }
 #lobbyRoot QToolButton[lobbyMore="true"]::menu-indicator { image: none; width: 0px; }

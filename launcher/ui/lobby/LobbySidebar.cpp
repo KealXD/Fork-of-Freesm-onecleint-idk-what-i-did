@@ -25,6 +25,7 @@
 #include <QMenu>
 #include <QScrollArea>
 #include <QToolButton>
+#include <QStyle>
 #include <QVBoxLayout>
 
 LobbySidebar::LobbySidebar(QWidget* parent) : QFrame(parent)
@@ -171,7 +172,9 @@ void LobbySidebar::setHiddenSections(const QStringList& ids)
 void LobbySidebar::applyMode()
 {
     m_title->setVisible(!m_compact);
-    setFixedWidth(m_compact ? 58 : 228);
+    // collapsed: icon-only buttons need room for the icon plus its padding; the scrollbar would eat that room
+    setFixedWidth(m_compact ? 64 : 228);
+    m_scroll->setVerticalScrollBarPolicy(m_compact ? Qt::ScrollBarAlwaysOff : Qt::ScrollBarAsNeeded);
     bool first = true;
     for (auto& s : m_sections) {
         const bool hidden = m_hidden.contains(s.id);
@@ -181,6 +184,11 @@ void LobbySidebar::applyMode()
             auto action = b->defaultAction();
             b->setVisible(!hidden && action && action->isVisible());
             b->setToolButtonStyle(m_compact ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
+            if (b->property("lobbyCompact").toBool() != m_compact) {
+                b->setProperty("lobbyCompact", m_compact);
+                b->style()->unpolish(b);
+                b->style()->polish(b);
+            }
             if (action) {
                 // setDefaultAction copies the text; compact mode only shows icons + tooltips
                 b->setText(m_compact ? QString() : action->text());

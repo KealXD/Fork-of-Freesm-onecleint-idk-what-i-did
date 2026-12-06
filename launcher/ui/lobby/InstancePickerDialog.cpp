@@ -38,75 +38,9 @@
 #include "icons/IconList.h"
 #include "party/PartyTypes.h"
 #include "ui/lobby/LobbyUtils.h"
+#include "ui/lobby/InstanceCards.h"
 
-namespace {
-enum Roles { IdRole = Qt::UserRole + 1, VersionRole, PlayedRole, LastLaunchRole, GroupRole, RunningRole };
-
-class InstanceCardDelegate : public QStyledItemDelegate {
-   public:
-    InstanceCardDelegate(const LobbyStyle& style, QObject* parent) : QStyledItemDelegate(parent), m_style(style) {}
-
-    QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex&) const override { return { 236, 86 }; }
-
-    void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override
-    {
-        p->save();
-        p->setRenderHint(QPainter::Antialiasing, true);
-        const QRectF r = QRectF(option.rect).adjusted(4, 4, -4, -4);
-        const bool selected = option.state & QStyle::State_Selected;
-        const bool hovered = option.state & QStyle::State_MouseOver;
-        const qreal radius = qMax(4, m_style.radius * 2 / 3);
-
-        QPainterPath path;
-        path.addRoundedRect(r, radius, radius);
-        QColor bg = m_style.input();
-        if (hovered)
-            bg = m_style.hover();
-        p->fillPath(path, bg);
-        if (selected) {
-            QColor glow = m_style.accent;
-            glow.setAlpha(55);
-            p->fillPath(path, glow);
-            p->setPen(QPen(m_style.accent, 2));
-            p->drawPath(path);
-        }
-
-        const QIcon icon = index.data(Qt::DecorationRole).value<QIcon>();
-        const QRect iconRect(static_cast<int>(r.left()) + 12, static_cast<int>(r.center().y()) - 24, 48, 48);
-        icon.paint(p, iconRect);
-
-        const int textLeft = iconRect.right() + 12;
-        const int textWidth = static_cast<int>(r.right()) - textLeft - 10;
-        QFont nameFont = option.font;
-        nameFont.setBold(true);
-        nameFont.setPixelSize(m_style.px(14));
-        p->setFont(nameFont);
-        p->setPen(m_style.text());
-        QFontMetrics fm(nameFont);
-        const int top = static_cast<int>(r.top()) + 12;
-        p->drawText(QRect(textLeft, top, textWidth, fm.height()), Qt::AlignLeft | Qt::AlignVCenter,
-                    fm.elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideRight, textWidth));
-
-        QFont small = option.font;
-        small.setPixelSize(m_style.px(12));
-        p->setFont(small);
-        QFontMetrics sfm(small);
-        p->setPen(m_style.mutedText());
-        const int line2 = top + fm.height() + 3;
-        p->drawText(QRect(textLeft, line2, textWidth, sfm.height()), Qt::AlignLeft | Qt::AlignVCenter,
-                    sfm.elidedText(index.data(VersionRole).toString(), Qt::ElideRight, textWidth));
-        QString third = index.data(RunningRole).toBool() ? QObject::tr("● Running") : index.data(PlayedRole).toString();
-        if (index.data(RunningRole).toBool())
-            p->setPen(m_style.accent);
-        p->drawText(QRect(textLeft, line2 + sfm.height() + 2, textWidth, sfm.height()), Qt::AlignLeft | Qt::AlignVCenter,
-                    sfm.elidedText(third, Qt::ElideRight, textWidth));
-        p->restore();
-    }
-
-   private:
-    LobbyStyle m_style;
-};
-}  // namespace
+using namespace InstanceCards;
 
 InstancePickerDialog::InstancePickerDialog(const LobbyStyle& style, QWidget* parent) : QDialog(parent), m_style(style)
 {
@@ -150,7 +84,7 @@ InstancePickerDialog::InstancePickerDialog(const LobbyStyle& style, QWidget* par
     m_list->setGridSize(QSize(240, 90));
     m_list->setSelectionMode(QAbstractItemView::SingleSelection);
     m_list->setMouseTracking(true);
-    m_list->setItemDelegate(new InstanceCardDelegate(style, m_list));
+    m_list->setItemDelegate(InstanceCards::delegate(style, m_list));
     m_list->setFrameShape(QFrame::NoFrame);
     root->addWidget(m_list, 1);
 
@@ -241,19 +175,7 @@ void InstancePickerDialog::populate()
     });
 
     for (const auto& e : entries) {
-        auto item = new QListWidgetItem(m_list);
-        const auto info = PartyInstanceInfo::fromInstance(e.inst);
-        item->setText(e.inst->name());
-        item->setIcon(APPLICATION->icons()->getIcon(e.inst->iconKey()));
-        item->setData(IdRole, e.inst->id());
-        item->setData(GroupRole, e.group);
-        item->setData(VersionRole, info.versionLine().isEmpty() ? e.inst->typeName() : info.versionLine());
-        QString played = LobbyUtils::relativeTime(e.inst->lastLaunch());
-        if (e.inst->totalTimePlayed() > 0)
-            played += " · " + Time::prettifyDuration(e.inst->totalTimePlayed(), true);
-        item->setData(PlayedRole, played);
-        item->setData(RunningRole, e.inst->isRunning());
-        item->setToolTip(QString("%1\n%2").arg(e.inst->name(), info.versionLine()));
+        InstanceCards::fill(new QListWidgetItem(m_list), e.inst, e.group);
     }
     applyFilter();
 }

@@ -1812,7 +1812,7 @@ void MainWindow::setupLobby()
     ui->viewMenu->addSeparator();
     ui->viewMenu->addAction(m_actionLobbyView);
 
-    auto libraryView = new QAction(QIcon::fromTheme("viewfolder"), tr("Library (classic view)"), this);
+    auto libraryView = new QAction(QIcon::fromTheme("viewfolder"), tr("Classic view"), this);
     libraryView->setToolTip(tr("The classic instance grid"));
     connect(libraryView, &QAction::triggered, this, [this] { setLobbyMode(false); });
 
@@ -1858,12 +1858,6 @@ void MainWindow::setupLobby()
         { "folders", ui->actionViewCatPackFolder },
         { "folders", ui->actionViewIconsFolder },
         { "folders", ui->actionViewLogsFolder },
-        { "help", ui->actionOpenWiki },
-        { "help", ui->actionReportBug },
-        { "help", ui->actionDISCORD },
-        { "help", ui->actionTELEGRAM },
-        { "help", ui->actionREDDIT },
-        { "help", ui->actionMoreNews },
         { "help", ui->actionAbout },
     };
     actions.addInstance = ui->actionAddInstance;
@@ -1874,6 +1868,8 @@ void MainWindow::setupLobby()
     actions.moreNews = ui->actionMoreNews;
     actions.settings = ui->actionSettings;
     actions.browseModpacks = browseModpacks;
+    actions.importInstance = importInstance;
+    actions.classicView = libraryView;
 
     m_lobby = new LobbyWidget(actions, this);
     connect(m_lobby, &LobbyWidget::selectInstanceRequested, this, [this](const QString& id) { setSelectedInstanceById(id); });

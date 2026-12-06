@@ -893,6 +893,8 @@ SET(LAUNCHER_SOURCES
     brthrhd/GpuCheck.cpp
     brthrhd/Platinum.h
     brthrhd/Platinum.cpp
+    brthrhd/PlatinumActivation.h
+    brthrhd/PlatinumActivation.cpp
     brthrhd/SplashScreen.h
     brthrhd/SplashScreen.cpp
     brthrhd/SkinStudioDialog.h
@@ -900,6 +902,10 @@ SET(LAUNCHER_SOURCES
     brthrhd/ModConfigDialog.h
     brthrhd/ModConfigDialog.cpp
     ui/lobby/PlatinumPage.h
+    ui/lobby/LibraryPage.h
+    ui/lobby/LibraryPage.cpp
+    ui/lobby/InstanceCards.h
+    ui/lobby/InstanceCards.cpp
     ui/lobby/PlatinumPage.cpp
     party/PartyTunnels.h
     party/PartyTunnels.cpp

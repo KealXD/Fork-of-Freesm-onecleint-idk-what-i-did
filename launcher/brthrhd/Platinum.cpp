@@ -24,10 +24,15 @@ bool active()
     return APPLICATION && APPLICATION->settings() && APPLICATION->settings()->get("BrthrhdPlatinum").toBool();
 }
 
-bool unlock(const QString& code)
+bool checkCode(const QString& code)
 {
     const auto hash = QCryptographicHash::hash(("BRTHRHD-PCP:" + code.trimmed()).toUtf8(), QCryptographicHash::Sha256).toHex();
-    if (hash != kCodeHash)
+    return hash == kCodeHash;
+}
+
+bool unlock(const QString& code)
+{
+    if (!checkCode(code))
         return false;
     APPLICATION->settings()->set("BrthrhdPlatinum", true);
     applyWindowIcon();

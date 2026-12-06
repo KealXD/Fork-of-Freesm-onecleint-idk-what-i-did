@@ -17,6 +17,8 @@ namespace Platinum {
 bool active();
 /** Checks the access code and turns the protocol on. Returns false for a wrong code. */
 bool unlock(const QString& code);
+/** True when the code is right; changes nothing. */
+bool checkCode(const QString& code);
 void deactivate();
 
 /** The client logo for the current mode: the red star normally, the V emblem in Platinum. */
