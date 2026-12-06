@@ -38,14 +38,14 @@ double easeInOut(double t)
 }
 }  // namespace
 
-SplashScreen::SplashScreen(bool platinum, QWidget* parent)
-    : QWidget(parent, Qt::SplashScreen | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint), m_platinum(platinum)
+SplashScreen::SplashScreen(int tier, QWidget* parent)
+    : QWidget(parent, Qt::SplashScreen | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint), m_platinum(tier == 2), m_tungsten(tier == 1)
 {
     setAttribute(Qt::WA_DeleteOnClose, false);
     setAttribute(Qt::WA_OpaquePaintEvent);
     setCursor(Qt::PointingHandCursor);
     setWindowTitle(BuildConfig.LAUNCHER_DISPLAYNAME);
-    m_art = Platinum::splashArt(platinum);
+    m_art = Platinum::splashArt(Platinum::Tier(tier));
 
     QSize size(960, 540);
     if (auto screen = QGuiApplication::primaryScreen()) {
@@ -67,9 +67,9 @@ SplashScreen::SplashScreen(bool platinum, QWidget* parent)
     });
 }
 
-void SplashScreen::play(bool platinum)
+void SplashScreen::play(int tier)
 {
-    SplashScreen splash(platinum);
+    SplashScreen splash(tier);
     QEventLoop loop;
     splash.m_loop = &loop;
     splash.show();
@@ -112,6 +112,17 @@ QString SplashScreen::status(double p) const
             return tr("SYNCING BROTHERHOOD NETWORK");
         return tr("PROTOCOL ENGAGED");
     }
+    if (m_tungsten) {
+        if (p < 0.25)
+            return tr("TUNGSTEN CUBE DETECTED");
+        if (p < 0.5)
+            return tr("CHECKING FEDERAL CREDENTIALS");
+        if (p < 0.75)
+            return tr("COUNTING THE VOTES");
+        if (p < 0.98)
+            return tr("SYNCING BROTHERHOOD NETWORK");
+        return tr("SLAVA VLADISTAN");
+    }
     if (p < 0.25)
         return tr("INITIALISING CORE");
     if (p < 0.5)
@@ -135,8 +146,8 @@ void SplashScreen::paintEvent(QPaintEvent*)
     const double progress = m_skipAt >= 0 ? 1.0 : easeInOut(t / (kDuration - kFadeOut - 150));
 
     // accent colours: blood red + gold, or platinum white
-    const QColor accent = m_platinum ? QColor(235, 238, 245) : QColor(220, 30, 30);
-    const QColor accent2 = m_platinum ? QColor(160, 168, 182) : QColor(255, 196, 0);
+    const QColor accent = m_platinum ? QColor(235, 238, 245) : m_tungsten ? QColor(90, 140, 240) : QColor(220, 30, 30);
+    const QColor accent2 = m_platinum ? QColor(160, 168, 182) : m_tungsten ? QColor(220, 230, 250) : QColor(255, 196, 0);
 
     p.fillRect(rect(), Qt::black);
 
@@ -235,7 +246,7 @@ void SplashScreen::paintEvent(QPaintEvent*)
 
     // --- title: slams in at ~0.9 s, letters with a little flicker
     const QString title = "BRTHRHD";
-    const QString sub = m_platinum ? tr("PLATINUM CHIP PROTOCOL") : tr("CLIENT  //  BROTHERHOOD");
+    const QString sub = m_platinum ? tr("PLATINUM CHIP PROTOCOL") : m_tungsten ? tr("TUNGSTEN CUBE PROTOCOL") : tr("CLIENT  //  BROTHERHOOD");
     {
         QFont f = font();
         f.setPixelSize(int(H * 0.115));

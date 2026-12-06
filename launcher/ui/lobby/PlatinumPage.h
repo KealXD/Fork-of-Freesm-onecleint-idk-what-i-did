@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /*
  *  BRTHRHD Client - Minecraft Launcher
- *  The "Platinum Chip Protocol" lobby tab: access code lock + the unlocked feature hub
+ *  The "Special Access Protocols" lobby tab: Tungsten Cube Protocol (left) and Platinum Chip Protocol (right)
  */
 
 #pragma once
@@ -11,22 +11,26 @@
 #include <QTimer>
 #include <QWidget>
 
+#include <functional>
+
 #include "ui/lobby/LobbySettings.h"
 
 class BaseInstance;
+class QCheckBox;
 class QLabel;
 class QLineEdit;
 class QPushButton;
 class QStackedWidget;
 
-/** Animated platinum chip: idle scan, red flash on a wrong code, white burst when access is granted. */
-class PlatinumChip : public QWidget {
+/** Animated emblem of a protocol: idle scan, red flash on a wrong code, burst when access is granted. */
+class ProtocolBadge : public QWidget {
     Q_OBJECT
    public:
-    enum class State { Idle, Denied, Granted, Engaged };
-    explicit PlatinumChip(QWidget* parent = nullptr);
+    enum class State { Idle, Denied, Granted, Engaged, Included };
+    enum class Kind { Chip, Cube };
+    explicit ProtocolBadge(Kind kind, QWidget* parent = nullptr);
     void setState(State state);
-    QSize sizeHint() const override { return { 260, 260 }; }
+    QSize sizeHint() const override { return { 220, 200 }; }
 
    protected:
     void paintEvent(QPaintEvent* event) override;
@@ -34,6 +38,10 @@ class PlatinumChip : public QWidget {
     void hideEvent(QHideEvent* event) override;
 
    private:
+    void paintChip(QPainter& p, QRectF area, QColor glow, double t, double since);
+    void paintCube(QPainter& p, QRectF area, QColor glow, double t, double since);
+
+    Kind m_kind;
     State m_state = State::Idle;
     QElapsedTimer m_clock;
     qint64 m_stateAt = 0;
@@ -47,27 +55,33 @@ class PlatinumPage : public QWidget {
 
     void setInstance(BaseInstance* instance) { m_instance = instance; }
     void setLobbyStyle(const LobbyStyle& style) { m_style = style; }
-    /** Shows the lock or the hub, matching the current mode. */
+    /** Shows each protocol's lock or tools, matching the current mode. */
     void refresh();
+
+    void openSkinStudio();
+    void openModConfig();
 
    signals:
     void toast(const QString& text);
 
    private:
-    QWidget* buildLock();
-    QWidget* buildHub();
-    void tryCode();
+    struct Column {
+        ProtocolBadge* badge = nullptr;
+        QLabel* state = nullptr;
+        QStackedWidget* stack = nullptr;  // 0 lock, 1 tools, 2 included in Platinum
+        QLineEdit* code = nullptr;
+        QPushButton* engage = nullptr;
+        QLabel* status = nullptr;
+        int attempts = 0;
+    };
+    QWidget* buildColumn(Column& c, bool platinum);
+    void tryCode(bool platinum);
     void shake(QWidget* w);
-    QWidget* featureCard(const QString& title, const QString& text, const QString& button, std::function<void()> action);
 
     LobbyStyle m_style;
     QPointer<BaseInstance> m_instance;
-    QStackedWidget* m_stack = nullptr;
-    PlatinumChip* m_chip = nullptr;
-    PlatinumChip* m_hubChip = nullptr;
-    QLineEdit* m_code = nullptr;
-    QPushButton* m_engage = nullptr;
-    QLabel* m_status = nullptr;
-    int m_attempts = 0;
-    bool m_granting = false;  // the access-granted animation is playing
+    Column m_tungsten;
+    Column m_platinum;
+    QCheckBox* m_splash = nullptr;
+    bool m_granting = false;  // an activation sequence is playing
 };

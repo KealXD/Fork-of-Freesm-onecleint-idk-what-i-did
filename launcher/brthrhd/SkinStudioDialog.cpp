@@ -46,7 +46,7 @@ SkinStudioDialog::SkinStudioDialog(const LobbyStyle& style, QWidget* parent) : Q
     setWindowTitle(tr("Skin Studio"));
     resize(900, 600);
     LobbyUtils::applyStyle(this, style);
-    setStyleSheet(styleSheet() + QString("\n#lobbyRoot { background: %1; }").arg(style.platinum ? "#060607" : "#14121e"));
+    setStyleSheet(styleSheet() + QString("\n#lobbyRoot { background: %1; }").arg(style.platinum ? "#060607" : style.tungsten ? "#0a1430" : "#14121e"));
 
     auto root = new QVBoxLayout(this);
     root->setContentsMargins(22, 18, 22, 18);

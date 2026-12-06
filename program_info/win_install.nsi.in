@@ -395,8 +395,8 @@ Section "@Launcher_DisplayName@"
   WriteRegStr HKCU Software\Classes\curseforge\shell\open\command "" '"$INSTDIR\@Launcher_APP_BINARY_NAME@.exe" "%1"'
 
   ; Write the URL Handler into registry for launcher
-  WriteRegStr HKCU Software\Classes\@Launcher_APP_BINARY_NAME@ "URL Protocol" ""
-  WriteRegStr HKCU Software\Classes\@Launcher_APP_BINARY_NAME@\shell\open\command "" '"$INSTDIR\@Launcher_APP_BINARY_NAME@.exe" "%1"'
+  WriteRegStr HKCU Software\Classes\@Launcher_URL_SCHEME@ "URL Protocol" ""
+  WriteRegStr HKCU Software\Classes\@Launcher_URL_SCHEME@\shell\open\command "" '"$INSTDIR\@Launcher_APP_BINARY_NAME@.exe" "%1"'
 
   ; Write the URL Handler into registry for prismlauncher import
   WriteRegStr HKCU Software\Classes\prismlauncher "URL Protocol" ""

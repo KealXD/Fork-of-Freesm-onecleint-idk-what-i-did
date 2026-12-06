@@ -8,4 +8,4 @@ Icon=io.github.KealXD.BRTHRHDClient
 Terminal=false
 Categories=Game;
 Keywords=minecraft;launcher;elyby;brotherhood;
-StartupWMClass=FreesmLauncher
+StartupWMClass=BRTHRHD

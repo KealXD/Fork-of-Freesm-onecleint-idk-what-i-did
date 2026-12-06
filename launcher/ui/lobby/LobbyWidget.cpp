@@ -158,11 +158,11 @@ LobbyWidget::LobbyWidget(const LobbyActions& actions, QWidget* parent) : QWidget
         const auto id = setting.id();
         if (id == "LobbyRecentServers" || id == "LobbyFeaturedServers")
             refreshQuickPlay();
-        else if (id.startsWith("Lobby") || id == "PartyShowToasts" || id == "BrthrhdPlatinum")
+        else if (id.startsWith("Lobby") || id == "PartyShowToasts" || id == "BrthrhdPlatinum" || id == "BrthrhdTungsten")
             m_styleTimer.start();
         else if (id.startsWith("BrthrhdLobbySkin"))
             refreshAccount();
-        if (id == "BrthrhdPlatinum")
+        if (id == "BrthrhdPlatinum" || id == "BrthrhdTungsten")
             m_platinumPage->refresh();
     });
     connect(APPLICATION->settings(), &SettingsObject::settingReset, this, [this](const Setting&) { m_styleTimer.start(); });
@@ -207,12 +207,13 @@ void LobbyWidget::buildTopBar(QVBoxLayout* root)
     bar->addWidget(m_navLobby);
     bar->addWidget(m_navLibrary);
     bar->addWidget(m_navBrowse);
-    m_navPlatinum = LobbyUtils::button(tr("Platinum Chip Protocol"), this, "lobbyNav");
-    m_navPlatinum->setObjectName("platinumNav");
-    m_navPlatinum->setCheckable(true);
-    m_navPlatinum->setToolTip(tr("Restricted: the Platinum edition of the client"));
-    bar->addWidget(m_navPlatinum);
-    connect(m_navPlatinum, &QPushButton::clicked, this, [this] { showTab(Tab::Platinum); });
+    // unlocked extras get their own top tabs (Skin Studio: Tungsten and Platinum, Mod Config: Platinum)
+    m_navSkins = LobbyUtils::button(tr("Skin Studio"), this, "lobbyNav");
+    m_navSkins->setToolTip(tr("Pick, import and preview skins"));
+    m_navMods = LobbyUtils::button(tr("Mod Config"), this, "lobbyNav");
+    m_navMods->setToolTip(tr("Edit the config files of the selected instance's mods"));
+    connect(m_navSkins, &QPushButton::clicked, this, [this] { m_platinumPage->openSkinStudio(); });
+    connect(m_navMods, &QPushButton::clicked, this, [this] { m_platinumPage->openModConfig(); });
     connect(m_navLobby, &QPushButton::clicked, this, [this] { showTab(Tab::Lobby); });
     connect(m_navLibrary, &QPushButton::clicked, this, [this] { showTab(Tab::Library); });
     connect(m_navBrowse, &QPushButton::clicked, this, [this] {
@@ -220,8 +221,17 @@ void LobbyWidget::buildTopBar(QVBoxLayout* root)
             m_actions.browseModpacks->trigger();
     });
     m_navBrowse->setVisible(m_actions.browseModpacks != nullptr);
+    bar->addWidget(m_navSkins);
+    bar->addWidget(m_navMods);
 
     bar->addStretch(1);
+
+    m_navPlatinum = LobbyUtils::button(tr("Special Access Protocols"), this, "lobbyNav");
+    m_navPlatinum->setObjectName("platinumNav");
+    m_navPlatinum->setCheckable(true);
+    m_navPlatinum->setToolTip(tr("Restricted: the Tungsten and Platinum editions of the client"));
+    bar->addWidget(m_navPlatinum);
+    connect(m_navPlatinum, &QPushButton::clicked, this, [this] { showTab(Tab::Platinum); });
 
     m_newsButton = LobbyUtils::button(QString(), this, "lobbyFlat");
     m_newsButton->setMaximumWidth(420);
@@ -500,11 +510,15 @@ void LobbyWidget::paintEvent(QPaintEvent*)
 
 void LobbyWidget::refreshBranding()
 {
-    const bool platinum = Platinum::active();
-    m_logo->setPixmap(Platinum::emblem(30, platinum));
-    m_brand->setText(platinum ? QStringLiteral("BRTHRHD // PLATINUM") : BuildConfig.LAUNCHER_DISPLAYNAME);
-    m_navPlatinum->setText(platinum ? tr("Platinum") : tr("Platinum Chip Protocol"));
-    m_navPlatinum->setIcon(QIcon(Platinum::emblem(16, true)));
+    const auto tier = Platinum::tier();
+    m_logo->setPixmap(Platinum::emblem(30, tier));
+    m_brand->setText(tier == Platinum::Tier::Platinum   ? QStringLiteral("BRTHRHD // PLATINUM")
+                     : tier == Platinum::Tier::Tungsten ? QStringLiteral("BRTHRHD // TUNGSTEN")
+                                                        : BuildConfig.LAUNCHER_DISPLAYNAME);
+    m_navPlatinum->setText(tier == Platinum::Tier::Standard ? tr("Special Access Protocols") : tr("Special Access"));
+    m_navPlatinum->setIcon(QIcon(Platinum::emblem(16, tier == Platinum::Tier::Standard ? Platinum::Tier::Platinum : tier)));
+    m_navSkins->setVisible(Platinum::skinStudioUnlocked());
+    m_navMods->setVisible(Platinum::active());
 }
 
 void LobbyWidget::showTab(Tab tab)
@@ -608,7 +622,7 @@ void LobbyWidget::refreshAccount()
     }
     // Platinum: the skin picked in Skin Studio replaces the account skin in the lobby preview
     const auto lobbySkin = APPLICATION->settings()->get("BrthrhdLobbySkin").toString();
-    if (Platinum::active() && !lobbySkin.isEmpty()) {
+    if (Platinum::skinStudioUnlocked() && !lobbySkin.isEmpty()) {
         QImage chosen(lobbySkin);
         if (SkinStudioDialog::isValidSkin(chosen)) {
             skin = chosen;

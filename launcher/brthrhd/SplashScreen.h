@@ -16,10 +16,11 @@ class QEventLoop;
 class SplashScreen : public QWidget {
     Q_OBJECT
    public:
-    explicit SplashScreen(bool platinum, QWidget* parent = nullptr);
+    /** tier: 0 standard, 1 Tungsten, 2 Platinum (see Platinum::Tier). */
+    explicit SplashScreen(int tier, QWidget* parent = nullptr);
 
     /** Shows the loading screen and returns once it has played (or was skipped with a click / key). */
-    static void play(bool platinum);
+    static void play(int tier);
 
    protected:
     void paintEvent(QPaintEvent* event) override;
@@ -31,6 +32,7 @@ class SplashScreen : public QWidget {
     QString status(double progress) const;
 
     bool m_platinum;
+    bool m_tungsten;
     QImage m_art;
     QElapsedTimer m_clock;
     QTimer m_frame;

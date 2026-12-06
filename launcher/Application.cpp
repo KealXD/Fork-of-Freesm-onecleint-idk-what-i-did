@@ -284,6 +284,9 @@ QString combineAppDataPath(const QString& path)
 
 void handleConfigMigration()
 {
+    // the settings file used to be freesmlauncher.cfg
+    if (!QFile::exists(BuildConfig.LAUNCHER_CONFIGFILE) && QFile::exists("freesmlauncher.cfg"))
+        QFile::rename("freesmlauncher.cfg", BuildConfig.LAUNCHER_CONFIGFILE);
     if (!QFile::exists(BuildConfig.LAUNCHER_CONFIGFILE)) {
         struct Migration {
             QString configFile;
@@ -450,6 +453,12 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
 
         dataPath = foo.absolutePath();
         adjustedBy = "Persistent data path";
+        // the client used to be called FreesmLauncher internally: carry its data folder over once
+        if (!QDir(dataPath).exists()) {
+            const QString old = FS::PathCombine(foo.absolutePath(), "..", "FreesmLauncher");
+            if (QDir(old).exists() && QDir().rename(old, dataPath))
+                qInfo() << "Moved data from" << old << "to" << dataPath;
+        }
 
 #ifndef Q_OS_MACOS
         if (auto portableUserData = FS::PathCombine(m_rootPath, "UserData"); QDir(portableUserData).exists()) {
@@ -843,6 +852,7 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_settings->registerSetting("BrthrhdDiscreteGpuAuto", false);
         m_settings->registerSetting("BrthrhdIgnoreSoftwareGl", false);
         m_settings->registerSetting("BrthrhdPlatinum", false);
+        m_settings->registerSetting("BrthrhdTungsten", false);
         m_settings->registerSetting("BrthrhdSplash", true);
         m_settings->registerSetting("BrthrhdLobbySkin", QString());
         m_settings->registerSetting("BrthrhdLobbySkinSlim", false);
@@ -1516,7 +1526,7 @@ void Application::messageReceived(const QByteArray& message)
         bool isLoginAtempt = false;
         if (command == "import") {
             QString url = received.args["url"];
-            isLoginAtempt = !url.isEmpty() && normalizeImportUrl(url).scheme() == BuildConfig.LAUNCHER_APP_BINARY_NAME;
+            isLoginAtempt = !url.isEmpty() && normalizeImportUrl(url).scheme() == BuildConfig.LAUNCHER_URL_SCHEME;
         }
         if (!isLoginAtempt) {
             qDebug() << "Received message" << message << "while still initializing. It will be ignored.";
@@ -1781,7 +1791,7 @@ MainWindow* Application::showMainWindow(bool minimized)
         m_mainWindow->activateWindow();
     } else {
         if (!minimized && m_settings->get("BrthrhdSplash").toBool())
-            SplashScreen::play(Platinum::active());
+            SplashScreen::play(int(Platinum::tier()));
         Platinum::applyWindowIcon();
         m_mainWindow = new MainWindow();
         m_mainWindow->restoreState(QByteArray::fromBase64(APPLICATION->settings()->get("MainWindowState").toString().toUtf8()));

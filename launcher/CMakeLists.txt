@@ -893,8 +893,8 @@ SET(LAUNCHER_SOURCES
     brthrhd/GpuCheck.cpp
     brthrhd/Platinum.h
     brthrhd/Platinum.cpp
-    brthrhd/PlatinumActivation.h
-    brthrhd/PlatinumActivation.cpp
+    brthrhd/ProtocolActivation.h
+    brthrhd/ProtocolActivation.cpp
     brthrhd/SplashScreen.h
     brthrhd/SplashScreen.cpp
     brthrhd/SkinStudioDialog.h
@@ -1405,7 +1405,7 @@ endif()
 
 qt_add_resources(LAUNCHER_RESOURCES
     resources/backgrounds/backgrounds.qrc
-    resources/brthrhd/brthrhd.qrc
+    resources/brthrhd/brthrhd_art.qrc
     resources/multimc/multimc.qrc
     resources/pe_dark/pe_dark.qrc
     resources/pe_light/pe_light.qrc

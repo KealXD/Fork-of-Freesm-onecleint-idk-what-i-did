@@ -124,6 +124,21 @@ QPixmap LobbyBackground::render(const QSize& size)
             p.drawLine(x, size.height(), x + size.height(), 0);
         drewImage = true;
     }
+    if (!drewImage && m_style.tungsten) {
+        // Tungsten: navy field with the Vladistan flag, dimmed, and faint steel diagonals
+        p.fillRect(rect, QColor(8, 16, 38));
+        QImage art(":/brthrhd/splash-tungsten.png");
+        if (!art.isNull()) {
+            const auto scaled = art.size().scaled(size, Qt::KeepAspectRatioByExpanding);
+            p.setOpacity(0.30);
+            p.drawImage(QRect(QPoint((size.width() - scaled.width()) / 2, (size.height() - scaled.height()) / 2), scaled), art);
+            p.setOpacity(1);
+        }
+        p.setPen(QPen(QColor(170, 200, 255, 12), 1));
+        for (int x = -size.height(); x < size.width(); x += 26)
+            p.drawLine(x, 0, x + size.height(), size.height());
+        drewImage = true;
+    }
     if (!drewImage)
         paintProcedural(p, rect, m_style.accent, m_style.dark);
     p.end();

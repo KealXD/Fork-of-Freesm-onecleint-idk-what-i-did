@@ -75,6 +75,7 @@ struct LobbyStyle {
     QString launchStyle;  // gradient, filled, outline
     QString customQssPath;
     bool platinum = false;  // Platinum Chip Protocol: monochrome platinum look
+    bool tungsten = false;  // Tungsten Cube Protocol: steel-blue look
 
     static LobbyStyle load(SettingsObject* settings);
 

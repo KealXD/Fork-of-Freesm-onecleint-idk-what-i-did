@@ -134,6 +134,8 @@ class LobbyWidget : public QWidget {
     QLabel* m_brand = nullptr;
     QLabel* m_logo = nullptr;
     QPushButton* m_navPlatinum = nullptr;
+    QPushButton* m_navSkins = nullptr;
+    QPushButton* m_navMods = nullptr;
     QStackedWidget* m_centerStack = nullptr;
     PlatinumPage* m_platinumPage = nullptr;
     LibraryPage* m_libraryPage = nullptr;

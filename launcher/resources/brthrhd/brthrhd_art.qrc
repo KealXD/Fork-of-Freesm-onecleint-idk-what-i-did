@@ -6,5 +6,7 @@
         <file>splash-normal.png</file>
         <file>splash-platinum.png</file>
         <file>v-mark.png</file>
+        <file>emblem-tungsten.png</file>
+        <file>splash-tungsten.png</file>
     </qresource>
 </RCC>

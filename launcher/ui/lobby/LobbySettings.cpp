@@ -209,6 +209,13 @@ LobbyStyle LobbyStyle::load(SettingsObject* settings)
         s.solidColor = QColor("#050505");
         s.radius = qMin(s.radius, 4);
         s.launchStyle = "platinum";
+    } else if (settings->contains("BrthrhdTungsten") && settings->get("BrthrhdTungsten").toBool()) {
+        s.tungsten = true;
+        s.accent = QColor("#5b86d9");
+        s.dark = true;
+        s.solidColor = QColor("#0a1430");
+        s.radius = qMin(s.radius, 8);
+        s.launchStyle = "tungsten";
     }
     return s;
 }
@@ -249,7 +256,7 @@ QString LobbyStyle::backgroundKey() const
 {
     return QStringList{
         backgroundMode,    backgroundImage, backgroundFit,   QString::number(backgroundDim), QString::number(backgroundBlur),
-        solidColor.name(), accent.name(),   dark ? "d" : "l", platinum ? "p" : ""
+        solidColor.name(), accent.name(),   dark ? "d" : "l", platinum ? "p" : (tungsten ? "t" : "")
     }
         .join('|');
 }
@@ -285,6 +292,9 @@ QString LobbyStyle::styleSheet() const
     if (launchStyle == "platinum")
         launchBg = "background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #ffffff, stop:0.5 #c9ced8, stop:1 #8a909c); color: #050505; "
                    "border: 1px solid #ffffff;";
+    else if (launchStyle == "tungsten")
+        launchBg = "background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #6f95e0, stop:0.5 #3c63b4, stop:1 #1d3a7a); color: #ffffff; "
+                   "border: 1px solid #a9c1f0;";
     else if (launchStyle == "outline")
         launchBg = QString("background: %1; color: %2; border: 2px solid %2;").arg(rgba(panel()), A);
     else if (launchStyle == "filled")
@@ -392,6 +402,15 @@ QString LobbyStyle::styleSheet() const
 #lobbyRoot QPushButton[lobbyNav="true"]:checked { background: transparent; color: #ffffff; border-bottom: 2px solid #ffffff; }
 #lobbyRoot QPushButton#lobbyLaunchButton:hover { background: #ffffff; }
 #lobbyRoot QPushButton#platinumNav { color: #ffffff; }
+)");
+    } else if (tungsten) {
+        qss += QStringLiteral(R"(
+#lobbyRoot QFrame#lobbySidebar, #lobbyRoot QFrame#lobbyPartyPanel { background: #0c1a3a; border: 1px solid #2c4f99; }
+#lobbyRoot QFrame[lobbyCard="true"] { background: rgba(12,26,58,215); border: 1px solid #3a62b0; }
+#lobbyRoot QLabel[lobbyRole="section"] { color: #8fa9de; }
+#lobbyRoot QPushButton[lobbyNav="true"]:checked { background: #2c4f99; color: #ffffff; }
+#lobbyRoot QPushButton#lobbyLaunchButton:hover { background: #7aa0ea; }
+#lobbyRoot QPushButton#platinumNav { color: #a9c1f0; }
 )");
     } else {
         qss += QStringLiteral(R"(

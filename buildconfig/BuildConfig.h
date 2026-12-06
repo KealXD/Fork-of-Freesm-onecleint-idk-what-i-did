@@ -47,6 +47,8 @@ class Config {
     Config();
     QString LAUNCHER_NAME;
     QString LAUNCHER_APP_BINARY_NAME;
+    /** URL scheme for sign-in callbacks and launcher links (kept as freesmlauncher). */
+    QString LAUNCHER_URL_SCHEME;
     QString LAUNCHER_DISPLAYNAME;
     QString LAUNCHER_COPYRIGHT;
     QString LAUNCHER_DOMAIN;

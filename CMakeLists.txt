@@ -210,8 +210,8 @@ set(Launcher_DISCORD_CLIENT_ID "1378362128125263882" CACHE STRING "Discord appli
 set(Launcher_PARTY_SERVER_URL "" CACHE STRING "Default party server URL for the lobby party features (empty = user configures it)")
 
 # BRTHRHD Client auto-updates: every published build gets a higher number (see packaging/release.sh)
-set(Launcher_BRTHRHD_VERSION "alpha1.0.8.0" CACHE STRING "BRTHRHD Client version shown to players: <stage><major>.<minor>.<medium>.<patch>")
-set(Launcher_BRTHRHD_BUILD "9" CACHE STRING "BRTHRHD Client build number, compared with the update feed")
+set(Launcher_BRTHRHD_VERSION "alpha1.1.0.0" CACHE STRING "BRTHRHD Client version shown to players: <stage><major>.<minor>.<medium>.<patch>")
+set(Launcher_BRTHRHD_BUILD "10" CACHE STRING "BRTHRHD Client build number, compared with the update feed")
 set(Launcher_BRTHRHD_UPDATE_URL "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/raw/downloads/latest.json" CACHE STRING "BRTHRHD Client update feed (empty = no update checks)")
 
 # Bug tracker URL
@@ -356,7 +356,9 @@ include(ECMQtDeclareLoggingCategory)
 
 ####################################### Program Info #######################################
 
-set(Launcher_APP_BINARY_NAME "freesmlauncher" CACHE STRING "Name of the Launcher binary")
+set(Launcher_APP_BINARY_NAME "brthrhd" CACHE STRING "Name of the Launcher binary")
+# URL scheme for sign-in callbacks; stays freesmlauncher:// because the Microsoft app registration expects it
+set(Launcher_URL_SCHEME "freesmlauncher" CACHE STRING "URL scheme used for OAuth callbacks")
 add_subdirectory(program_info)
 
 ####################################### Install layout #######################################
