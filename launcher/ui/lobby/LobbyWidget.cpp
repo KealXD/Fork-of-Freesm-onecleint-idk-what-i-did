@@ -169,8 +169,15 @@ void LobbyWidget::buildTopBar(QVBoxLayout* root)
 
     m_logo = new QLabel(this);
     m_brand = LobbyUtils::label(BuildConfig.LAUNCHER_DISPLAYNAME, "subtitle", this);
+    auto versionLabel = LobbyUtils::label(BuildConfig.BRTHRHD_VERSION, "muted", this);
+    versionLabel->setToolTip(tr("Build %1").arg(BuildConfig.BRTHRHD_BUILD));
+    versionLabel->setStyleSheet("font-size: 11px;");
+    auto brandCol = new QVBoxLayout();
+    brandCol->setSpacing(0);
+    brandCol->addWidget(m_brand);
+    brandCol->addWidget(versionLabel);
     bar->addWidget(m_logo);
-    bar->addWidget(m_brand);
+    bar->addLayout(brandCol);
     bar->addSpacing(18);
 
     m_navLobby = LobbyUtils::button(tr("Lobby"), this, "lobbyNav");

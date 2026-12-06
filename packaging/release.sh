@@ -11,6 +11,7 @@
 #                   BRTHRHD-Client.flatpak (only the ones present are offered)
 set -euo pipefail
 BUILD="$1"; NOTES="$(readlink -f "$2")"; ART="$(readlink -f "$3")"
+VERSION="$(sed -n 's/^set(Launcher_BRTHRHD_VERSION "\([^"]*\)".*/\1/p' "$(dirname "$(readlink -f "$0")")/../CMakeLists.txt")"
 REPO_URL="${REPO_URL:-$(git -C "$(dirname "$0")" remote get-url brthrhd 2>/dev/null || git -C "$(dirname "$0")" remote get-url origin)}"
 WEB="https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did"
 RAW="$WEB/raw/downloads"
@@ -28,12 +29,12 @@ for f in "${!KIND[@]}"; do
     DOWNLOADS+="$(printf '"%s": {"url": "%s/%s", "sha256": "%s"},' "${KIND[$f]}" "$RAW" "$f" "$sum")"
 done
 [ -n "$DOWNLOADS" ] || { echo "no artifacts found in $ART" >&2; exit 1; }
-python3 - "$BUILD" "$NOTES" "{${DOWNLOADS%,}}" "$WEB/tree/downloads" > latest.json <<'PY'
+python3 - "$BUILD" "$NOTES" "{${DOWNLOADS%,}}" "$WEB/tree/downloads" "$VERSION" > latest.json <<'PY'
 import json, sys, datetime
-build, notes, downloads, page = sys.argv[1:5]
+build, notes, downloads, page, version = sys.argv[1:6]
 print(json.dumps({
     "build": int(build),
-    "version": "build %s" % build,
+    "version": version or "build %s" % build,
     "date": datetime.date.today().isoformat(),
     "notes": [l.strip() for l in open(notes) if l.strip()],
     "page": page,

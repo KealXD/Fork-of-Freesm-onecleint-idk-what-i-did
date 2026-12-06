@@ -176,7 +176,7 @@ QWidget* LobbyPage::buildUpdates()
     auto box = new QGroupBox(tr("BRTHRHD Client updates"), w);
     auto bl = new QVBoxLayout(box);
     bl->addWidget(check(tr("Check for updates automatically and ask before installing them"), "BrthrhdAutoUpdate"));
-    auto version = new QLabel(tr("You have version %1, build %2.").arg(BuildConfig.printableVersionString()).arg(BuildConfig.BRTHRHD_BUILD), box);
+    auto version = new QLabel(tr("You have %1 (build %2).").arg(BuildConfig.BRTHRHD_VERSION).arg(BuildConfig.BRTHRHD_BUILD), box);
     bl->addWidget(version);
     auto status = new QLabel(box);
     status->setWordWrap(true);

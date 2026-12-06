@@ -164,6 +164,7 @@ class Config {
      * BRTHRHD Client build number and the update feed it is compared with
      */
     int BRTHRHD_BUILD = 0;
+    QString BRTHRHD_VERSION;  // e.g. alpha1.0.7.3
     QString BRTHRHD_UPDATE_URL;
 
     /**

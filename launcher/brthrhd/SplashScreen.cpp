@@ -313,6 +313,12 @@ void SplashScreen::paintEvent(QPaintEvent*)
         p.drawText(QPointF(bar.right() - QFontMetricsF(mf).horizontalAdvance(pct), bar.top() - 9), pct);
         p.setPen(QColor(255, 255, 255, 70));
         p.drawText(QPointF(bar.left(), bar.bottom() + 18), tr("CLICK TO SKIP"));
+        // version line
+        const QString version = BuildConfig.BRTHRHD_VERSION.toUpper();
+        QColor vc = accent2;
+        vc.setAlphaF(0.9 * clamp01((t - 1300) / 400.0));
+        p.setPen(vc);
+        p.drawText(QPointF(bar.right() - QFontMetricsF(mf).horizontalAdvance(version), bar.bottom() + 18), version);
     }
 
     // --- fade in from / out to black

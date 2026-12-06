@@ -157,12 +157,12 @@ void AutoUpdater::onFeed(QNetworkReply* reply, bool manual)
         return;
     }
     if (!info.newerThan(BuildConfig.BRTHRHD_BUILD)) {
-        emit statusChanged(tr("You have the latest version (build %1).").arg(BuildConfig.BRTHRHD_BUILD));
+        emit statusChanged(tr("You have the latest version (%1).").arg(BuildConfig.BRTHRHD_VERSION));
         if (manual)
             QMessageBox::information(dialogParent(), tr("Updates"), tr("You have the latest version of %1.").arg(BuildConfig.LAUNCHER_DISPLAYNAME));
         return;
     }
-    emit statusChanged(tr("Build %1 is available (you have build %2).").arg(info.build).arg(BuildConfig.BRTHRHD_BUILD));
+    emit statusChanged(tr("%1 is available (you have %2).").arg(info.version, BuildConfig.BRTHRHD_VERSION));
     if (!manual) {
         // don't nag while someone is playing, or about a version they said to skip
         if (gameRunning() || APPLICATION->settings()->get("BrthrhdSkippedBuild").toInt() >= info.build)
@@ -178,10 +178,10 @@ void AutoUpdater::offer(const UpdateInfo& info, bool manual)
     box.setIcon(QMessageBox::Information);
     box.setTextFormat(Qt::RichText);
     QString text = tr("<b>A new version of %1 is available.</b>").arg(BuildConfig.LAUNCHER_DISPLAYNAME.toHtmlEscaped());
-    text += "<br>" + tr("Build %1%2 — you have build %3.")
-                         .arg(info.build)
+    text += "<br>" + tr("%1%2 — you have %3.")
+                         .arg(info.version.toHtmlEscaped())
                          .arg(info.date.isEmpty() ? QString() : " (" + info.date.toHtmlEscaped() + ")")
-                         .arg(BuildConfig.BRTHRHD_BUILD);
+                         .arg(BuildConfig.BRTHRHD_VERSION.toHtmlEscaped());
     if (!info.notes.isEmpty())
         text += "<p><b>" + tr("What's new:") + "</b></p>" + htmlList(info.notes);
     const bool canInstall = !info.url.isEmpty() && !info.sha256.isEmpty();
