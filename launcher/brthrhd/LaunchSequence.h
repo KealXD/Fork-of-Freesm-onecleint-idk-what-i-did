@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /*
  *  BRTHRHD Client - Minecraft Launcher
- *  Launch sequence: a jet engine start-up that covers the launcher while the game boots
+ *  Launch sequences: animated start-ups that cover the launcher while the game boots
+ *    Jet       - a fighter jet engine start, afterburner on take-off
+ *    Cannon    - a stellar cannon drawing power from a captive star, fired when the game opens
+ *    Elevator  - a climber riding a space elevator tether up to an orbital ring station
  */
 
 #pragma once
@@ -9,6 +12,7 @@
 #include <QElapsedTimer>
 #include <QImage>
 #include <QPointer>
+#include <QVector3D>
 #include <QTimer>
 #include <QVector>
 #include <QWidget>
@@ -21,12 +25,24 @@ class Task;
 class LaunchSequence : public QWidget {
     Q_OBJECT
    public:
+    enum class Style { Jet, Cannon, Elevator };
+
+    /** The style picked in Settings > Lobby > Launch sequence; false when the sequence is turned off. "random" picks one. */
+    static bool configuredStyle(Style& style);
+    static QString styleKey(Style style);
+    static QString styleName(Style style);
+    static QString styleDescription(Style style);
+
     /**
      * Covers `window` and plays the start-up while `instance` launches. Follows the real launch:
      * pre-flight while the launcher prepares (`controller`), engine spool-up once the game process runs,
      * afterburner and take-off when the game window is up. Esc or a click skips it; the launch carries on.
      */
-    static void play(QWidget* window, BaseInstance* instance, Task* controller);
+    static void play(QWidget* window, BaseInstance* instance, Task* controller, Style style);
+    /** Plays a made-up launch (about 12 seconds) over `window`, for the settings preview. */
+    static void preview(QWidget* window, Style style);
+    /** A still frame of the style mid-sequence, for the picker. */
+    static QImage thumbnail(Style style, QSize size);
 
    protected:
     void paintEvent(QPaintEvent* event) override;
@@ -35,7 +51,10 @@ class LaunchSequence : public QWidget {
     bool eventFilter(QObject* watched, QEvent* event) override;
 
    private:
-    LaunchSequence(QWidget* window, BaseInstance* instance, Task* controller);
+    LaunchSequence(QWidget* window, BaseInstance* instance, Task* controller, Style style);
+    qint64 elapsed() const;
+    void runDemo(qint64 now);
+    double altitude() const;
 
     enum class Stage { Preflight, Ignition, Takeoff, Abort };
     struct Line {
@@ -58,16 +77,26 @@ class LaunchSequence : public QWidget {
 
     void paintRunway(QPainter& p, double speed);
     void paintJet(QPainter& p, QPointF c, double R);
+    void paintWarp(QPainter& p, QPointF c);
+    void paintCannon(QPainter& p, QPointF c, double R);
+    void paintElevator(QPainter& p);
+    QPointF stationHub() const;
     void paintHud(QPainter& p);
     void paintChecklist(QPainter& p, QRectF area);
     void paintGauges(QPainter& p, QRectF area);
     void paintGauge(QPainter& p, QPointF c, double r, double value, const QString& name, const QString& readout, bool hot);
-    void paintFinale(QPainter& p, QPointF c, double R);
+    void paintFinale(QPainter& p, QPointF c, double R, const QString& subtitle);
 
     QPointer<BaseInstance> m_instance;
     QPointer<Task> m_controller;
     QPointer<LogModel> m_log;
 
+    Style m_style = Style::Jet;
+    bool m_demo = false;
+    qint64 m_fixedNow = -1;  // thumbnails: a frozen moment
+    QString m_name, m_version, m_loader, m_liveLabel;
+    QVector<QVector3D> m_stars;  // cannon: x, y in -1..1, depth; elevator: x, y in 0..1, parallax layer
+    double m_altAtDock = 0;
     int m_tier = 0;
     QColor m_hud, m_flame, m_flameCore, m_accent;
     QString m_brand, m_callsign;

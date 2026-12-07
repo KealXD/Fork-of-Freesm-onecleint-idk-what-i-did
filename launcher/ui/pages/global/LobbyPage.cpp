@@ -17,9 +17,12 @@
  */
 
 #include "brthrhd/GpuCheck.h"
+#include "brthrhd/LaunchSequence.h"
 #include "LobbyPage.h"
 
+#include <QButtonGroup>
 #include <QCheckBox>
+#include <QRadioButton>
 #include <QColorDialog>
 #include <QComboBox>
 #include <QFileDialog>
@@ -82,6 +85,7 @@ LobbyPage::LobbyPage(QWidget* parent) : QWidget(parent)
     tabs->addTab(scrollable(buildAppearance()), tr("Appearance"));
     tabs->addTab(scrollable(buildLayout()), tr("Layout"));
     tabs->addTab(scrollable(buildLaunching()), tr("Play button && servers"));
+    tabs->addTab(scrollable(buildLaunchSequence()), tr("Launch sequence"));
     tabs->addTab(scrollable(buildParty()), tr("Party && friends"));
     tabs->addTab(scrollable(buildUpdates()), tr("Updates"));
     layout->addWidget(tabs);
@@ -485,7 +489,6 @@ QWidget* LobbyPage::buildLaunching()
     pf->addRow(tr("When pressed:"),
                combo({ { tr("Ask which instance to launch"), "ask" }, { tr("Launch the selected instance right away"), "selected" } },
                      "LobbyLaunchBehavior"));
-    pf->addRow(check(tr("Play the launch sequence while the game starts"), "BrthrhdLaunchSequence"));
     v->addWidget(play);
 
     auto servers = new QGroupBox(tr("Favourite servers (Quick Play)"), w);
@@ -559,6 +562,82 @@ void LobbyPage::refreshFeaturedList()
     m_featured->clear();
     for (const auto& s : LobbyUtils::featuredServers())
         m_featured->addItem(s.name == s.address ? s.address : QString("%1 — %2").arg(s.name, s.address));
+}
+
+QWidget* LobbyPage::buildLaunchSequence()
+{
+    auto w = new QWidget();
+    auto v = new QVBoxLayout(w);
+    auto about = new QLabel(tr("Pick the animation that covers the launcher while the game starts. It follows the real launch: "
+                               "checks while the launcher signs in and downloads, a build-up while your mods load, and a finale "
+                               "when the game window opens. It uses your edition's emblem and colours. Esc or a click skips it."),
+                            w);
+    about->setWordWrap(true);
+    v->addWidget(about);
+
+    auto group = new QButtonGroup(w);
+    using Style = LaunchSequence::Style;
+    for (Style style : { Style::Jet, Style::Cannon, Style::Elevator }) {
+        auto card = new QGroupBox(w);
+        auto row = new QHBoxLayout(card);
+        auto thumb = new QLabel(card);
+        thumb->setPixmap(QPixmap::fromImage(LaunchSequence::thumbnail(style, QSize(288, 162))));
+        thumb->setFixedSize(288, 162);
+        row->addWidget(thumb);
+        auto col = new QVBoxLayout();
+        auto radio = new QRadioButton(LaunchSequence::styleName(style), card);
+        QFont f = radio->font();
+        f.setBold(true);
+        f.setPointSizeF(f.pointSizeF() * 1.15);
+        radio->setFont(f);
+        radio->setProperty("styleKey", LaunchSequence::styleKey(style));
+        group->addButton(radio);
+        col->addWidget(radio);
+        auto desc = new QLabel(LaunchSequence::styleDescription(style), card);
+        desc->setWordWrap(true);
+        col->addWidget(desc);
+        col->addStretch(1);
+        auto preview = new QPushButton(tr("Preview"), card);
+        preview->setToolTip(tr("Play it now with a made-up launch"));
+        connect(preview, &QPushButton::clicked, this, [this, style] { LaunchSequence::preview(window(), style); });
+        auto buttons = new QHBoxLayout();
+        buttons->addWidget(preview);
+        buttons->addStretch(1);
+        col->addLayout(buttons);
+        row->addLayout(col, 1);
+        v->addWidget(card);
+    }
+    auto other = new QGroupBox(tr("Other"), w);
+    auto ol = new QVBoxLayout(other);
+    auto random = new QRadioButton(tr("A different one each launch"), other);
+    random->setProperty("styleKey", "random");
+    auto off = new QRadioButton(tr("Off (no launch sequence)"), other);
+    off->setProperty("styleKey", "off");
+    group->addButton(random);
+    group->addButton(off);
+    ol->addWidget(random);
+    ol->addWidget(off);
+    v->addWidget(other);
+    v->addStretch(1);
+
+    m_loaders.append([group] {
+        QString key = S()->get("BrthrhdLaunchStyle").toString();
+        if (!S()->get("BrthrhdLaunchSequence").toBool())
+            key = "off";
+        for (auto b : group->buttons()) {
+            QSignalBlocker blocker(b);
+            b->setChecked(b->property("styleKey").toString() == key);
+        }
+    });
+    connect(group, &QButtonGroup::buttonToggled, this, [](QAbstractButton* b, bool on) {
+        if (!on)
+            return;
+        const QString key = b->property("styleKey").toString();
+        S()->set("BrthrhdLaunchStyle", key);
+        if (key != "off")
+            S()->set("BrthrhdLaunchSequence", true);
+    });
+    return w;
 }
 
 QWidget* LobbyPage::buildParty()

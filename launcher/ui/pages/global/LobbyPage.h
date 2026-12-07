@@ -56,6 +56,7 @@ class LobbyPage : public QWidget, public BasePage {
     QWidget* buildAppearance();
     QWidget* buildLayout();
     QWidget* buildLaunching();
+    QWidget* buildLaunchSequence();
     QWidget* buildParty();
     QWidget* buildUpdates();
     void loadValues();

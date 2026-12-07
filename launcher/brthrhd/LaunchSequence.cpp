@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /*
  *  BRTHRHD Client - Minecraft Launcher
- *  Launch sequence: a jet engine start-up that covers the launcher while the game boots
+ *  Launch sequences that cover the launcher while the game boots
  *
- *  The engine is seen from behind: nozzle petals around a turbine, the edition's emblem on the tail cone.
- *  Pre-flight checks run while the launcher prepares (logins, downloads), the engine spools up while the
- *  game loads its mods, and the afterburner lights when the game opens its window.
+ *  All three follow the real launch in the same three stages: checks while the launcher prepares (logins,
+ *  downloads), a build-up while the game loads its mods, and a finale when the game opens its window.
+ *    Jet:      an engine seen from behind, nozzle petals around a turbine, afterburner on take-off.
+ *    Cannon:   a captive star at the end of a tunnel of accelerator rings, which light up as it charges; fires.
+ *    Elevator: a climber rides a tether from the planet up to a rotating ring station and docks.
+ *  The edition's emblem sits at the heart of each (tail cone, star core, station hub).
  */
 
 #include "LaunchSequence.h"
@@ -19,11 +22,15 @@
 #include <QRadialGradient>
 #include <QRandomGenerator>
 #include <QRegularExpression>
+#include <QScreen>
+#include <QSettings>
 #include <QtMath>
 
 #include <cmath>
 
+#include "Application.h"
 #include "BaseInstance.h"
+#include "settings/SettingsObject.h"
 #include "brthrhd/Platinum.h"
 #include "launch/LaunchTask.h"
 #include "launch/LogModel.h"
@@ -74,23 +81,128 @@ QFont mono(double px, bool bold = false)
 }
 }  // namespace
 
-void LaunchSequence::play(QWidget* window, BaseInstance* instance, Task* controller)
+QString LaunchSequence::styleKey(Style style)
+{
+    switch (style) {
+        case Style::Cannon:
+            return QStringLiteral("cannon");
+        case Style::Elevator:
+            return QStringLiteral("elevator");
+        default:
+            return QStringLiteral("jet");
+    }
+}
+
+QString LaunchSequence::styleName(Style style)
+{
+    switch (style) {
+        case Style::Cannon:
+            return tr("Stellar Cannon");
+        case Style::Elevator:
+            return tr("Orbital Elevator");
+        default:
+            return tr("Jet Engine Start-up");
+    }
+}
+
+QString LaunchSequence::styleDescription(Style style)
+{
+    switch (style) {
+        case Style::Cannon:
+            return tr("A captive star at the end of a tunnel of accelerator rings. The rings light up one by one as the cannon "
+                      "charges while your mods load, and it fires when the game opens.");
+        case Style::Elevator:
+            return tr("A climber rides a space elevator tether from the planet up to a rotating ring station, and docks "
+                      "when the game opens.");
+        default:
+            return tr("A fighter jet engine start: pre-flight checklist, turbine spool-up with live gauges, then afterburner "
+                      "and take-off when the game opens.");
+    }
+}
+
+bool LaunchSequence::configuredStyle(Style& style)
+{
+    auto settings = APPLICATION->settings();
+    if (!settings->get("BrthrhdLaunchSequence").toBool())
+        return false;
+    const QString key = settings->contains("BrthrhdLaunchStyle") ? settings->get("BrthrhdLaunchStyle").toString() : QStringLiteral("jet");
+    if (key == "off")
+        return false;
+    if (key == "random") {
+        style = Style(QRandomGenerator::global()->bounded(3));
+        return true;
+    }
+    style = key == "cannon" ? Style::Cannon : key == "elevator" ? Style::Elevator : Style::Jet;
+    return true;
+}
+
+void LaunchSequence::play(QWidget* window, BaseInstance* instance, Task* controller, Style style)
 {
     if (!window || !instance)
         return;
-    auto seq = new LaunchSequence(window, instance, controller);
+    auto seq = new LaunchSequence(window, instance, controller, style);
     seq->show();
     seq->raise();
     seq->setFocus();
 }
 
-LaunchSequence::LaunchSequence(QWidget* window, BaseInstance* instance, Task* controller)
-    : QWidget(window), m_instance(instance), m_controller(controller)
+void LaunchSequence::preview(QWidget* window, Style style)
 {
-    setGeometry(window->rect());
+    if (!window)
+        return;
+    // its own big window on top of the settings dialog (a child window, so it still gets keys and clicks)
+    auto seq = new LaunchSequence(window, nullptr, nullptr, style);
+    seq->m_demo = true;
+    seq->setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
+    QRect area(0, 0, 1280, 720);
+    if (auto screen = window->screen()) {
+        const QRect avail = screen->availableGeometry();
+        QSize size(1280, 720);
+        if (size.width() > avail.width() * 0.9 || size.height() > avail.height() * 0.9)
+            size.scale(avail.size() * 0.9, Qt::KeepAspectRatio);
+        area = QRect(QPoint(0, 0), size);
+        area.moveCenter(avail.center());
+    }
+    seq->setGeometry(area);
+    seq->show();
+    seq->raise();
+    seq->setFocus();
+}
+
+QImage LaunchSequence::thumbnail(Style style, QSize size)
+{
+    // render a mid-build-up frame at a comfortable size, then scale down
+    const QSize big(1280, 720);
+    LaunchSequence seq(nullptr, nullptr, nullptr, style);
+    seq.m_frame.stop();
+    seq.resize(big);
+    seq.m_fixedNow = 7000;
+    for (auto& l : seq.m_lines)
+        l.at = qMin<qint64>(l.at, 2000);
+    seq.ignite();
+    seq.m_stageStart = 3000;
+    seq.m_mods = 77;
+    seq.addLine(tr("PAYLOAD"), tr("%1 MODS").arg(77));
+    for (auto& l : seq.m_lines)
+        l.at = qMin<qint64>(l.at, 6000);
+    seq.m_spool = 0.72;
+    seq.m_fanAngle = 1.3;
+    seq.m_runway = 0.37;
+    QImage img(big, QImage::Format_ARGB32_Premultiplied);
+    img.fill(Qt::black);
+    seq.render(&img);
+    return img.scaled(size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+}
+
+LaunchSequence::LaunchSequence(QWidget* window, BaseInstance* instance, Task* controller, Style style)
+    : QWidget(window), m_instance(instance), m_controller(controller), m_style(style)
+{
+    if (window) {
+        setGeometry(window->rect());
+        window->installEventFilter(this);
+    }
     setFocusPolicy(Qt::StrongFocus);
     setCursor(Qt::BlankCursor);
-    window->installEventFilter(this);
 
     m_tier = int(Platinum::tier());
     switch (Platinum::tier()) {
@@ -121,16 +233,61 @@ LaunchSequence::LaunchSequence(QWidget* window, BaseInstance* instance, Task* co
     }
     m_emblem = Platinum::emblem(512, Platinum::Tier(m_tier)).toImage();
 
-    const auto info = PartyInstanceInfo::fromInstance(instance);
-    addLine(tr("BATTERY"), tr("ON"));
-    addLine(tr("MASTER ARM"), tr("ON"));
-    addLine(tr("CANOPY"), tr("CLOSED / LOCKED"));
-    addLine(tr("CALLSIGN"), m_callsign);
-    addLine(tr("FLIGHT PLAN"), instance->name().toUpper());
-    if (!info.mcVersion.isEmpty())
-        addLine(tr("AIRFRAME"), info.versionLine().toUpper());
-    addLine(tr("JFS"), tr("RUNNING"));
-    addLine(tr("PRE-FLIGHT"), tr("IN PROGRESS"), false, true);
+    if (instance) {
+        const auto info = PartyInstanceInfo::fromInstance(instance);
+        m_name = instance->name().toUpper();
+        m_version = info.mcVersion.isEmpty() ? QString() : info.versionLine().toUpper();
+        m_loader = info.loader.toUpper();
+    } else {
+        m_name = tr("PREVIEW");
+        m_version = QStringLiteral("1.21.1 FABRIC");
+        m_loader = QStringLiteral("FABRIC");
+    }
+
+    // star fields (fixed seed: the same sky every time)
+    QRandomGenerator rng(1977);
+    for (int i = 0; i < 260; i++) {
+        if (m_style == Style::Elevator)
+            m_stars.append(QVector3D(float(rng.generateDouble()), float(rng.generateDouble()), float(0.25 + 0.75 * rng.generateDouble())));
+        else
+            m_stars.append(QVector3D(float(rng.generateDouble() * 2 - 1), float(rng.generateDouble() * 2 - 1), float(0.05 + rng.generateDouble())));
+    }
+
+    switch (m_style) {
+        case Style::Jet:
+            addLine(tr("BATTERY"), tr("ON"));
+            addLine(tr("MASTER ARM"), tr("ON"));
+            addLine(tr("CANOPY"), tr("CLOSED / LOCKED"));
+            addLine(tr("CALLSIGN"), m_callsign);
+            addLine(tr("FLIGHT PLAN"), m_name);
+            if (!m_version.isEmpty())
+                addLine(tr("AIRFRAME"), m_version);
+            addLine(tr("JFS"), tr("RUNNING"));
+            addLine(tr("PRE-FLIGHT"), tr("IN PROGRESS"), false, true);
+            break;
+        case Style::Cannon:
+            addLine(tr("CONTAINMENT"), tr("STABLE"));
+            addLine(tr("STELLAR CORE"), tr("CAPTURED"));
+            addLine(tr("ACCELERATOR"), tr("RINGS ALIGNED"));
+            addLine(tr("CALLSIGN"), m_callsign);
+            addLine(tr("TARGET"), m_name);
+            if (!m_version.isEmpty())
+                addLine(tr("FIRING SOLUTION"), m_version);
+            addLine(tr("INTERLOCKS"), tr("RELEASED"));
+            addLine(tr("PRE-FIRE"), tr("IN PROGRESS"), false, true);
+            break;
+        case Style::Elevator:
+            addLine(tr("CABIN"), tr("SEALED"));
+            addLine(tr("PRESSURE"), tr("101.3 KPA"));
+            addLine(tr("TETHER"), tr("TENSIONED"));
+            addLine(tr("CALLSIGN"), m_callsign);
+            addLine(tr("MANIFEST"), m_name);
+            if (!m_version.isEmpty())
+                addLine(tr("CARGO CLASS"), m_version);
+            addLine(tr("MAGLEV"), tr("LOCKED"));
+            addLine(tr("BOARDING"), tr("IN PROGRESS"), false, true);
+            break;
+    }
     m_preflightLine = m_lines.size() - 1;
 
     if (controller) {
@@ -139,19 +296,62 @@ LaunchSequence::LaunchSequence(QWidget* window, BaseInstance* instance, Task* co
         connect(controller, &Task::aborted, this, [this] { abort(tr("Launch cancelled")); });
         connect(controller, &Task::finished, this, [this] { abort(tr("Game closed")); });
     }
-    connect(instance, &BaseInstance::launchTaskChanged, this, &LaunchSequence::onLaunchTask);
-    if (auto task = instance->getLaunchTask())
-        onLaunchTask(task);
+    if (instance) {
+        connect(instance, &BaseInstance::launchTaskChanged, this, &LaunchSequence::onLaunchTask);
+        if (auto task = instance->getLaunchTask())
+            onLaunchTask(task);
+    }
 
     m_clock.start();
     m_frame.setInterval(16);
     connect(&m_frame, &QTimer::timeout, this, &LaunchSequence::tick);
-    m_frame.start();
+    if (window)
+        m_frame.start();
+}
+
+qint64 LaunchSequence::elapsed() const
+{
+    if (m_fixedNow >= 0)
+        return m_fixedNow;
+    return m_clock.isValid() ? m_clock.elapsed() : 0;
+}
+
+void LaunchSequence::runDemo(qint64 now)
+{
+    // a made-up launch for the settings preview
+    if (m_stage == Stage::Preflight) {
+        m_status = now < 1200 ? tr("Checking account") : now < 2400 ? tr("Downloading assets") : tr("Starting the game");
+        if (now > 3400)
+            ignite();
+    } else if (m_stage == Stage::Ignition) {
+        if (m_mods < 0 && now > 5200) {
+            m_mods = 77;
+            addLine(tr("PAYLOAD"), tr("%1 MODS").arg(m_mods));
+        }
+        if (now > 10000)
+            takeoff();
+    }
+}
+
+double LaunchSequence::altitude() const
+{
+    // elevator: how far up the tether the climber is (0 base .. 1 docked)
+    const double climb = clamp01((m_spool - 0.09) / 0.82) * 0.9;
+    switch (m_stage) {
+        case Stage::Preflight:
+            return 0;
+        case Stage::Ignition:
+        case Stage::Abort:
+            return climb;
+        case Stage::Takeoff:
+            return lerp(m_altAtDock, 1.0, easeInOut(stageTime() / 900.0));
+    }
+    return climb;
 }
 
 void LaunchSequence::addLine(const QString& label, const QString& value, bool warn, bool live)
 {
-    const qint64 now = m_clock.isValid() ? m_clock.elapsed() : 0;
+    const qint64 now = elapsed();
     qint64 at = m_lines.isEmpty() ? 250 : m_lines.last().at + kTypeStep;
     at = qMax(at, now);
     m_lines.append({ label, value, at, warn, live });
@@ -159,7 +359,7 @@ void LaunchSequence::addLine(const QString& label, const QString& value, bool wa
 
 double LaunchSequence::stageTime() const
 {
-    return double(m_clock.elapsed() - m_stageStart);
+    return double(elapsed() - m_stageStart);
 }
 
 void LaunchSequence::onLaunchTask(LaunchTask* task)
@@ -207,17 +407,31 @@ void LaunchSequence::ignite()
     if (m_stage != Stage::Preflight)
         return;
     m_stage = Stage::Ignition;
-    m_stageStart = m_clock.elapsed();
+    m_stageStart = elapsed();
     if (m_preflightLine >= 0) {
         m_lines[m_preflightLine].value = tr("COMPLETE");
         m_lines[m_preflightLine].live = false;
     }
-    addLine(tr("THROTTLE"), tr("IDLE"));
-    addLine(tr("IGNITION"), tr("CONTACT"));
-    const auto info = m_instance ? PartyInstanceInfo::fromInstance(m_instance) : PartyInstanceInfo{};
-    if (!info.loader.isEmpty())
-        addLine(tr("LOADER"), tr("%1 ONLINE").arg(info.loader.toUpper()));
-    addLine(tr("N2"), QString(), false, true);
+    switch (m_style) {
+        case Style::Jet:
+            addLine(tr("THROTTLE"), tr("IDLE"));
+            addLine(tr("IGNITION"), tr("CONTACT"));
+            m_liveLabel = tr("N2");
+            break;
+        case Style::Cannon:
+            addLine(tr("CORE TAP"), tr("OPEN"));
+            addLine(tr("FIELD"), tr("RISING"));
+            m_liveLabel = tr("CHARGE");
+            break;
+        case Style::Elevator:
+            addLine(tr("CLAMPS"), tr("RELEASED"));
+            addLine(tr("ASCENT"), tr("ENGAGED"));
+            m_liveLabel = tr("ALTITUDE");
+            break;
+    }
+    if (!m_loader.isEmpty())
+        addLine(tr("LOADER"), tr("%1 ONLINE").arg(m_loader));
+    addLine(m_liveLabel, QString(), false, true);
 }
 
 void LaunchSequence::takeoff()
@@ -227,15 +441,28 @@ void LaunchSequence::takeoff()
     if (m_stage == Stage::Preflight)
         ignite();
     m_stage = Stage::Takeoff;
-    m_stageStart = m_clock.elapsed();
+    m_stageStart = elapsed();
     for (auto& l : m_lines)
         l.live = false;
     // let the queue catch up straight away: the afterburner shouldn't wait for typing
-    const qint64 now = m_clock.elapsed();
+    const qint64 now = elapsed();
     for (auto& l : m_lines)
         l.at = qMin(l.at, now);
-    addLine(tr("THROTTLE"), tr("MAX AFTERBURNER"));
-    addLine(tr("STATUS"), tr("CLEARED FOR TAKEOFF"));
+    m_altAtDock = clamp01((m_spool - 0.09) / 0.82) * 0.9;
+    switch (m_style) {
+        case Style::Jet:
+            addLine(tr("THROTTLE"), tr("MAX AFTERBURNER"));
+            addLine(tr("STATUS"), tr("CLEARED FOR TAKEOFF"));
+            break;
+        case Style::Cannon:
+            addLine(tr("TRIGGER"), tr("PULLED"));
+            addLine(tr("STATUS"), tr("FIRE"));
+            break;
+        case Style::Elevator:
+            addLine(tr("DOCKING"), tr("CAPTURED"));
+            addLine(tr("STATUS"), tr("WELCOME ABOARD"));
+            break;
+    }
 }
 
 void LaunchSequence::abort(const QString& reason)
@@ -243,22 +470,27 @@ void LaunchSequence::abort(const QString& reason)
     if (m_stage == Stage::Takeoff || m_stage == Stage::Abort)
         return;
     m_stage = Stage::Abort;
-    m_stageStart = m_clock.elapsed();
+    m_stageStart = elapsed();
     m_abortReason = reason.simplified();
     for (auto& l : m_lines)
         l.live = false;
-    const qint64 now = m_clock.elapsed();
+    const qint64 now = elapsed();
     for (auto& l : m_lines)
         l.at = qMin(l.at, now);
     addLine(tr("ABORT"), m_abortReason.toUpper(), true);
-    addLine(tr("ENGINE"), tr("SHUTDOWN"), true);
+    if (m_style == Style::Cannon)
+        addLine(tr("CORE"), tr("VENTED"), true);
+    else if (m_style == Style::Elevator)
+        addLine(tr("CLIMBER"), tr("RETURNING TO BASE"), true);
+    else
+        addLine(tr("ENGINE"), tr("SHUTDOWN"), true);
 }
 
 void LaunchSequence::skip()
 {
     if (m_fadeFrom >= 0)
         return;
-    m_fadeFrom = m_clock.elapsed();
+    m_fadeFrom = elapsed();
     m_fadeLength = 350;
 }
 
@@ -274,19 +506,22 @@ void LaunchSequence::mousePressEvent(QMouseEvent*)
 
 bool LaunchSequence::eventFilter(QObject* watched, QEvent* event)
 {
-    if (watched == parentWidget() && event->type() == QEvent::Resize)
+    if (!isWindow() && watched == parentWidget() && event->type() == QEvent::Resize)
         setGeometry(parentWidget()->rect());
     return QWidget::eventFilter(watched, event);
 }
 
 void LaunchSequence::tick()
 {
-    const qint64 now = m_clock.elapsed();
+    const qint64 now = elapsed();
     const double dt = double(qBound<qint64>(0, now - m_last, qint64(100)));
     m_last = now;
 
+    if (m_demo)
+        runDemo(now);
+
     // the launcher hid itself for the game (or was closed): nothing to show any more
-    if (m_stage != Stage::Preflight && parentWidget() && !parentWidget()->isVisible()) {
+    if (m_stage != Stage::Preflight && !m_demo && parentWidget() && !parentWidget()->isVisible()) {
         m_frame.stop();
         deleteLater();
         return;
@@ -312,8 +547,23 @@ void LaunchSequence::tick()
 
     // turbine turns at a speed the eye can follow; past that it blurs (see paintEngine)
     m_fanAngle += dt / 1000.0 * (0.5 + qMin(m_spool, 0.55) * 9.0);
-    const double roll = m_stage == Stage::Takeoff ? 0.4 + 2.2 * easeInOut(st / kTakeoff) : 0.0;
-    m_runway += dt / 1000.0 * (0.04 + m_spool * m_spool * 0.5 + roll);
+    if (m_style == Style::Jet) {
+        const double roll = m_stage == Stage::Takeoff ? 0.4 + 2.2 * easeInOut(st / kTakeoff) : 0.0;
+        m_runway += dt / 1000.0 * (0.04 + m_spool * m_spool * 0.5 + roll);
+    } else if (m_style == Style::Cannon) {
+        // stars rush past faster as the cannon charges, and streak on firing
+        const double speed = 0.04 + m_spool * m_spool * 0.6 + (m_stage == Stage::Takeoff ? 2.5 * easeOut(st / 500.0) : 0.0);
+        for (auto& star : m_stars) {
+            star.setZ(float(star.z() - dt / 1000.0 * speed));
+            if (star.z() < 0.05f)
+                star.setZ(star.z() + 1.0f);
+        }
+        m_runway += dt / 1000.0 * (0.2 + m_spool);
+    } else {
+        // the sky slides down past the climber
+        const double climb = m_stage == Stage::Takeoff ? (1 - easeOut(st / 900.0)) * m_spool : m_spool;
+        m_runway += dt / 1000.0 * (0.004 + climb * climb * 0.12);
+    }
 
     if (m_fadeFrom < 0) {
         if (m_stage == Stage::Takeoff && st > kTakeoff) {
@@ -344,7 +594,7 @@ void LaunchSequence::paintEvent(QPaintEvent*)
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     p.setRenderHint(QPainter::SmoothPixmapTransform);
-    const qint64 now = m_clock.elapsed();
+    const qint64 now = elapsed();
     const double w = width(), h = height();
 
     double opacity = easeOut(now / 300.0);
@@ -357,8 +607,12 @@ void LaunchSequence::paintEvent(QPaintEvent*)
     // shake: the engine rumbles harder as it spools, the afterburner kicks
     const double st = stageTime();
     double shake = m_spool * m_spool * 2.2;
-    if (m_stage == Stage::Takeoff)
+    if (m_style == Style::Jet && m_stage == Stage::Takeoff)
         shake += 7 * std::exp(-st / 500.0) + 2.0;
+    else if (m_style == Style::Cannon)
+        shake = m_spool * m_spool * 1.4 + (m_stage == Stage::Takeoff ? 10 * std::exp(-st / 350.0) + 1.0 : 0.0);
+    else if (m_style == Style::Elevator)
+        shake = m_spool * 0.8 + (m_stage == Stage::Takeoff ? 4 * std::exp(-std::pow((st - 900) / 200.0, 2)) : 0.0);
     const double u = qMax(0.6, qMin(w / 1280.0, h / 800.0));
     if (shake > 0.05) {
         auto rng = QRandomGenerator::global();
@@ -368,8 +622,8 @@ void LaunchSequence::paintEvent(QPaintEvent*)
     const QPointF c(w * 0.5, h * 0.47);
     const double R = qMin(w * 0.19, h * 0.29);
 
-    // heat glow behind everything
-    {
+    // heat glow behind everything (the elevator has its planet instead)
+    if (m_style != Style::Elevator) {
         QRadialGradient g(c, R * 3.2);
         double heat = 0.12 + 0.6 * m_spool * m_spool;
         if (m_stage == Stage::Takeoff)
@@ -380,11 +634,33 @@ void LaunchSequence::paintEvent(QPaintEvent*)
         p.fillRect(rect().adjusted(-20, -20, 20, 20), g);
     }
 
-    paintRunway(p, m_runway);
-    paintJet(p, c, R);
+    switch (m_style) {
+        case Style::Jet:
+            paintRunway(p, m_runway);
+            paintJet(p, c, R);
+            break;
+        case Style::Cannon:
+            paintWarp(p, c);
+            paintCannon(p, c, R);
+            break;
+        case Style::Elevator:
+            paintElevator(p);
+            break;
+    }
     paintHud(p);
-    if (m_stage == Stage::Takeoff)
-        paintFinale(p, c, R);
+    if (m_stage == Stage::Takeoff) {
+        switch (m_style) {
+            case Style::Jet:
+                paintFinale(p, c, R, tr("CLEARED FOR TAKEOFF"));
+                break;
+            case Style::Cannon:
+                paintFinale(p, c, R, tr("STELLAR CANNON  //  FIRE"));
+                break;
+            case Style::Elevator:
+                paintFinale(p, stationHub(), R, tr("DOCKING COMPLETE"));
+                break;
+        }
+    }
 
     // scanlines and vignette over everything
     p.resetTransform();
@@ -438,7 +714,7 @@ void LaunchSequence::paintRunway(QPainter& p, double travel)
 
 void LaunchSequence::paintJet(QPainter& p, QPointF c, double R)
 {
-    const qint64 now = m_clock.elapsed();
+    const qint64 now = elapsed();
     const double st = stageTime();
     const double ab = m_stage == Stage::Takeoff ? easeOut(st / 450.0) : 0.0;  // afterburner
 
@@ -580,7 +856,7 @@ void LaunchSequence::paintJet(QPainter& p, QPointF c, double R)
 
 void LaunchSequence::paintHud(QPainter& p)
 {
-    const qint64 now = m_clock.elapsed();
+    const qint64 now = elapsed();
     const double w = width(), h = height();
     const double u = qMax(0.6, qMin(w / 1280.0, h / 800.0));
     const double st = stageTime();
@@ -590,8 +866,8 @@ void LaunchSequence::paintHud(QPainter& p)
     const QPointF c(w * 0.5, h * 0.47);
     const double R = qMin(w * 0.19, h * 0.29);
 
-    // reticle around the engine
-    {
+    // reticle around the engine / cannon
+    if (m_style != Style::Elevator) {
         const double rr = R * 1.24;
         const double spin = now / 9000.0 + m_runway * 0.15;
         p.setBrush(Qt::NoBrush);
@@ -623,25 +899,14 @@ void LaunchSequence::paintHud(QPainter& p)
         p.drawText(QRectF(m, m * 0.8, w * 0.45, 24 * u), Qt::AlignLeft | Qt::AlignVCenter, m_brand);
         p.setPen(alpha(hud, 0.65));
         p.setFont(mono(11 * u));
-        p.drawText(QRectF(m, m * 0.8 + 24 * u, w * 0.45, 18 * u), Qt::AlignLeft | Qt::AlignVCenter, tr("LAUNCH SEQUENCE"));
+        p.drawText(QRectF(m, m * 0.8 + 24 * u, w * 0.45, 18 * u), Qt::AlignLeft | Qt::AlignVCenter, m_style == Style::Cannon ? tr("FIRING SEQUENCE") : m_style == Style::Elevator ? tr("ASCENT SEQUENCE") : tr("LAUNCH SEQUENCE"));
 
         const double secs = now / 1000.0;
         const QString clock = QStringLiteral("T+%1:%2").arg(int(secs) / 60, 2, 10, QChar('0')).arg(std::fmod(secs, 60.0), 4, 'f', 1, QChar('0'));
-        QString stage;
-        switch (m_stage) {
-            case Stage::Preflight:
-                stage = tr("PRE-FLIGHT");
-                break;
-            case Stage::Ignition:
-                stage = tr("ENGINE START");
-                break;
-            case Stage::Takeoff:
-                stage = tr("TAKEOFF");
-                break;
-            case Stage::Abort:
-                stage = tr("ABORT");
-                break;
-        }
+        static const char* names[3][3] = { { "PRE-FLIGHT", "ENGINE START", "TAKEOFF" },
+                                           { "PRE-FIRE", "CHARGING", "FIRE" },
+                                           { "BOARDING", "ASCENT", "DOCKING" } };
+        QString stage = m_stage == Stage::Abort ? tr("ABORT") : tr(names[int(m_style)][int(m_stage)]);
         p.setPen(hud);
         p.setFont(mono(16 * u, true));
         p.drawText(QRectF(w * 0.55 - m, m * 0.8, w * 0.45, 24 * u), Qt::AlignRight | Qt::AlignVCenter, clock);
@@ -691,13 +956,20 @@ void LaunchSequence::paintHud(QPainter& p)
         QString status;
         switch (m_stage) {
             case Stage::Preflight:
-                status = m_status.isEmpty() ? tr("PRE-FLIGHT CHECKS") : m_status.toUpper();
+                status = m_status.isEmpty() ? tr("CHECKS IN PROGRESS") : m_status.toUpper();
                 break;
-            case Stage::Ignition:
-                status = m_mods > 0 ? tr("ENGINE START  //  LOADING %1 MODS").arg(m_mods) : tr("ENGINE START  //  SPOOLING UP");
+            case Stage::Ignition: {
+                const QString head = m_style == Style::Cannon ? tr("CHARGING") : m_style == Style::Elevator ? tr("ASCENT") : tr("ENGINE START");
+                const QString idle = m_style == Style::Cannon ? tr("DRAWING ON THE STAR")
+                                     : m_style == Style::Elevator ? tr("CLIMBING THE TETHER")
+                                                                  : tr("SPOOLING UP");
+                status = QStringLiteral("%1  //  %2").arg(head, m_mods > 0 ? tr("LOADING %1 MODS").arg(m_mods) : idle);
                 break;
+            }
             case Stage::Takeoff:
-                status = tr("AFTERBURNER  //  CLEARED FOR TAKEOFF");
+                status = m_style == Style::Cannon ? tr("STELLAR CANNON  //  FIRE")
+                         : m_style == Style::Elevator ? tr("DOCKING  //  WELCOME ABOARD")
+                                                      : tr("AFTERBURNER  //  CLEARED FOR TAKEOFF");
                 break;
             case Stage::Abort:
                 status = tr("ABORT  //  %1").arg(m_abortReason.toUpper());
@@ -724,9 +996,12 @@ void LaunchSequence::paintHud(QPainter& p)
         p.drawLine(QPointF(bx + barW * 0.85, by - 3 * u), QPointF(bx + barW * 0.85, by + 12 * u));
         p.setFont(mono(10 * u));
         p.setPen(alpha(hud, 0.7));
-        p.drawText(QRectF(bx - 90 * u, by - 4 * u, 82 * u, 17 * u), Qt::AlignRight | Qt::AlignVCenter, tr("THRUST"));
+        p.drawText(QRectF(bx - 90 * u, by - 4 * u, 82 * u, 17 * u), Qt::AlignRight | Qt::AlignVCenter,
+                   m_style == Style::Cannon ? tr("CHARGE") : m_style == Style::Elevator ? tr("ASCENT") : tr("THRUST"));
         p.drawText(QRectF(bx + barW + 8 * u, by - 4 * u, 90 * u, 17 * u), Qt::AlignLeft | Qt::AlignVCenter,
-                   m_stage == Stage::Takeoff && m_spool > 0.9 ? tr("A/B") : QStringLiteral("%1%").arg(int(m_spool * 100)));
+                   m_stage == Stage::Takeoff && m_spool > 0.9
+                       ? (m_style == Style::Cannon ? tr("MAX") : m_style == Style::Elevator ? tr("DOCK") : tr("A/B"))
+                       : QStringLiteral("%1%").arg(int(m_spool * 100)));
         p.setPen(alpha(hud, 0.4));
         p.drawText(QRectF(w - 200 * u, h - 26 * u, 180 * u, 16 * u), Qt::AlignRight | Qt::AlignVCenter, tr("ESC  SKIP"));
     }
@@ -745,13 +1020,14 @@ void LaunchSequence::paintHud(QPainter& p)
 
 void LaunchSequence::paintChecklist(QPainter& p, QRectF area)
 {
-    const qint64 now = m_clock.elapsed();
+    const qint64 now = elapsed();
     const double u = qMax(0.6, qMin(width() / 1280.0, height() / 800.0));
     QColor hud = m_stage == Stage::Abort ? mix(m_hud, QColor(255, 70, 60), stageTime() / 300.0) : m_hud;
 
     p.setFont(mono(10 * u, true));
     p.setPen(alpha(hud, 0.6));
-    p.drawText(QRectF(area.left(), area.top(), area.width(), 16 * u), Qt::AlignLeft | Qt::AlignVCenter, tr("// START-UP CHECKLIST"));
+    p.drawText(QRectF(area.left(), area.top(), area.width(), 16 * u), Qt::AlignLeft | Qt::AlignVCenter,
+               m_style == Style::Cannon ? tr("// FIRE CONTROL") : m_style == Style::Elevator ? tr("// ASCENT CHECKLIST") : tr("// START-UP CHECKLIST"));
     p.setPen(QPen(alpha(hud, 0.35), 1));
     p.drawLine(QPointF(area.left(), area.top() + 19 * u), QPointF(area.right(), area.top() + 19 * u));
 
@@ -782,8 +1058,10 @@ void LaunchSequence::paintChecklist(QPainter& p, QRectF area)
         p.drawText(QRectF(area.left(), y, area.width(), lineH), Qt::AlignLeft | Qt::AlignVCenter, l.label.left(labelChars));
 
         QString value = l.value;
-        if (l.label == tr("N2") && value.isEmpty())
-            value = QStringLiteral("%1%").arg(m_spool * 104, 0, 'f', 1);
+        if (!m_liveLabel.isEmpty() && l.label == m_liveLabel && value.isEmpty()) {
+            value = m_style == Style::Elevator ? QStringLiteral("%1 KM").arg(int(altitude() * 35786))
+                                               : QStringLiteral("%1%").arg(m_spool * (m_style == Style::Jet ? 104 : 100), 0, 'f', 1);
+        }
         const double valueAt = 140;
         if (age > valueAt) {
             const double vw = qMin(fm.horizontalAdvance(value), area.width() * 0.6);
@@ -813,16 +1091,39 @@ void LaunchSequence::paintGauges(QPainter& p, QRectF area)
     double lightoff = 0;
     if (m_stage == Stage::Ignition)
         lightoff = std::exp(-std::pow((st - 1600) / 700.0, 2));
-    const double n2 = m_spool * 104;
-    const double egt = 180 + m_spool * 560 + lightoff * 140 + ab * 90;
-    const double ff = 500 + m_spool * m_spool * 9500 + ab * 26000;
-
     const double r = qMin(area.width() * 0.36, area.height() / 3 * 0.36);
     const double step = area.height() / 3;
     const double x = area.center().x();
-    paintGauge(p, QPointF(x, area.top() + step * 0.5), r, n2 / 110, tr("N2 RPM"), QStringLiteral("%1%").arg(n2, 0, 'f', 1), n2 > 98);
-    paintGauge(p, QPointF(x, area.top() + step * 1.5), r, egt / 950, tr("EGT"), QStringLiteral("%1°C").arg(int(egt)), egt > 760);
-    paintGauge(p, QPointF(x, area.top() + step * 2.5), r, ff / 36000, tr("FUEL FLOW"), QStringLiteral("%1 PPH").arg(int(ff)), ab > 0.2);
+    const QPointF g1(x, area.top() + step * 0.5), g2(x, area.top() + step * 1.5), g3(x, area.top() + step * 2.5);
+    switch (m_style) {
+        case Style::Jet: {
+            const double n2 = m_spool * 104;
+            const double egt = 180 + m_spool * 560 + lightoff * 140 + ab * 90;
+            const double ff = 500 + m_spool * m_spool * 9500 + ab * 26000;
+            paintGauge(p, g1, r, n2 / 110, tr("N2 RPM"), QStringLiteral("%1%").arg(n2, 0, 'f', 1), n2 > 98);
+            paintGauge(p, g2, r, egt / 950, tr("EGT"), QStringLiteral("%1°C").arg(int(egt)), egt > 760);
+            paintGauge(p, g3, r, ff / 36000, tr("FUEL FLOW"), QStringLiteral("%1 PPH").arg(int(ff)), ab > 0.2);
+            break;
+        }
+        case Style::Cannon: {
+            const double charge = m_spool * 100;
+            const double core = 5.8 + m_spool * 9.4 + lightoff * 1.5 + ab * 6;
+            const double field = 2 + m_spool * 38 + ab * 22;
+            paintGauge(p, g1, r, charge / 100, tr("CHARGE"), QStringLiteral("%1%").arg(charge, 0, 'f', 1), charge > 95);
+            paintGauge(p, g2, r, core / 22, tr("CORE TEMP"), QStringLiteral("%1 MK").arg(core, 0, 'f', 1), core > 16);
+            paintGauge(p, g3, r, field / 64, tr("FIELD"), QStringLiteral("%1 T").arg(field, 0, 'f', 1), field > 45);
+            break;
+        }
+        case Style::Elevator: {
+            const double alt = altitude();
+            const double climb = (m_stage == Stage::Takeoff ? 1 - ab : 1.0) * std::pow(m_spool, 1.4) * 11800;
+            const double load = qBound(0.0, 38 + m_spool * 54 - ab * 30, 100.0);
+            paintGauge(p, g1, r, alt, tr("ALTITUDE"), QStringLiteral("%1 KM").arg(int(alt * 35786)), alt > 0.97);
+            paintGauge(p, g2, r, climb / 12500, tr("CLIMB RATE"), QStringLiteral("%1 KM/H").arg(int(climb)), climb > 11000);
+            paintGauge(p, g3, r, load / 100, tr("TETHER LOAD"), QStringLiteral("%1%").arg(int(load)), load > 90);
+            break;
+        }
+    }
 }
 
 void LaunchSequence::paintGauge(QPainter& p, QPointF c, double r, double value, const QString& name, const QString& readout, bool hot)
@@ -860,7 +1161,7 @@ void LaunchSequence::paintGauge(QPainter& p, QPointF c, double r, double value, 
     p.drawText(QRectF(c.x() - r * 1.4, c.y() + r * 0.62 + 18 * u, r * 2.8, 14 * u), Qt::AlignCenter, name);
 }
 
-void LaunchSequence::paintFinale(QPainter& p, QPointF c, double R)
+void LaunchSequence::paintFinale(QPainter& p, QPointF c, double R, const QString& subtitle)
 {
     const double w = width(), h = height();
     const double u = qMax(0.6, qMin(w / 1280.0, h / 800.0));
@@ -910,7 +1211,7 @@ void LaunchSequence::paintFinale(QPainter& p, QPointF c, double R)
             f2.setLetterSpacing(QFont::AbsoluteSpacing, 6 * u);
             p.setFont(f2);
             p.setPen(alpha(m_hud, clamp01((st - 900) / 400.0) * 0.85));
-            p.drawText(QRectF(0, ec.y() + size / 2 + 60 * u, w, 24 * u), Qt::AlignCenter, tr("CLEARED FOR TAKEOFF"));
+            p.drawText(QRectF(0, ec.y() + size / 2 + 60 * u, w, 24 * u), Qt::AlignCenter, subtitle);
         }
     }
 
@@ -921,5 +1222,407 @@ void LaunchSequence::paintFinale(QPainter& p, QPointF c, double R)
         g.setColorAt(0, alpha(QColor(255, 255, 255), clamp01(flash)));
         g.setColorAt(1, alpha(m_flameCore, clamp01(flash) * 0.6));
         p.fillRect(rect().adjusted(-20, -20, 20, 20), g);
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ stellar cannon
+
+void LaunchSequence::paintWarp(QPainter& p, QPointF c)
+{
+    // stars streaming out of the tunnel towards the viewer
+    const double w = width(), h = height();
+    const double scale = qMax(w, h) * 0.18;
+    const double streak = 0.015 + m_spool * m_spool * 0.06 + (m_stage == Stage::Takeoff ? 0.25 * easeOut(stageTime() / 500.0) : 0.0);
+    for (const auto& star : m_stars) {
+        const double z = star.z();
+        const QPointF a(c.x() + star.x() / z * scale, c.y() + star.y() / z * scale);
+        const double z2 = z + streak;
+        const QPointF b(c.x() + star.x() / z2 * scale, c.y() + star.y() / z2 * scale);
+        const double bright = clamp01((1.1 - z) * 1.2);
+        p.setPen(QPen(alpha(mix(QColor(200, 210, 235), m_flameCore, 0.3), bright), qMax(0.8, 2.2 * (1 - z))));
+        p.drawLine(a, b);
+    }
+}
+
+void LaunchSequence::paintCannon(QPainter& p, QPointF c, double R)
+{
+    const qint64 now = elapsed();
+    const double st = stageTime();
+    const double charge = m_spool;
+    const double fire = m_stage == Stage::Takeoff ? easeOut(st / 400.0) : 0.0;
+    const int N = 10;
+    auto scaleAt = [](double i) { return 1.0 / (1.0 + 0.42 * i); };
+
+    // the captive star at the far end
+    const double Rs = R * 0.25 * (1 + 0.3 * charge + 0.5 * fire);
+    {
+        const double flicker = 1 + 0.04 * std::sin(now * 0.021) + 0.03 * std::sin(now * 0.057);
+        QRadialGradient corona(c, Rs * 4.2 * flicker);
+        corona.setColorAt(0, alpha(m_flameCore, 0.9));
+        corona.setColorAt(0.22, alpha(m_flame, 0.55 + 0.3 * charge));
+        corona.setColorAt(0.5, alpha(m_flame, 0.12 + 0.2 * charge));
+        corona.setColorAt(1, QColor(0, 0, 0, 0));
+        p.setPen(Qt::NoPen);
+        p.setBrush(corona);
+        p.drawEllipse(c, Rs * 4.2 * flicker, Rs * 4.2 * flicker);
+        // flares licking off the surface
+        for (int k = 0; k < 12; k++) {
+            const double a = k * 2 * M_PI / 12 + now / 6000.0 * (k % 2 ? 1 : -1);
+            const double len = Rs * (1.5 + 0.6 * std::sin(now / 380.0 + k * 1.7) + charge);
+            QPainterPath ray;
+            ray.moveTo(c.x() + Rs * 0.8 * std::cos(a - 0.12), c.y() + Rs * 0.8 * std::sin(a - 0.12));
+            ray.lineTo(c.x() + len * std::cos(a), c.y() + len * std::sin(a));
+            ray.lineTo(c.x() + Rs * 0.8 * std::cos(a + 0.12), c.y() + Rs * 0.8 * std::sin(a + 0.12));
+            ray.closeSubpath();
+            p.setBrush(alpha(m_flame, 0.22 + 0.2 * charge));
+            p.drawPath(ray);
+        }
+        QRadialGradient body(c, Rs);
+        body.setColorAt(0, QColor(255, 255, 255));
+        body.setColorAt(0.6, m_flameCore);
+        body.setColorAt(1, mix(m_flameCore, m_flame, 0.6));
+        p.setBrush(body);
+        p.drawEllipse(c, Rs, Rs);
+    }
+
+    // accelerator rings, far to near: they light up from the star outwards as the charge builds
+    const double pulsePeriod = 1500 - 1000 * charge;
+    const double pulse = (1 - std::fmod(now / pulsePeriod, 1.0)) * (N + 1) - 1;  // ring index the energy wave is at
+    const double clampAngles[3] = { 0.26, 2.36, 4.45 };
+    for (int i = N - 1; i >= 0; i--) {
+        const double sc = scaleAt(i);
+        const double r = R * 1.32 * sc;
+        const double bw = R * 0.12 * sc;
+        const double lit = qMax(clamp01(charge * N * 1.15 - (N - 1 - i)), fire);
+        const double wave = (m_stage == Stage::Preflight ? 0.15 : 0.35 + charge) * std::exp(-std::pow(i - pulse, 2) / 0.6);
+        const double depthShade = 0.35 + 0.65 * sc;
+
+        // rails back to the next ring out
+        if (i < N - 1) {
+            const double sc2 = scaleAt(i + 1);
+            p.setPen(QPen(QColor(int(60 * depthShade), int(64 * depthShade), int(74 * depthShade)), qMax(1.0, 5 * sc)));
+            for (double a : clampAngles)
+                p.drawLine(QPointF(c.x() + (r + bw * 0.5) * std::cos(a), c.y() + (r + bw * 0.5) * std::sin(a)),
+                           QPointF(c.x() + (R * 1.32 * sc2 + R * 0.06 * sc2) * std::cos(a), c.y() + (R * 1.32 * sc2 + R * 0.06 * sc2) * std::sin(a)));
+        }
+
+        // the ring band
+        QConicalGradient metal(c, 30 + i * 11);
+        metal.setColorAt(0.0, QColor(int(70 * depthShade), int(74 * depthShade), int(84 * depthShade)));
+        metal.setColorAt(0.25, QColor(int(150 * depthShade), int(156 * depthShade), int(170 * depthShade)));
+        metal.setColorAt(0.5, QColor(int(50 * depthShade), int(54 * depthShade), int(62 * depthShade)));
+        metal.setColorAt(0.75, QColor(int(120 * depthShade), int(126 * depthShade), int(140 * depthShade)));
+        metal.setColorAt(1.0, QColor(int(70 * depthShade), int(74 * depthShade), int(84 * depthShade)));
+        QPainterPath band;
+        band.addEllipse(c, r + bw / 2, r + bw / 2);
+        band.addEllipse(c, r - bw / 2, r - bw / 2);
+        band.setFillRule(Qt::OddEvenFill);
+        p.setPen(QPen(QColor(0, 0, 0, 150), 1));
+        p.setBrush(metal);
+        p.drawPath(band);
+
+        // energised inner edge
+        const double glow = clamp01(lit * 0.75 + wave);
+        if (glow > 0.01) {
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(alpha(m_flame, glow * 0.35), bw * 0.9));
+            p.drawEllipse(c, r - bw * 0.5, r - bw * 0.5);
+            p.setPen(QPen(alpha(m_flameCore, glow), qMax(1.0, 3.5 * sc)));
+            p.drawEllipse(c, r - bw * 0.5, r - bw * 0.5);
+        }
+
+        // clamps with status lights
+        for (int k = 0; k < 6; k++) {
+            const double a = k * M_PI / 3 + 0.26 + (i % 2 ? M_PI / 6 : 0);
+            p.save();
+            p.translate(c.x() + r * std::cos(a), c.y() + r * std::sin(a));
+            p.rotate(qRadiansToDegrees(a) + 90);
+            p.setPen(QPen(QColor(0, 0, 0, 160), 1));
+            p.setBrush(QColor(int(110 * depthShade), int(114 * depthShade), int(126 * depthShade)));
+            p.drawRect(QRectF(-bw * 0.8, -bw * 0.75, bw * 1.6, bw * 1.5));
+            p.setPen(Qt::NoPen);
+            p.setBrush(lit > 0.5 ? alpha(m_hud, 0.95) : QColor(60, 20, 20));
+            p.drawEllipse(QPointF(0, 0), qMax(1.0, bw * 0.18), qMax(1.0, bw * 0.18));
+            p.restore();
+        }
+    }
+
+    // energy streaming down the barrel towards the viewer
+    if (charge > 0.12) {
+        for (int k = 0; k < 28; k++) {
+            const double depth = (1 - std::fmod(now / (1800 - 1200 * charge) + k / 28.0, 1.0)) * (N - 1);
+            const double sc = scaleAt(depth);
+            const double a = k * 2.399 + now / 900.0;
+            const double r = R * 1.32 * sc * 0.82;
+            p.setPen(Qt::NoPen);
+            p.setBrush(alpha(m_flameCore, clamp01((charge - 0.12) * 1.6) * (0.4 + 0.6 * sc)));
+            p.drawEllipse(QPointF(c.x() + r * std::cos(a), c.y() + r * std::sin(a)), 2.5 * sc + 0.6, 2.5 * sc + 0.6);
+        }
+    }
+
+    // the emblem in the heart of the star
+    {
+        const double fade = m_stage == Stage::Takeoff ? easeOut((st - 200) / 600.0) : 0.0;
+        if (fade < 1) {
+            p.save();
+            p.setOpacity(p.opacity() * (1 - fade));
+            const double s = Rs * 1.05;
+            p.drawImage(QRectF(c.x() - s / 2, c.y() - s / 2, s, s), m_emblem);
+            p.restore();
+        }
+    }
+
+    // the shot: a wall of light coming down the barrel
+    if (m_stage == Stage::Takeoff && st < 900) {
+        const double t = clamp01(st / 520.0);
+        const double radius = lerp(Rs, std::hypot(width(), height()), t * t);
+        QRadialGradient beam(c, radius);
+        beam.setColorAt(0, alpha(QColor(255, 255, 255), 1 - st / 900.0));
+        beam.setColorAt(0.6, alpha(m_flameCore, (1 - st / 900.0) * 0.85));
+        beam.setColorAt(1, alpha(m_flame, 0));
+        p.setPen(Qt::NoPen);
+        p.setBrush(beam);
+        p.drawEllipse(c, radius, radius);
+        for (int k = 0; k < 3; k++) {
+            const double ph = clamp01(st / 700.0 - k * 0.12);
+            if (ph <= 0 || ph >= 1)
+                continue;
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(alpha(m_flameCore, 1 - ph), 3 + 10 * (1 - ph)));
+            const double rr = lerp(R * 0.3, std::hypot(width(), height()) * 0.7, ph);
+            p.drawEllipse(c, rr, rr);
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ orbital elevator
+
+QPointF LaunchSequence::stationHub() const
+{
+    return QPointF(width() * 0.5, height() * 0.3);
+}
+
+void LaunchSequence::paintElevator(QPainter& p)
+{
+    const qint64 now = elapsed();
+    const double w = width(), h = height();
+    const double u = qMax(0.6, qMin(w / 1280.0, h / 800.0));
+    const double st = stageTime();
+    const double alt = altitude();
+    const double dock = m_stage == Stage::Takeoff ? easeOut((st - 700) / 500.0) : 0.0;
+
+    // sky, sliding down past the climber
+    for (const auto& star : m_stars) {
+        const double layer = star.z();
+        const double y = std::fmod(star.y() + m_runway * layer, 1.0) * h;
+        const double size = 0.5 + 1.4 * layer;
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(210, 220, 240, int(60 + 150 * layer)));
+        p.drawEllipse(QPointF(star.x() * w, y), size * u, size * u);
+    }
+
+    // the planet falling away below
+    const double PR = w * 1.25;
+    const double top = lerp(h * 0.74, h * 1.12, easeInOut(alt));
+    const QPointF pc(w * 0.5, top + PR);
+    {
+        // atmosphere
+        for (int k = 0; k < 3; k++) {
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(QColor(90, 170, 255, 90 - k * 28), (6 + k * 10) * u));
+            p.drawEllipse(pc, PR + (3 + k * 7) * u, PR + (3 + k * 7) * u);
+        }
+        QLinearGradient ground(0, top, 0, top + h * 0.35);
+        ground.setColorAt(0, QColor(28, 58, 108));
+        ground.setColorAt(0.25, QColor(12, 26, 52));
+        ground.setColorAt(1, QColor(4, 8, 16));
+        p.setPen(Qt::NoPen);
+        p.setBrush(ground);
+        p.drawEllipse(pc, PR, PR);
+        // city lights on the night side
+        QRandomGenerator rng(4242);
+        for (int i = 0; i < 160; i++) {
+            const double a = (rng.generateDouble() - 0.5) * 0.55;
+            const double d = PR * (0.004 + 0.05 * rng.generateDouble() * rng.generateDouble());
+            const QPointF pt(pc.x() + (PR - d) * std::sin(a), pc.y() - (PR - d) * std::cos(a));
+            if (pt.y() > h + 4)
+                continue;
+            p.setBrush(QColor(255, 205, 130, int(80 + 140 * rng.generateDouble())));
+            const double sz = (0.6 + rng.generateDouble()) * u;
+            p.drawEllipse(pt, sz, sz);
+        }
+    }
+
+    // the station, growing as we come up to it
+    const QPointF hub = stationHub();
+    const double ringA = w * lerp(0.15, 0.2, alt);
+    const double ringB = ringA * 0.28;
+    const double hubR = ringA * 0.16;
+    const double spin = now / 5200.0;
+    auto onRing = [&](double a, double scale = 1.0) {
+        return QPointF(hub.x() + ringA * scale * std::cos(a), hub.y() + ringB * scale * std::sin(a));
+    };
+    const QColor metalLight(150, 156, 170), metalDark(56, 60, 70);
+    const double bandW = qMax(4.0, ringA * 0.07);
+
+    // back half of the ring (upper arc on screen), then spokes, hub, front half
+    auto drawRingHalf = [&](bool back) {
+        QPainterPath arc;
+        const int steps = 80;
+        for (int i = 0; i <= steps; i++) {
+            const double a = back ? M_PI + i * M_PI / steps : i * M_PI / steps;
+            const QPointF pt = onRing(a);
+            i == 0 ? arc.moveTo(pt) : arc.lineTo(pt);
+        }
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(back ? metalDark : metalLight, bandW, Qt::SolidLine, Qt::FlatCap));
+        p.drawPath(arc);
+        p.setPen(QPen(QColor(0, 0, 0, 120), 1));
+        p.drawPath(arc);
+        // habitat windows and modules turning with the ring
+        for (int k = 0; k < 24; k++) {
+            double a = std::fmod(spin + k * 2 * M_PI / 24, 2 * M_PI);
+            const bool isBack = a > M_PI;
+            if (isBack != back)
+                continue;
+            const QPointF pt = onRing(a);
+            const double near = 0.5 + 0.5 * std::sin(a);  // 1 at the front of the ring
+            p.setPen(Qt::NoPen);
+            const bool lit = k % 3 != 0 || dock > 0.5;
+            p.setBrush(lit ? alpha(QColor(255, 226, 160), 0.35 + 0.6 * near) : alpha(metalDark, 0.9));
+            p.drawRect(QRectF(pt.x() - bandW * 0.35, pt.y() - bandW * 0.22, bandW * 0.7, bandW * 0.44));
+        }
+    };
+    drawRingHalf(true);
+    // spokes
+    p.setPen(QPen(metalDark, qMax(2.0, bandW * 0.35)));
+    for (int k = 0; k < 6; k++) {
+        const double a = spin + k * M_PI / 3;
+        p.drawLine(hub, onRing(a));
+    }
+    // mast and solar arrays above the hub
+    {
+        const double mastTop = hub.y() - ringA * 0.42;
+        p.setPen(QPen(metalLight, qMax(2.0, bandW * 0.3)));
+        p.drawLine(QPointF(hub.x(), hub.y() - hubR), QPointF(hub.x(), mastTop));
+        for (int k = 0; k < 2; k++) {
+            const double y = mastTop + k * ringA * 0.14;
+            for (int sx : { -1, 1 }) {
+                QRectF panel(sx > 0 ? hub.x() + 4 * u : hub.x() - 4 * u - ringA * 0.3, y - ringA * 0.035, ringA * 0.3, ringA * 0.07);
+                QLinearGradient g(panel.topLeft(), panel.bottomRight());
+                g.setColorAt(0, QColor(30, 50, 110));
+                g.setColorAt(0.5, QColor(70, 100, 170));
+                g.setColorAt(1, QColor(24, 40, 90));
+                p.setPen(QPen(QColor(150, 170, 220, 120), 1));
+                p.setBrush(g);
+                p.drawRect(panel);
+            }
+        }
+        // beacon
+        if (int(now / 700) % 2 == 0) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(255, 80, 70));
+            p.drawEllipse(QPointF(hub.x(), mastTop - 3 * u), 3 * u, 3 * u);
+        }
+    }
+    // tether from the planet to the docking port
+    const double base = top;
+    const double portY = hub.y() + hubR;
+    {
+        QLinearGradient g(0, portY, 0, base);
+        g.setColorAt(0, alpha(m_hud, 0.9));
+        g.setColorAt(1, alpha(m_hud, 0.35));
+        p.setPen(QPen(QBrush(g), 2 * u));
+        p.drawLine(QPointF(hub.x(), portY), QPointF(hub.x(), base));
+        // markers sliding down as we climb
+        p.setPen(QPen(alpha(m_hud, 0.6), 1));
+        const double gap = 26 * u;
+        const double off = std::fmod(m_runway * h * 4, gap);
+        for (double y = portY + off; y < base; y += gap)
+            p.drawLine(QPointF(hub.x() - 4 * u, y), QPointF(hub.x() + 4 * u, y));
+        // ground station
+        QPolygonF tower;
+        tower << QPointF(hub.x() - 26 * u, base + 2 * u) << QPointF(hub.x() + 26 * u, base + 2 * u) << QPointF(hub.x() + 7 * u, base - 22 * u)
+              << QPointF(hub.x() - 7 * u, base - 22 * u);
+        p.setPen(QPen(QColor(0, 0, 0, 160), 1));
+        p.setBrush(QColor(70, 76, 90));
+        p.drawPolygon(tower);
+    }
+    // hub with the emblem
+    {
+        QRadialGradient g(hub - QPointF(hubR * 0.3, hubR * 0.3), hubR * 1.4);
+        g.setColorAt(0, QColor(170, 176, 190));
+        g.setColorAt(1, QColor(40, 43, 52));
+        p.setPen(QPen(alpha(m_hud, 0.5 + 0.5 * dock), 1.5));
+        p.setBrush(g);
+        p.drawEllipse(hub, hubR, hubR);
+        const double fade = m_stage == Stage::Takeoff ? easeOut((st - 200) / 600.0) : 0.0;
+        if (fade < 1) {
+            p.save();
+            p.setOpacity(p.opacity() * (1 - fade));
+            const double s = hubR * 1.7;
+            p.drawImage(QRectF(hub.x() - s / 2, hub.y() - s / 2, s, s), m_emblem);
+            p.restore();
+        }
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(90, 96, 110));
+        p.drawRect(QRectF(hub.x() - hubR * 0.35, portY - hubR * 0.12, hubR * 0.7, hubR * 0.24));
+    }
+    drawRingHalf(false);
+
+    // the climber
+    {
+        const double carH = 30 * u, carW = 18 * u;
+        const double y = lerp(base - 22 * u - carH / 2, portY + carH / 2 + 2 * u, alt);
+        const QPointF car(hub.x(), y);
+        // light trail
+        if (m_stage != Stage::Preflight) {
+            QLinearGradient trail(0, y, 0, y + h * 0.25 * m_spool);
+            trail.setColorAt(0, alpha(m_flame, 0.6));
+            trail.setColorAt(1, alpha(m_flame, 0));
+            p.setPen(Qt::NoPen);
+            p.setBrush(trail);
+            p.drawRect(QRectF(car.x() - 3 * u, y, 6 * u, h * 0.25 * m_spool));
+        }
+        QRadialGradient halo(car, carH * 1.6);
+        halo.setColorAt(0, alpha(m_flame, 0.45 + 0.3 * m_spool));
+        halo.setColorAt(1, alpha(m_flame, 0));
+        p.setBrush(halo);
+        p.drawEllipse(car, carH * 1.6, carH * 1.6);
+        p.setPen(QPen(QColor(0, 0, 0, 180), 1));
+        p.setBrush(QColor(196, 200, 212));
+        p.drawRoundedRect(QRectF(car.x() - carW / 2, y - carH / 2, carW, carH), 4 * u, 4 * u);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(255, 226, 160));
+        for (int k = 0; k < 3; k++)
+            p.drawRect(QRectF(car.x() - carW * 0.3, y - carH * 0.32 + k * carH * 0.24, carW * 0.6, carH * 0.12));
+        // tracking box
+        QColor hud = m_stage == Stage::Abort ? QColor(255, 70, 60) : m_hud;
+        const double b = carH * 0.95, arm = 7 * u;
+        p.setPen(QPen(alpha(hud, 0.9), 1.5));
+        for (int sx : { -1, 1 })
+            for (int sy : { -1, 1 }) {
+                const QPointF k(car.x() + sx * b, car.y() + sy * b);
+                p.drawLine(k, k - QPointF(sx * arm, 0));
+                p.drawLine(k, k - QPointF(0, sy * arm));
+            }
+        p.setFont(mono(10 * u, true));
+        p.drawText(QRectF(car.x() + b + 8 * u, car.y() - 16 * u, 200 * u, 14 * u), Qt::AlignLeft | Qt::AlignVCenter, tr("CLIMBER-1"));
+        p.setPen(alpha(hud, 0.7));
+        p.setFont(mono(10 * u));
+        p.drawText(QRectF(car.x() + b + 8 * u, car.y() - 1 * u, 200 * u, 14 * u), Qt::AlignLeft | Qt::AlignVCenter,
+                   QStringLiteral("%1 KM").arg(int(alt * 35786)));
+    }
+
+    // docking: rings of light run out across the station
+    if (dock > 0) {
+        for (int k = 0; k < 3; k++) {
+            const double ph = clamp01((st - 700) / 900.0 - k * 0.15);
+            if (ph <= 0 || ph >= 1)
+                continue;
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(alpha(m_flameCore, 1 - ph), 2 + 6 * (1 - ph)));
+            p.drawEllipse(hub, ringA * (0.2 + 1.4 * ph), ringB * (0.2 + 1.4 * ph));
+        }
     }
 }
