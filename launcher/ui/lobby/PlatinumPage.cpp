@@ -24,7 +24,7 @@
 
 #include "Application.h"
 #include "BaseInstance.h"
-#include "brthrhd/ModConfigDialog.h"
+#include "brthrhd/ModSettingsDialog.h"
 #include "brthrhd/Platinum.h"
 #include "brthrhd/ProtocolActivation.h"
 #include "brthrhd/SkinStudioDialog.h"
@@ -377,7 +377,7 @@ QWidget* PlatinumPage::buildColumn(Column& c, bool platinum)
     connect(skins, &QPushButton::clicked, this, &PlatinumPage::openSkinStudio);
     tl->addWidget(skins);
     if (platinum) {
-        auto mods = LobbyUtils::button(tr("Open Mod Config Studio"), tools, "lobbyAccent");
+        auto mods = LobbyUtils::button(tr("Open Mod Settings"), tools, "lobbyAccent");
         connect(mods, &QPushButton::clicked, this, &PlatinumPage::openModConfig);
         tl->addWidget(mods);
     }
@@ -523,6 +523,6 @@ void PlatinumPage::openModConfig()
         emit toast(tr("Select an instance in the lobby first"));
         return;
     }
-    ModConfigDialog dlg(m_instance, m_style, this);
+    ModSettingsDialog dlg(m_instance, m_style, this);
     dlg.exec();
 }

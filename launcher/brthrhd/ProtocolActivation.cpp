@@ -113,7 +113,7 @@ const QStringList kPlatinumBoot = {
     "> DECRYPTING PLATINUM PARTITION",
     "> PURGING STANDARD PALETTE ........... DONE",
     "> MOUNTING SKIN STUDIO ............... OK",
-    "> MOUNTING MOD CONFIG STUDIO ......... OK",
+    "> MOUNTING MOD SETTINGS ............... OK",
     "> LOADING V-CORE",
 };
 
@@ -137,7 +137,7 @@ const QStringList kUpgradeBoot = {
     "> DECOMMISSIONING TCP-74 ................... DONE",
     "> ESCALATING TO PCP-01 ..................... OK",
     "> MIGRATING SKIN STUDIO .................... OK",
-    "> MOUNTING MOD CONFIG STUDIO ............... OK",
+    "> MOUNTING MOD SETTINGS ..................... OK",
     "> LOADING V-CORE",
 };
 

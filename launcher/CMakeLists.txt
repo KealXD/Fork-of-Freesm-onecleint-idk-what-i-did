@@ -901,6 +901,12 @@ SET(LAUNCHER_SOURCES
     brthrhd/SkinStudioDialog.cpp
     brthrhd/ModConfigDialog.h
     brthrhd/ModConfigDialog.cpp
+    brthrhd/ConfigDocument.h
+    brthrhd/ConfigDocument.cpp
+    brthrhd/ModScanner.h
+    brthrhd/ModScanner.cpp
+    brthrhd/ModSettingsDialog.h
+    brthrhd/ModSettingsDialog.cpp
     ui/lobby/PlatinumPage.h
     ui/lobby/LibraryPage.h
     ui/lobby/LibraryPage.cpp

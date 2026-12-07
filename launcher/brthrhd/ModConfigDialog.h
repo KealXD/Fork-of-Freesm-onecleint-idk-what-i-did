@@ -26,6 +26,8 @@ class ModConfigDialog : public QDialog {
 
     /** Config files under root (recursive), as paths relative to root. */
     static QStringList findConfigFiles(const QString& root);
+    /** Opens a file given relative to the config folder. */
+    void selectFile(const QString& relative);
 
    protected:
     void reject() override;

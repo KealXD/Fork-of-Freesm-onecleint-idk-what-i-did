@@ -210,8 +210,8 @@ void LobbyWidget::buildTopBar(QVBoxLayout* root)
     // unlocked extras get their own top tabs (Skin Studio: Tungsten and Platinum, Mod Config: Platinum)
     m_navSkins = LobbyUtils::button(tr("Skin Studio"), this, "lobbyNav");
     m_navSkins->setToolTip(tr("Pick, import and preview skins"));
-    m_navMods = LobbyUtils::button(tr("Mod Config"), this, "lobbyNav");
-    m_navMods->setToolTip(tr("Edit the config files of the selected instance's mods"));
+    m_navMods = LobbyUtils::button(tr("Mod Settings"), this, "lobbyNav");
+    m_navMods->setToolTip(tr("Settings, video options and key binds for the selected instance and its mods"));
     connect(m_navSkins, &QPushButton::clicked, this, [this] { m_platinumPage->openSkinStudio(); });
     connect(m_navMods, &QPushButton::clicked, this, [this] { m_platinumPage->openModConfig(); });
     connect(m_navLobby, &QPushButton::clicked, this, [this] { showTab(Tab::Lobby); });

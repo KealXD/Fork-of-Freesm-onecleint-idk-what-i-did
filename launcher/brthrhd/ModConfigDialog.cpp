@@ -99,10 +99,10 @@ QStringList ModConfigDialog::findConfigFiles(const QString& root)
 
 ModConfigDialog::ModConfigDialog(BaseInstance* instance, const LobbyStyle& style, QWidget* parent) : QDialog(parent)
 {
-    setWindowTitle(tr("Mod Config Studio"));
+    setWindowTitle(tr("Raw Config Editor"));
     resize(1100, 700);
     LobbyUtils::applyStyle(this, style);
-    setStyleSheet(styleSheet() + QString("\n#lobbyRoot { background: %1; }").arg(style.platinum ? "#060607" : "#14121e"));
+    setStyleSheet(styleSheet() + QString("\n#lobbyRoot { background: %1; }").arg(style.platinum ? "#060607" : style.tungsten ? "#0a1430" : "#14121e"));
 
     QString gameRoot = instance ? instance->instanceRoot() : QString();
     if (auto mc = dynamic_cast<MinecraftInstance*>(instance))
@@ -112,7 +112,7 @@ ModConfigDialog::ModConfigDialog(BaseInstance* instance, const LobbyStyle& style
     auto root = new QVBoxLayout(this);
     root->setContentsMargins(22, 18, 22, 18);
     root->setSpacing(10);
-    root->addWidget(LobbyUtils::label(tr("MOD CONFIG STUDIO"), "title", this));
+    root->addWidget(LobbyUtils::label(tr("RAW CONFIG EDITOR"), "title", this));
     root->addWidget(LobbyUtils::label(tr("%1  •  %2").arg(instance ? instance->name() : QString(), m_root), "muted", this));
 
     auto split = new QSplitter(this);
@@ -188,6 +188,13 @@ ModConfigDialog::ModConfigDialog(BaseInstance* instance, const LobbyStyle& style
 
     reloadList();
     updateTitle();
+}
+
+void ModConfigDialog::selectFile(const QString& relative)
+{
+    const auto items = m_list->findItems(relative, Qt::MatchExactly);
+    if (!items.isEmpty())
+        m_list->setCurrentItem(items.first());
 }
 
 void ModConfigDialog::reloadList()
