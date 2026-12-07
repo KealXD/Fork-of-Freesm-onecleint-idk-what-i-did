@@ -2,8 +2,8 @@
 /*
  *  BRTHRHD Client - Minecraft Launcher
  *  Special Access Protocols: the code-unlocked editions of the client
- *    Tungsten Cube Protocol  - Skin Studio
- *    Platinum Chip Protocol  - everything (Skin Studio, Mod Config Studio, Platinum interface)
+ *    Tungsten Cube Protocol  - Skin Studio, Mod Settings
+ *    Platinum Chip Protocol  - everything (Skin Studio, Mod Settings, Optimise, Platinum interface)
  */
 
 #pragma once
@@ -26,6 +26,10 @@ bool active();
 bool tungstenActive();
 /** Skin Studio is available (Tungsten or Platinum). */
 bool skinStudioUnlocked();
+/** Mod Settings is available (Tungsten or Platinum). */
+bool modSettingsUnlocked();
+/** Optimise is available (Platinum only). */
+bool optimiseUnlocked();
 
 /** True when the code is right; changes nothing. */
 bool checkCode(const QString& code);

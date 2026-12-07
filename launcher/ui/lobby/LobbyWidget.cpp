@@ -60,6 +60,7 @@
 #include "ui/lobby/LibraryPage.h"
 #include "brthrhd/Platinum.h"
 #include "brthrhd/SkinStudioDialog.h"
+#include "brthrhd/LaunchSequence.h"
 #include "brthrhd/OptimiseDialog.h"
 #include <QStackedWidget>
 
@@ -104,6 +105,7 @@ LobbyWidget::LobbyWidget(const LobbyActions& actions, QWidget* parent) : QWidget
             if (section == "instance")
                 instanceActions.append(action);
         auto optimise = new QAction(QIcon::fromTheme("performance"), tr("Optimise…"), this);
+        m_optimiseAction = optimise;
         optimise->setToolTip(tr("Install performance mods and tune Java for this instance"));
         connect(optimise, &QAction::triggered, this, &LobbyWidget::openOptimise);
         instanceActions.prepend(optimise);
@@ -212,7 +214,7 @@ void LobbyWidget::buildTopBar(QVBoxLayout* root)
     bar->addWidget(m_navLobby);
     bar->addWidget(m_navLibrary);
     bar->addWidget(m_navBrowse);
-    // unlocked extras get their own top tabs (Skin Studio: Tungsten and Platinum, Mod Config: Platinum)
+    // unlocked extras get their own top tabs (Skin Studio and Mod Settings: Tungsten and Platinum)
     m_navSkins = LobbyUtils::button(tr("Skin Studio"), this, "lobbyNav");
     m_navSkins->setToolTip(tr("Pick, import and preview skins"));
     m_navMods = LobbyUtils::button(tr("Mod Settings"), this, "lobbyNav");
@@ -365,7 +367,7 @@ void LobbyWidget::buildCenter()
     m_changeInstance = LobbyUtils::button(tr("Change"), m_instanceCard);
     m_editInstance = LobbyUtils::button(tr("Edit"), m_instanceCard);
     auto folder = LobbyUtils::button(tr("Folder"), m_instanceCard);
-    m_optimiseInstance = LobbyUtils::button(tr("⚡ Optimise"), m_instanceCard);
+    m_optimiseInstance = LobbyUtils::button(tr("Optimise"), m_instanceCard);
     m_optimiseInstance->setToolTip(tr("Install performance mods (Sodium, Lithium, FerriteCore, Krypton, …) and tune Java for this instance"));
     cardButtons->addWidget(m_changeInstance);
     cardButtons->addWidget(m_editInstance);
@@ -527,7 +529,11 @@ void LobbyWidget::refreshBranding()
     m_navPlatinum->setText(tier == Platinum::Tier::Standard ? tr("Special Access Protocols") : tr("Special Access"));
     m_navPlatinum->setIcon(QIcon(Platinum::emblem(16, tier == Platinum::Tier::Standard ? Platinum::Tier::Platinum : tier)));
     m_navSkins->setVisible(Platinum::skinStudioUnlocked());
-    m_navMods->setVisible(Platinum::active());
+    m_navMods->setVisible(Platinum::modSettingsUnlocked());
+    if (m_optimiseInstance)
+        m_optimiseInstance->setVisible(Platinum::optimiseUnlocked());
+    if (m_optimiseAction)
+        m_optimiseAction->setVisible(Platinum::optimiseUnlocked());
 }
 
 void LobbyWidget::showTab(Tab tab)
@@ -679,6 +685,8 @@ void LobbyWidget::refreshGreeting()
 
 void LobbyWidget::openOptimise()
 {
+    if (!Platinum::optimiseUnlocked())
+        return;
     if (!m_instance) {
         toast(tr("Select an instance in the lobby first"));
         return;
@@ -849,7 +857,9 @@ void LobbyWidget::launchInstance(const QString& instanceId, const QString& serve
     MinecraftTarget::Ptr target;
     if (!server.trimmed().isEmpty())
         target = std::make_shared<MinecraftTarget>(MinecraftTarget::parse(server.trimmed(), false));
-    APPLICATION->launch(inst, LaunchMode::Normal, target);
+    const bool fresh = inst->canLaunch();
+    if (APPLICATION->launch(inst, LaunchMode::Normal, target) && fresh && APPLICATION->settings()->get("BrthrhdLaunchSequence").toBool())
+        LaunchSequence::play(window(), inst, APPLICATION->launchController(inst));
 }
 
 void LobbyWidget::showLaunchMenu()

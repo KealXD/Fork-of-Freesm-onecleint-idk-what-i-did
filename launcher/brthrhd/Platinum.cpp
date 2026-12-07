@@ -55,6 +55,16 @@ bool skinStudioUnlocked()
     return tier() != Tier::Standard;
 }
 
+bool modSettingsUnlocked()
+{
+    return tier() != Tier::Standard;
+}
+
+bool optimiseUnlocked()
+{
+    return tier() == Tier::Platinum;
+}
+
 bool checkCode(const QString& code)
 {
     return matches("BRTHRHD-PCP:", code, kCodeHash);

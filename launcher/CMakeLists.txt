@@ -909,6 +909,8 @@ SET(LAUNCHER_SOURCES
     brthrhd/ModSettingsDialog.cpp
     brthrhd/OptimiseDialog.h
     brthrhd/OptimiseDialog.cpp
+    brthrhd/LaunchSequence.h
+    brthrhd/LaunchSequence.cpp
     ui/lobby/PlatinumPage.h
     ui/lobby/LibraryPage.h
     ui/lobby/LibraryPage.cpp

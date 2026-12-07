@@ -854,6 +854,7 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_settings->registerSetting("BrthrhdPlatinum", false);
         m_settings->registerSetting("BrthrhdTungsten", false);
         m_settings->registerSetting("BrthrhdSplash", true);
+        m_settings->registerSetting("BrthrhdLaunchSequence", true);
         m_settings->registerSetting("BrthrhdLobbySkin", QString());
         m_settings->registerSetting("BrthrhdLobbySkinSlim", false);
         m_settings->registerSetting("UseZink", false);
@@ -1668,6 +1669,13 @@ bool Application::launch(BaseInstance* instance,
         return true;
     }
     return false;
+}
+
+Task* Application::launchController(BaseInstance* instance)
+{
+    QMutexLocker locker(&m_instanceExtrasMutex);
+    auto it = m_instanceExtras.find(instance->id());
+    return it == m_instanceExtras.end() ? nullptr : it->second.controller.get();
 }
 
 bool Application::kill(BaseInstance* instance)

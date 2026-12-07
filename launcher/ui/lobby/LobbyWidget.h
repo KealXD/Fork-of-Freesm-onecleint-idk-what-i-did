@@ -166,6 +166,7 @@ class LobbyWidget : public QWidget {
     QPushButton* m_changeInstance = nullptr;
     QPushButton* m_editInstance = nullptr;
     QPushButton* m_optimiseInstance = nullptr;
+    QAction* m_optimiseAction = nullptr;
     QPushButton* m_launchButton = nullptr;
     QPushButton* m_launchMenuButton = nullptr;
     QWidget* m_quickPlayBox = nullptr;

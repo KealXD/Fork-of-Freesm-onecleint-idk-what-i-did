@@ -485,6 +485,7 @@ QWidget* LobbyPage::buildLaunching()
     pf->addRow(tr("When pressed:"),
                combo({ { tr("Ask which instance to launch"), "ask" }, { tr("Launch the selected instance right away"), "selected" } },
                      "LobbyLaunchBehavior"));
+    pf->addRow(check(tr("Play the launch sequence while the game starts"), "BrthrhdLaunchSequence"));
     v->addWidget(play);
 
     auto servers = new QGroupBox(tr("Favourite servers (Quick Play)"), w);

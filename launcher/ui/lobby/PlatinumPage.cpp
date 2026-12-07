@@ -376,11 +376,9 @@ QWidget* PlatinumPage::buildColumn(Column& c, bool platinum)
     auto skins = LobbyUtils::button(tr("Open Skin Studio"), tools, "lobbyAccent");
     connect(skins, &QPushButton::clicked, this, &PlatinumPage::openSkinStudio);
     tl->addWidget(skins);
-    if (platinum) {
-        auto mods = LobbyUtils::button(tr("Open Mod Settings"), tools, "lobbyAccent");
-        connect(mods, &QPushButton::clicked, this, &PlatinumPage::openModConfig);
-        tl->addWidget(mods);
-    }
+    auto mods = LobbyUtils::button(tr("Open Mod Settings"), tools, "lobbyAccent");
+    connect(mods, &QPushButton::clicked, this, &PlatinumPage::openModConfig);
+    tl->addWidget(mods);
     auto splash = new QCheckBox(tr("Play the loading screen at start-up"), tools);
     splash->setChecked(APPLICATION->settings()->get("BrthrhdSplash").toBool());
     connect(splash, &QCheckBox::toggled, this, [](bool on) { APPLICATION->settings()->set("BrthrhdSplash", on); });
@@ -517,7 +515,7 @@ void PlatinumPage::openSkinStudio()
 
 void PlatinumPage::openModConfig()
 {
-    if (!Platinum::active())
+    if (!Platinum::modSettingsUnlocked())
         return;
     if (!m_instance) {
         emit toast(tr("Select an instance in the lobby first"));

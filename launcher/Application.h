@@ -232,6 +232,8 @@ class Application : public QApplication {
                 shared_qobject_ptr<MinecraftAccount> accountToUse = nullptr,
                 const QString& offlineName = QString());
     bool kill(BaseInstance* instance);
+    /** The task preparing and running a launch of this instance, if one is going (nullptr otherwise). */
+    class Task* launchController(BaseInstance* instance);
     void closeCurrentWindow();
 
    private slots:
