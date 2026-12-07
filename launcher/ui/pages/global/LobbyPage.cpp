@@ -609,6 +609,14 @@ QWidget* LobbyPage::buildParty()
                               privacy);
     lanHelp->setWordWrap(true);
     pf->addRow(lanHelp);
+    pf->addRow(check(tr("Let friends connect straight to my LAN world (UPnP) for lower ping"), "PartyDirectWorlds"));
+    auto directHelp = new QLabel(tr("Friends on your own network always connect directly. With this on, the launcher also asks your router "
+                                    "(UPnP) to open the world's port, so friends elsewhere skip the relay too: their ping becomes the "
+                                    "real distance between you instead of a detour through the party server. Friends allowed to join "
+                                    "will see your internet address. If your router says no, the relay is used as before."),
+                                 privacy);
+    directHelp->setWordWrap(true);
+    pf->addRow(directHelp);
     v->addWidget(privacy);
 
     auto follow = new QGroupBox(tr("Playing together"), w);

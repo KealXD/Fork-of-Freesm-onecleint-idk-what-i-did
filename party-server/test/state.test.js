@@ -191,3 +191,36 @@ test('sanitizeServer', () => {
     assert.equal(sanitizeServer('evil host'), null);
     assert.equal(sanitizeServer(42), null);
 });
+
+test('direct routes: LAN only behind the same address, public only when mapped', (t) => {
+    const { state, connect } = setup();
+    t.after(() => state.dispose());
+    const host = connect('Host');
+    const friend = connect('Friend');
+    state.requestFriend(host.id, { name: 'Friend' });
+    state.requestFriend(friend.id, { name: 'Host' });
+
+    state.hostWorld(host.id, { name: 'W', access: 'friends', port: 50000, lan: ['192.168.1.20', '8.8.8.8', 'bad'] }, '::ffff:81.2.3.4');
+    // same public address: LAN route, public addresses never offered as LAN
+    let c = state.connectWorld(friend.id, host.id, '81.2.3.4');
+    assert.deepEqual(c.direct, [{ host: '192.168.1.20', port: 50000, kind: 'lan' }]);
+    // elsewhere and no port mapped: relay only, and the host's addresses are not shared
+    c = state.connectWorld(friend.id, host.id, '90.1.1.1');
+    assert.deepEqual(c.direct, []);
+
+    state.hostWorld(host.id, { name: 'W', access: 'friends', port: 50000, lan: ['192.168.1.20'], directPort: 41000 }, '81.2.3.4');
+    c = state.connectWorld(friend.id, host.id, '90.1.1.1');
+    assert.deepEqual(c.direct, [{ host: '81.2.3.4', port: 41000, kind: 'public' }]);
+
+    // the guest went direct: the unused relay connection is dropped
+    assert.ok(state.conns.has(c.connId));
+    state.directJoined(friend.id, c.connId);
+    assert.ok(!state.conns.has(c.connId));
+
+    // never shown in views
+    assert.equal(JSON.stringify(state.snapshot(friend.id)).includes('192.168'), false);
+    assert.equal(JSON.stringify(state.snapshot(host.id)).includes('41000'), false);
+
+    state.stopWorld(host.id);
+    assert.equal(state.worldDirect.has(host.id), false);
+});

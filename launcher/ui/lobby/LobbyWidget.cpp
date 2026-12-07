@@ -60,6 +60,7 @@
 #include "ui/lobby/LibraryPage.h"
 #include "brthrhd/Platinum.h"
 #include "brthrhd/SkinStudioDialog.h"
+#include "brthrhd/OptimiseDialog.h"
 #include <QStackedWidget>
 
 namespace {
@@ -102,6 +103,10 @@ LobbyWidget::LobbyWidget(const LobbyActions& actions, QWidget* parent) : QWidget
         for (const auto& [section, action] : m_actions.sidebar)
             if (section == "instance")
                 instanceActions.append(action);
+        auto optimise = new QAction(QIcon::fromTheme("performance"), tr("Optimise…"), this);
+        optimise->setToolTip(tr("Install performance mods and tune Java for this instance"));
+        connect(optimise, &QAction::triggered, this, &LobbyWidget::openOptimise);
+        instanceActions.prepend(optimise);
         m_libraryPage->setInstanceActions(instanceActions);
         m_libraryPage->setHeaderActions(m_actions.addInstance, m_actions.importInstance, m_actions.browseModpacks, m_actions.classicView);
     }
@@ -360,9 +365,12 @@ void LobbyWidget::buildCenter()
     m_changeInstance = LobbyUtils::button(tr("Change"), m_instanceCard);
     m_editInstance = LobbyUtils::button(tr("Edit"), m_instanceCard);
     auto folder = LobbyUtils::button(tr("Folder"), m_instanceCard);
+    m_optimiseInstance = LobbyUtils::button(tr("⚡ Optimise"), m_instanceCard);
+    m_optimiseInstance->setToolTip(tr("Install performance mods (Sodium, Lithium, FerriteCore, Krypton, …) and tune Java for this instance"));
     cardButtons->addWidget(m_changeInstance);
     cardButtons->addWidget(m_editInstance);
     cardButtons->addWidget(folder);
+    cardButtons->addWidget(m_optimiseInstance);
     cardButtons->addStretch(1);
     texts->addSpacing(6);
     texts->addLayout(cardButtons);
@@ -392,6 +400,7 @@ void LobbyWidget::buildCenter()
         if (m_actions.instanceFolder)
             m_actions.instanceFolder->trigger();
     });
+    connect(m_optimiseInstance, &QPushButton::clicked, this, &LobbyWidget::openOptimise);
 
     // launch row
     auto launchRow = new QHBoxLayout();
@@ -668,10 +677,21 @@ void LobbyWidget::refreshGreeting()
     m_partyPill->setText(pill);
 }
 
+void LobbyWidget::openOptimise()
+{
+    if (!m_instance) {
+        toast(tr("Select an instance in the lobby first"));
+        return;
+    }
+    OptimiseDialog dlg(m_instance.data(), m_style, this);
+    dlg.exec();
+}
+
 void LobbyWidget::refreshInstanceCard()
 {
     auto inst = m_instance.data();
     m_editInstance->setEnabled(inst != nullptr);
+    m_optimiseInstance->setEnabled(inst != nullptr);
     if (!inst) {
         m_instanceIcon->setPixmap(QIcon::fromTheme("grass").pixmap(64, 64));
         m_instanceName->setText(APPLICATION->instances()->count() ? tr("No instance selected") : tr("No instances yet"));

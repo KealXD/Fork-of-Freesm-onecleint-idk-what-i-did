@@ -46,13 +46,19 @@ class RelayLink : public QObject {
               QTcpSocket* gameSocket,
               quint16 lanPort,
               QObject* parent);
+    /** Guest side: routes straight to the host to try before the relay. */
+    void setDirectRoutes(const QList<QPair<QString, quint16>>& routes) { m_direct = routes; }
     void start();
 
    signals:
     void closed();
     void failed(const QString& reason);
+    /** The guest reached the host without the relay. */
+    void wentDirect(const QString& host);
 
    private:
+    void tryNextDirect();
+    void connectRelay();
     void onRelayConnected();
     void onRelayReadyRead();
     void onLocalReadyRead();
@@ -75,6 +81,11 @@ class RelayLink : public QObject {
     QByteArray m_header;
     QByteArray m_pendingToRelay;
     QByteArray m_pendingToLocal;
+    QList<QPair<QString, quint16>> m_direct;
+    int m_directIndex = -1;
+    bool m_tryingDirect = false;
+    bool m_isDirect = false;
+    class QTimer* m_attempt = nullptr;
 };
 
 /** Manages the world tunnels of this launcher (both as a host and as a guest). */

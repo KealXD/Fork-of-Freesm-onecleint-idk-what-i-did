@@ -907,6 +907,8 @@ SET(LAUNCHER_SOURCES
     brthrhd/ModScanner.cpp
     brthrhd/ModSettingsDialog.h
     brthrhd/ModSettingsDialog.cpp
+    brthrhd/OptimiseDialog.h
+    brthrhd/OptimiseDialog.cpp
     ui/lobby/PlatinumPage.h
     ui/lobby/LibraryPage.h
     ui/lobby/LibraryPage.cpp
@@ -915,6 +917,8 @@ SET(LAUNCHER_SOURCES
     ui/lobby/PlatinumPage.cpp
     party/PartyTunnels.h
     party/PartyTunnels.cpp
+    party/PartyUpnp.h
+    party/PartyUpnp.cpp
     party/GameActivityMonitor.h
     party/GameActivityMonitor.cpp
     party/PlayerSkins.h

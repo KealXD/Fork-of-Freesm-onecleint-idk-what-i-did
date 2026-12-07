@@ -100,6 +100,7 @@ class PartyState {
         this.invites = new Map(); // inviteId -> invite
         this.worlds = new Map(); // userId -> hosted world
         this.conns = new Map(); // connId -> relay connection
+        this.worldDirect = new Map(); // hostId -> { ip, lan, lanPort, publicPort }
         this.offlineTimers = new Map(); // userId -> timeout
         this.kickTimers = new Map(); // userId -> timeout
         this.chatTimes = new Map(); // userId -> number[]
@@ -849,9 +850,20 @@ class PartyState {
 
     // ---------------------------------------------------------------- hosted worlds & tunnels
 
-    hostWorld(userId, { name, access, port } = {}) {
+    hostWorld(userId, { name, access, port, lan, directPort } = {}, ip = null) {
         const u = this.requireUser(userId);
         const prev = this.worlds.get(userId);
+        // How guests can reach the world without the relay. Kept apart from the world itself so it never
+        // shows up in views: LAN addresses are only handed to a guest behind the same public address,
+        // the public address only when the host opted in and mapped a port (UPnP).
+        const lanPort = Number.isInteger(port) && port > 0 && port < 65536 ? port : null;
+        const addrs = Array.isArray(lan) ? lan.filter((a) => typeof a === 'string' && isPrivateIPv4(a)).slice(0, 4) : [];
+        this.worldDirect.set(userId, {
+            ip: normalizeIp(ip),
+            lan: lanPort ? addrs : [],
+            lanPort,
+            publicPort: Number.isInteger(directPort) && directPort > 0 && directPort < 65536 ? directPort : null,
+        });
         this.worlds.set(userId, {
             name: cleanString(name, 64) || `${u.name}'s world`,
             access: WORLD_ACCESS.has(access) ? access : 'friends',
@@ -864,6 +876,7 @@ class PartyState {
 
     stopWorld(userId, { notify = true } = {}) {
         const had = this.worlds.delete(userId);
+        this.worldDirect.delete(userId);
         for (const [id, c] of this.conns) {
             if (c.hostId === userId) {
                 this.closeConn(id);
@@ -874,7 +887,28 @@ class PartyState {
         }
     }
 
-    connectWorld(guestId, hostId) {
+    /** Direct routes from this guest to the host's world, best first. */
+    directRoutes(guestId, hostId, guestIp) {
+        const d = this.worldDirect.get(hostId);
+        const ip = normalizeIp(guestIp);
+        if (!d || !ip) return [];
+        const out = [];
+        if (d.ip && d.ip === ip && d.lanPort) {
+            for (const a of d.lan) out.push({ host: a, port: d.lanPort, kind: 'lan' });
+        } else if (d.ip && d.publicPort && isPublicIPv4(d.ip)) {
+            out.push({ host: d.ip, port: d.publicPort, kind: 'public' });
+        }
+        return out;
+    }
+
+    directJoined(guestId, connId) {
+        const c = this.conns.get(String(connId || ''));
+        if (c && c.guestId === guestId && !c.paired) {
+            this.closeConn(c.id);
+        }
+    }
+
+    connectWorld(guestId, hostId, guestIp = null) {
         if (!this.worlds.has(hostId)) {
             throw new PartyError(404, 'no_world', "They aren't hosting a world right now.");
         }
@@ -915,7 +949,7 @@ class PartyState {
             guest: this.publicProfile(this.user(guestId)),
             relay: this.relayInfo,
         });
-        return { connId: conn.id, token: conn.guestToken, relay: this.relayInfo };
+        return { connId: conn.id, token: conn.guestToken, relay: this.relayInfo, direct: this.directRoutes(guestId, hostId, guestIp) };
     }
 
     closeConn(connId) {
@@ -952,4 +986,32 @@ class PartyState {
     }
 }
 
-module.exports = { PartyState, PartyError, sanitizeServer, sanitizeInstance, cleanString, randomToken };
+function normalizeIp(ip) {
+    if (typeof ip !== 'string') return null;
+    const v = ip.trim().replace(/^::ffff:/i, '');
+    return /^\d{1,3}(\.\d{1,3}){3}$/.test(v) ? v : v || null;
+}
+
+function ipv4Parts(a) {
+    const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(a));
+    if (!m) return null;
+    const p = m.slice(1).map(Number);
+    return p.every((x) => x <= 255) ? p : null;
+}
+
+function isPrivateIPv4(a) {
+    const p = ipv4Parts(a);
+    if (!p) return false;
+    return p[0] === 10 || (p[0] === 172 && p[1] >= 16 && p[1] <= 31) || (p[0] === 192 && p[1] === 168);
+}
+
+function isPublicIPv4(a) {
+    const p = ipv4Parts(a);
+    if (!p) return false;
+    if (isPrivateIPv4(a) || p[0] === 127 || p[0] === 0 || p[0] >= 224) return false;
+    if (p[0] === 100 && p[1] >= 64 && p[1] <= 127) return false; // carrier-grade NAT
+    if (p[0] === 169 && p[1] === 254) return false;
+    return true;
+}
+
+module.exports = { PartyState, PartyError, sanitizeServer, sanitizeInstance, cleanString, randomToken, isPrivateIPv4, isPublicIPv4 };

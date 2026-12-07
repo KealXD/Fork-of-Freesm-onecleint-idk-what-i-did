@@ -18,6 +18,7 @@
 
 #include "PartyClient.h"
 
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -29,6 +30,9 @@
 #include "minecraft/auth/AccountList.h"
 #include "party/GameActivityMonitor.h"
 #include "party/PartyTunnels.h"
+#include "party/PartyUpnp.h"
+
+#include <QNetworkInterface>
 #include "settings/Setting.h"
 #include "settings/SettingsObject.h"
 #include "tasks/Task.h"
@@ -73,6 +77,16 @@ PartyClient::PartyClient(QObject* parent) : QObject(parent)
     connect(m_activity, &GameActivityMonitor::lanWorldOpened, this, &PartyClient::onLanWorldOpened);
     connect(m_activity, &GameActivityMonitor::lanWorldClosed, this, &PartyClient::onLanWorldClosed);
     connect(m_tunnels, &PartyTunnels::tunnelMessage, this, [this](const QString& message) { emit notice(message, "tunnel", {}); });
+    m_upnp = new PartyUpnp(this);
+    connect(m_upnp, &PartyUpnp::mapped, this, [this](quint16 port) {
+        qDebug() << "[party] UPnP mapped the LAN world to external port" << port;
+        publishHostedWorld();
+    });
+    connect(m_upnp, &PartyUpnp::failed, this, [this](const QString& reason) {
+        if (m_hostingWorld)
+            emit notice(tr("Direct connections are off for this world (%1). Friends still join through the party relay.").arg(reason), "world",
+                        {});
+    });
 
     connect(APPLICATION->settings(), &SettingsObject::SettingChanged, this, [this](const Setting& setting, QVariant) {
         const auto id = setting.id();
@@ -83,6 +97,13 @@ PartyClient::PartyClient(QObject* parent) : QObject(parent)
                 disconnectFromServer();
         } else if (id == "PartyShareServer") {
             m_presenceTimer.start();
+        } else if (id == "PartyDirectWorlds") {
+            if (APPLICATION->settings()->get("PartyDirectWorlds").toBool() && m_tunnels->hostedLanPort() > 0)
+                m_upnp->map(static_cast<quint16>(m_tunnels->hostedLanPort()));
+            else
+                m_upnp->unmap();
+            if (m_hostingWorld)
+                publishHostedWorld();
         } else if (id == "PartyWorldAccess" && m_hostingWorld) {
             publishHostedWorld();
         }
@@ -638,11 +659,14 @@ void PartyClient::onLanWorldOpened(const QString& instanceId, int port)
     auto instance = APPLICATION->instances()->getInstanceById(instanceId);
     m_hostedWorldName = instance ? instance->name() : tr("LAN world");
     publishHostedWorld();
+    if (APPLICATION->settings()->get("PartyDirectWorlds").toBool())
+        m_upnp->map(static_cast<quint16>(port));
 }
 
 void PartyClient::onLanWorldClosed(const QString&)
 {
     m_tunnels->setHostedLanPort(0);
+    m_upnp->unmap();
     if (!m_hostingWorld)
         return;
     m_hostingWorld = false;
@@ -664,7 +688,24 @@ void PartyClient::publishHostedWorld()
         onLanWorldClosed({});
         return;
     }
-    const QJsonObject body{ { "name", m_hostedWorldName }, { "access", access }, { "port", m_tunnels->hostedLanPort() } };
+    QJsonObject body{ { "name", m_hostedWorldName }, { "access", access }, { "port", m_tunnels->hostedLanPort() } };
+    // where guests on the same network can reach the world directly (the server only hands these to guests
+    // behind the same public address), and the router port when direct connections are switched on
+    QJsonArray lan;
+    for (const auto& iface : QNetworkInterface::allInterfaces()) {
+        const auto flags = iface.flags();
+        if (!(flags & QNetworkInterface::IsUp) || !(flags & QNetworkInterface::IsRunning) || (flags & QNetworkInterface::IsLoopBack) ||
+            iface.type() == QNetworkInterface::Virtual)
+            continue;
+        for (const auto& e : iface.addressEntries()) {
+            const auto ip = e.ip();
+            if (ip.protocol() == QAbstractSocket::IPv4Protocol && ip.isPrivateUse() && lan.size() < 4)
+                lan.append(ip.toString());
+        }
+    }
+    body.insert("lan", lan);
+    if (APPLICATION->settings()->get("PartyDirectWorlds").toBool() && m_upnp->isMapped())
+        body.insert("directPort", m_upnp->externalPort());
     call("POST", "/api/v1/world/host", body, true, [this, access](bool ok, const QJsonObject&, const QString& error) {
         if (!ok) {
             emit commandFailed(tr("Could not share your world: %1").arg(error));
@@ -684,22 +725,35 @@ void PartyClient::publishHostedWorld()
 void PartyClient::requestWorldConnection(const QString& hostId, ConnectCallback callback)
 {
     if (!isConnected()) {
-        callback(false, {}, {}, tr("not connected to the party server"));
+        callback(false, {}, {}, tr("not connected to the party server"), {});
         return;
     }
     call("POST", "/api/v1/world/connect", QJsonObject{ { "hostId", hostId } }, true,
          [this, callback](bool ok, const QJsonObject& reply, const QString& error) {
              if (!ok) {
-                 callback(false, {}, {}, error);
+                 callback(false, {}, {}, error, {});
                  return;
+             }
+             QList<DirectRoute> direct;
+             for (const auto& v : reply.value("direct").toArray()) {
+                 const auto o = v.toObject();
+                 const int port = o.value("port").toInt();
+                 if (!o.value("host").toString().isEmpty() && port > 0 && port < 65536)
+                     direct.append({ o.value("host").toString(), static_cast<quint16>(port), o.value("kind").toString() });
              }
              auto relay = reply.value("relay").toObject();
              if (relay.value("port").toInt() > 0)
                  m_relayPort = static_cast<quint16>(relay.value("port").toInt());
              if (!relay.value("host").toString().isEmpty())
                  m_relayHostOverride = relay.value("host").toString();
-             callback(true, reply.value("connId").toString(), reply.value("token").toString(), {});
+             callback(true, reply.value("connId").toString(), reply.value("token").toString(), {}, direct);
          });
+}
+
+void PartyClient::reportDirectJoin(const QString& connId)
+{
+    if (isConnected())
+        call("POST", "/api/v1/world/direct", QJsonObject{ { "connId", connId } }, true, {});
 }
 
 // ------------------------------------------------------------------------------------------------ commands

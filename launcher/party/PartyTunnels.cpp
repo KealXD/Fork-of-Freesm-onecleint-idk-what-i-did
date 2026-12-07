@@ -53,10 +53,21 @@ RelayLink::RelayLink(Role role,
     connect(m_relay, &QTcpSocket::connected, this, &RelayLink::onRelayConnected);
     connect(m_relay, &QTcpSocket::readyRead, this, &RelayLink::onRelayReadyRead);
     connect(m_relay, &QTcpSocket::disconnected, this, &RelayLink::shutdown);
-    connect(m_relay, &QTcpSocket::errorOccurred, this, [this](QAbstractSocket::SocketError) {
-        if (!m_relayReady)
+    connect(m_relay, &QTcpSocket::errorOccurred, this, [this](QAbstractSocket::SocketError error) {
+        if (m_tryingDirect) {
+            tryNextDirect();
+            return;
+        }
+        // the server drops an unused host slot when the guest went direct: not an error worth a message
+        if (!m_relayReady && !(m_role == Role::Host && error == QAbstractSocket::RemoteHostClosedError))
             emit failed(tr("Could not reach the party relay: %1").arg(m_relay->errorString()));
         shutdown();
+    });
+    m_attempt = new QTimer(this);
+    m_attempt->setSingleShot(true);
+    connect(m_attempt, &QTimer::timeout, this, [this] {
+        if (m_tryingDirect)
+            tryNextDirect();
     });
 
     if (m_local) {
@@ -71,7 +82,10 @@ RelayLink::RelayLink(Role role,
 
 void RelayLink::start()
 {
-    m_relay->connectToHost(m_relayHost, m_relayPort);
+    if (m_role == Role::Guest && !m_direct.isEmpty())
+        tryNextDirect();
+    else
+        connectRelay();
     // whatever the game sent before we were created is still waiting in the socket buffer
     if (m_local && m_local->bytesAvailable() > 0)
         onLocalReadyRead();
@@ -83,8 +97,44 @@ void RelayLink::start()
     });
 }
 
+void RelayLink::connectRelay()
+{
+    m_relay->connectToHost(m_relayHost, m_relayPort);
+}
+
+void RelayLink::tryNextDirect()
+{
+    m_attempt->stop();
+    if (m_tryingDirect)
+        m_relay->abort();
+    ++m_directIndex;
+    if (m_directIndex >= m_direct.size()) {
+        m_tryingDirect = false;
+        connectRelay();
+        return;
+    }
+    m_tryingDirect = true;
+    const auto [host, port] = m_direct.at(m_directIndex);
+    m_relay->connectToHost(host, port);
+    m_attempt->start(1500);
+}
+
 void RelayLink::onRelayConnected()
 {
+    if (m_tryingDirect) {
+        // straight to the host's LAN world: no relay header, the game talks to it right away
+        m_attempt->stop();
+        m_tryingDirect = false;
+        m_isDirect = true;
+        m_relayReady = true;
+        qDebug() << "[party] joined" << m_direct.at(m_directIndex).first << "directly, skipping the relay";
+        if (!m_pendingToRelay.isEmpty()) {
+            m_relay->write(m_pendingToRelay);
+            m_pendingToRelay.clear();
+        }
+        emit wentDirect(m_direct.at(m_directIndex).first);
+        return;
+    }
     m_relay->write(QString("MCPARTY1 %1 %2\n").arg(m_connId, m_token).toUtf8());
 }
 
@@ -250,7 +300,8 @@ quint16 PartyTunnels::openGuestTunnel(const QString& hostId, const QString& host
             QPointer<QTcpSocket> socket = server->nextPendingConnection();
             socket->setSocketOption(QAbstractSocket::LowDelayOption, 1);
             m_client->requestWorldConnection(
-                hostId, [this, socket, hostName](bool ok, const QString& connId, const QString& token, const QString& error) {
+                hostId, [this, socket, hostName](bool ok, const QString& connId, const QString& token, const QString& error,
+                                                 const QList<PartyClient::DirectRoute>& direct) {
                     if (!socket)
                         return;
                     if (!ok) {
@@ -261,6 +312,11 @@ quint16 PartyTunnels::openGuestTunnel(const QString& hostId, const QString& host
                     }
                     auto link =
                         new RelayLink(RelayLink::Role::Guest, connId, token, m_client->relayHost(), m_client->relayPort(), socket, 0, this);
+                    QList<QPair<QString, quint16>> routes;
+                    for (const auto& r : direct)
+                        routes.append({ r.host, r.port });
+                    link->setDirectRoutes(routes);
+                    connect(link, &RelayLink::wentDirect, this, [this, connId] { m_client->reportDirectJoin(connId); });
                     trackLink(link);
                     link->start();
                 });

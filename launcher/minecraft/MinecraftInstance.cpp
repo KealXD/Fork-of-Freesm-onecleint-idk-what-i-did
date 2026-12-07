@@ -658,12 +658,24 @@ QStringList MinecraftInstance::javaArguments(AuthSessionPtr session)
             }
         }
         if (!userTunedGc) {
+            // region size scaled to the heap: 32M regions on a 4 GB heap leave too few regions and
+            // turn big chunk/texture buffers into "humongous" objects that trigger long collections
+            const int heap = qMax(min, max);
+            const int region = heap <= 4096 ? 8 : heap <= 8192 ? 16 : 32;
             args << "-XX:+UnlockExperimentalVMOptions"
                  << "-XX:+UseG1GC"
-                 << "-XX:G1NewSizePercent=20"
+                 << "-XX:MaxGCPauseMillis=37"
+                 << "-XX:G1NewSizePercent=30"
+                 << "-XX:G1MaxNewSizePercent=40"
+                 << QString("-XX:G1HeapRegionSize=%1M").arg(region)
                  << "-XX:G1ReservePercent=20"
-                 << "-XX:MaxGCPauseMillis=50"
-                 << "-XX:G1HeapRegionSize=32M"
+                 << "-XX:G1HeapWastePercent=5"
+                 << "-XX:G1MixedGCCountTarget=4"
+                 << "-XX:InitiatingHeapOccupancyPercent=15"
+                 << "-XX:G1MixedGCLiveThresholdPercent=90"
+                 << "-XX:G1RSetUpdatingPauseTimePercent=5"
+                 << "-XX:SurvivorRatio=32"
+                 << "-XX:MaxTenuringThreshold=1"
                  << "-XX:+ParallelRefProcEnabled"
                  << "-XX:+DisableExplicitGC"
                  << "-XX:+PerfDisableSharedMem";

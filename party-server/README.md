@@ -108,6 +108,16 @@ Relay traffic counts against your server's bandwidth: a Minecraft player uses ro
   login checks still run end to end. The host's game verifies joiners against the host's account
   service, so **everyone needs accounts from the same service** (e.g. all Ely.by) and a matching
   Minecraft version / modpack.
+- **Direct connections (lower ping).** The relay adds a detour: every packet goes guest → party
+  server → host, so the ping players see is roughly *guest↔server + server↔host*. Launchers try a
+  direct route first and fall back to the relay within a couple of seconds:
+  - guests behind the **same public address** as the host (same house / LAN) are given the host's
+    LAN address and connect straight to it;
+  - if the host turns on *Settings → Lobby & Party → "Let friends connect straight to my LAN world
+    (UPnP)"*, the launcher asks the router to open the world port and guests elsewhere connect to
+    the host's public address. Only players allowed to join that world are told the address.
+  This needs `PARTY_TRUST_PROXY=true` when the server runs behind a reverse proxy, so it sees real
+  client addresses. Older servers simply keep using the relay.
 
 ## API (v1)
 
@@ -123,7 +133,8 @@ All endpoints are JSON. Authenticated requests send `Authorization: Bearer <toke
 | `POST /api/v1/presence` | `{state, instance, server, shareServer}` |
 | `POST /api/v1/friends/{request,accept,decline,remove}` | `{name}` or `{id}` |
 | `POST /api/v1/party/{create,invite,accept,decline,join,leave,kick,promote,settings,ready,chat,launch}` | party management |
-| `POST /api/v1/world/{host,stop,connect}` | world sharing; `connect` returns a relay ticket |
+| `POST /api/v1/world/{host,stop,connect}` | world sharing; `connect` returns a relay ticket and any direct routes |
+| `POST /api/v1/world/direct` | the guest reached the host directly: drop the unused relay ticket |
 
 Relay protocol: connect to the relay port, send `MCPARTY1 <connId> <token>\n`, wait for `OK\n`, then it's a
 transparent byte pipe to the other side.

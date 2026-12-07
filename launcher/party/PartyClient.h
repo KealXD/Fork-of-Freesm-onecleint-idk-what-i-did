@@ -48,7 +48,13 @@ class PartyClient : public QObject {
     enum class State { NotConfigured, Disconnected, Connecting, Connected, Error };
 
     using ReplyCallback = std::function<void(bool ok, const QJsonObject& reply, const QString& error)>;
-    using ConnectCallback = std::function<void(bool ok, const QString& connId, const QString& token, const QString& error)>;
+    struct DirectRoute {
+        QString host;
+        quint16 port = 0;
+        QString kind;  // "lan" or "public"
+    };
+    using ConnectCallback =
+        std::function<void(bool ok, const QString& connId, const QString& token, const QString& error, const QList<DirectRoute>& direct)>;
 
     explicit PartyClient(QObject* parent = nullptr);
     ~PartyClient() override;
@@ -107,6 +113,8 @@ class PartyClient : public QObject {
     void announceLaunch(const PartyInstanceInfo& instance, const QString& server);
 
     void requestWorldConnection(const QString& hostId, ConnectCallback callback);
+    /** Tells the server a guest reached the host directly, so the unused relay slot is dropped. */
+    void reportDirectJoin(const QString& connId);
 
    signals:
     void stateChanged();
@@ -186,4 +194,5 @@ class PartyClient : public QObject {
 
     GameActivityMonitor* m_activity = nullptr;
     PartyTunnels* m_tunnels = nullptr;
+    class PartyUpnp* m_upnp = nullptr;
 };

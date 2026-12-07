@@ -185,16 +185,21 @@ function createHttpServer(state, config, { fetchImpl = globalThis.fetch, log = c
         },
         'POST /api/v1/party/chat': (u, b) => state.chat(u, b.text),
         'POST /api/v1/party/launch': (u, b) => state.partyLaunch(u, b),
-        'POST /api/v1/world/host': (u, b) => state.hostWorld(u, { name: b.name, access: b.access, port: b.port }),
+        'POST /api/v1/world/host': (u, b, url, token, ip) =>
+            state.hostWorld(u, { name: b.name, access: b.access, port: b.port, lan: b.lan, directPort: b.directPort }, ip),
         'POST /api/v1/world/stop': (u) => {
             state.stopWorld(u);
             return { ok: true };
         },
-        'POST /api/v1/world/connect': (u, b) => {
+        'POST /api/v1/world/connect': (u, b, url, token, ip) => {
             if (!state.relayInfo || !state.relayInfo.enabled) {
                 throw new PartyError(503, 'relay_disabled', 'World hosting is disabled on this server.');
             }
-            return state.connectWorld(u, String(b.hostId || ''));
+            return state.connectWorld(u, String(b.hostId || ''), ip);
+        },
+        'POST /api/v1/world/direct': (u, b) => {
+            state.directJoined(u, b.connId);
+            return { ok: true };
         },
     };
 
@@ -280,7 +285,7 @@ function createHttpServer(state, config, { fetchImpl = globalThis.fetch, log = c
             throw new PartyError(429, 'rate_limited', 'Too many requests.');
         }
         const body = req.method === 'POST' ? await readBody(req) : {};
-        const result = await handler(userId, body, url, token);
+        const result = await handler(userId, body, url, token, ip);
         sendJson(res, 200, result === undefined ? { ok: true } : result);
     }
 

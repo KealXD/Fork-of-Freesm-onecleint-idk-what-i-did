@@ -69,6 +69,7 @@ const QList<Key>& keys()
         { "PartyAutoConnect", true, false },
         { "PartyShareServer", true, false },
         { "PartyWorldAccess", "friends", false },
+        { "PartyDirectWorlds", false, false },
         { "PartyFollowLeader", "ask", false },
         { "PartyShowToasts", true, false },
     };

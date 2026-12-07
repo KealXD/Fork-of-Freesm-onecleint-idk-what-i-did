@@ -95,6 +95,7 @@ class LobbyWidget : public QWidget {
     void applyLayoutSettings();
     void refreshAccount();
     void refreshInstanceCard();
+    void openOptimise();
     void refreshQuickPlay();
     void refreshGreeting();
     void refreshLaunchButton();
@@ -164,6 +165,7 @@ class LobbyWidget : public QWidget {
     QLabel* m_instanceStats = nullptr;
     QPushButton* m_changeInstance = nullptr;
     QPushButton* m_editInstance = nullptr;
+    QPushButton* m_optimiseInstance = nullptr;
     QPushButton* m_launchButton = nullptr;
     QPushButton* m_launchMenuButton = nullptr;
     QWidget* m_quickPlayBox = nullptr;
