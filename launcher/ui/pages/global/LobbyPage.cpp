@@ -599,7 +599,7 @@ QWidget* LobbyPage::buildLaunchSequence()
 
     auto group = new QButtonGroup(w);
     using Style = LaunchSequence::Style;
-    for (Style style : { Style::Jet, Style::Cannon, Style::Elevator }) {
+    for (Style style : { Style::Jet, Style::Cannon, Style::Elevator, Style::Strike }) {
         auto card = new QGroupBox(w);
         auto row = new QHBoxLayout(card);
         auto thumb = new QLabel(card);

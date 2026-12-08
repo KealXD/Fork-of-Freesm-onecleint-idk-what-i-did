@@ -5,6 +5,7 @@
  *    Jet       - a fighter jet engine start, afterburner on take-off
  *    Cannon    - a stellar cannon drawing power from a captive star, fired when the game opens
  *    Elevator  - a climber riding a space elevator tether up to an orbital ring station
+ *    Strike    - an orbital strike: TNT dropped from orbit onto a blocky target, detonated when the game opens
  */
 
 #pragma once
@@ -25,7 +26,7 @@ class Task;
 class LaunchSequence : public QWidget {
     Q_OBJECT
    public:
-    enum class Style { Jet, Cannon, Elevator };
+    enum class Style { Jet, Cannon, Elevator, Strike };
 
     /** The style picked in Settings > Lobby > Launch sequence; false when the sequence is turned off. "random" picks one. */
     static bool configuredStyle(Style& style);
@@ -80,6 +81,15 @@ class LaunchSequence : public QWidget {
     void paintWarp(QPainter& p, QPointF c);
     void paintCannon(QPainter& p, QPointF c, double R);
     void paintElevator(QPainter& p);
+    void paintStrike(QPainter& p);
+    void buildStrikeMap();
+    void armStrike(qint64 now);
+    void updateStrikeGround(double radius);
+    void strikeCamera(QPointF& cam, double& scale, double& angle) const;
+    double strikeLock() const;
+    qint64 detonationAt(int charge) const;
+    int deployedCharges() const;
+    int takeoffLength() const;
     QPointF stationHub() const;
     void paintHud(QPainter& p);
     void paintChecklist(QPainter& p, QRectF area);
@@ -97,6 +107,26 @@ class LaunchSequence : public QWidget {
     QString m_name, m_version, m_loader, m_liveLabel;
     QVector<QVector3D> m_stars;  // cannon: x, y in -1..1, depth; elevator: x, y in 0..1, parallax layer
     double m_altAtDock = 0;
+
+    // orbital strike
+    struct Charge {
+        QPointF pos;  // map blocks
+        int ring = 0;
+        qint64 launched = -1;  // clock time it left the bay
+    };
+    struct Debris {
+        QPointF origin, dir;
+        double speed = 0, up = 0, spin = 0;
+        int delay = 0;  // ms after the fire
+        QColor colour;
+    };
+    QVector<Charge> m_charges;
+    QVector<Debris> m_debris;
+    QImage m_terrain, m_crater, m_groundBig, m_clouds;
+    double m_groundRadius = -1;
+    quint32 m_seed = 0;
+    bool m_strikeDropped = false;
+    QPoint m_gridCoords;
     int m_tier = 0;
     QColor m_hud, m_flame, m_flameCore, m_accent;
     QString m_brand, m_callsign;

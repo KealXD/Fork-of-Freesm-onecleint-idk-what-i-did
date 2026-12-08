@@ -65,7 +65,7 @@ const QList<Key>& keys()
         { "LobbyFeaturedServers", "[]", false },
         { "LobbyRecentServers", "[]", false },
         // ---- party
-        { "BrthrhdLaunchStyle", "jet", false },  // jet, cannon, elevator, random, off
+        { "BrthrhdLaunchStyle", "jet", false },  // jet, cannon, elevator, strike, random, off
         { "PartyServerUrl", BuildConfig.PARTY_SERVER_URL, false },
         { "PartyAutoConnect", true, false },
         { "PartyShareServer", true, false },
