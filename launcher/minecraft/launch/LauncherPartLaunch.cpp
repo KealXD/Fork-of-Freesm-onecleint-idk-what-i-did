@@ -48,6 +48,35 @@
 #include "gamemode_client.h"
 #endif
 
+// last, so windows.h macros (OPTIONAL, ERROR...) can't clash with the launcher's own headers
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#elif defined(Q_OS_UNIX)
+#include <sys/resource.h>
+#endif
+
+namespace {
+// Above-normal priority: the game keeps its frame time when browsers, Discord or updaters wake up in the background.
+// Not "high", which can starve the system (audio, input) on small CPUs.
+void raisePriority(qint64 pid)
+{
+#ifdef Q_OS_WIN
+    if (HANDLE h = OpenProcess(PROCESS_SET_INFORMATION, FALSE, DWORD(pid))) {
+        SetPriorityClass(h, ABOVE_NORMAL_PRIORITY_CLASS);
+        CloseHandle(h);
+    }
+#elif defined(Q_OS_UNIX)
+    // a slightly negative nice value needs permission (GameMode or a raised RLIMIT_NICE); quietly skipped without it
+    setpriority(PRIO_PROCESS, id_t(pid), -2);
+#else
+    Q_UNUSED(pid);
+#endif
+}
+}  // namespace
+
 LauncherPartLaunch::LauncherPartLaunch(LaunchTask* parent)
     : LaunchStep(parent)
     , m_process(parent->instance()->getJavaVersion().defaultsToUtf8() ? QStringConverter::Utf8 : QStringConverter::System)
@@ -197,6 +226,8 @@ void LauncherPartLaunch::on_state(LoggedProcess::State state)
         }
         case LoggedProcess::Running:
             emit logLine(QString("Minecraft process ID: %1\n\n").arg(m_process.processId()), MessageLevel::Launcher);
+            if (APPLICATION->settings()->get("BrthrhdGamePriority").toBool())
+                raisePriority(m_process.processId());
             m_parent->setPid(m_process.processId());
             // send the launch script to the launcher part
             m_process.write(m_launchScript.toUtf8());

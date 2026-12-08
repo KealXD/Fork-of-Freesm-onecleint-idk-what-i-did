@@ -41,6 +41,7 @@
 #include <QNetworkReply>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QThread>
 #include <QSlider>
 #include <QSpinBox>
 #include <QTabWidget>
@@ -357,7 +358,28 @@ QWidget* LobbyPage::buildAppearance()
     // game performance (global defaults; instances can still override them in their own settings)
     auto perf = new QGroupBox(tr("Game performance"), w);
     auto perfLayout = new QVBoxLayout(perf);
-    perfLayout->addWidget(check(tr("Tuned Java memory cleanup (fewer random freezes and lag spikes)"), "OptimizedJvmFlags"));
+    perfLayout->addWidget(check(tr("Performance Java settings (fewer random freezes, frame drops and ping spikes)"), "OptimizedJvmFlags"));
+    {
+        auto gcRow = new QHBoxLayout();
+        gcRow->addWidget(new QLabel(tr("Memory cleanup (garbage collector):"), perf));
+        gcRow->addWidget(combo({ { tr("Automatic (recommended)"), "auto" },
+                                 { tr("Low-pause ZGC (Java 21+, needs spare CPU cores and RAM)"), "zgc" },
+                                 { tr("Tuned G1"), "g1" } },
+                               "BrthrhdGcMode"),
+                         1);
+        perfLayout->addLayout(gcRow);
+        const bool bigCpu = QThread::idealThreadCount() >= 8;
+        auto gcHint = new QLabel(bigCpu ? tr("On this PC, Automatic uses ZGC for Minecraft 1.20.5+ (Java 21) with at least 4 GB of memory: "
+                                             "pauses under a millisecond instead of 20–45 ms. Older versions use tuned G1.")
+                                        : tr("On this PC (%1 CPU threads), Automatic uses tuned G1: ZGC needs more spare cores to pay off. "
+                                             "You can still pick ZGC if you have Minecraft 1.20.5+ and want the shortest pauses.")
+                                              .arg(QThread::idealThreadCount()),
+                                 perf);
+        gcHint->setWordWrap(true);
+        perfLayout->addWidget(gcHint);
+    }
+    perfLayout->addWidget(check(tr("With ZGC, reserve all of the game's memory at start (no mid-game hitches; starts a moment slower)"), "BrthrhdPreTouch"));
+    perfLayout->addWidget(check(tr("Give the game priority over background programs"), "BrthrhdGamePriority"));
     if (APPLICATION->capabilities() & Application::SupportsGameMode)
         perfLayout->addWidget(check(tr("Use Feral GameMode while playing (Linux)"), "EnableFeralGamemode"));
     perfLayout->addWidget(check(tr("Close the launcher while the game is running"), "CloseAfterLaunch"));

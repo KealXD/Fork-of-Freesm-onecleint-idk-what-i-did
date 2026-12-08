@@ -819,6 +819,9 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_settings->registerSetting("JvmArgs", "");
         // BRTHRHD: tuned garbage collector flags (fewer lag spikes / freezes), skipped when the user sets their own GC flags
         m_settings->registerSetting("OptimizedJvmFlags", true);
+        m_settings->registerSetting("BrthrhdGcMode", "auto");      // auto, zgc, g1
+        m_settings->registerSetting("BrthrhdPreTouch", true);      // claim the heap up front
+        m_settings->registerSetting("BrthrhdGamePriority", true);  // game process above normal priority
         // BRTHRHD auto updates
         m_settings->registerSetting("BrthrhdAutoUpdate", true);
         m_settings->registerSetting("BrthrhdSkippedBuild", 0);

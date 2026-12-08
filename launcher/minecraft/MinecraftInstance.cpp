@@ -36,6 +36,8 @@
  */
 
 #include "MinecraftInstance.h"
+#include "HardwareInfo.h"
+#include <QThread>
 #include "Application.h"
 #include "BuildConfig.h"
 #include "Json.h"
@@ -646,8 +648,9 @@ QStringList MinecraftInstance::javaArguments(AuthSessionPtr session)
     // No PermGen in newer java.
     JavaVersion javaVersion = getJavaVersion();
 
-    // Tuned G1 garbage collector: short, frequent collections instead of long "stop the world" pauses,
-    // which show up in game as random freezes and frame drops. Skipped if the user picked their own GC flags.
+    // Performance flags. The game freezes for every "stop the world" garbage collection, which shows up as random
+    // frame drops and, because packets are handled on the render thread, as ping spikes. Skipped entirely if the
+    // user picked their own GC flags.
     if (settings()->get("OptimizedJvmFlags").toBool() && javaVersion.major() >= 8) {
         bool userTunedGc = false;
         for (const auto& arg : args) {
@@ -658,27 +661,73 @@ QStringList MinecraftInstance::javaArguments(AuthSessionPtr session)
             }
         }
         if (!userTunedGc) {
-            // region size scaled to the heap: 32M regions on a 4 GB heap leave too few regions and
-            // turn big chunk/texture buffers into "humongous" objects that trigger long collections
             const int heap = qMax(min, max);
-            const int region = heap <= 4096 ? 8 : heap <= 8192 ? 16 : 32;
-            args << "-XX:+UnlockExperimentalVMOptions"
-                 << "-XX:+UseG1GC"
-                 << "-XX:MaxGCPauseMillis=37"
-                 << "-XX:G1NewSizePercent=30"
-                 << "-XX:G1MaxNewSizePercent=40"
-                 << QString("-XX:G1HeapRegionSize=%1M").arg(region)
-                 << "-XX:G1ReservePercent=20"
-                 << "-XX:G1HeapWastePercent=5"
-                 << "-XX:G1MixedGCCountTarget=4"
-                 << "-XX:InitiatingHeapOccupancyPercent=15"
-                 << "-XX:G1MixedGCLiveThresholdPercent=90"
-                 << "-XX:G1RSetUpdatingPauseTimePercent=5"
-                 << "-XX:SurvivorRatio=32"
-                 << "-XX:MaxTenuringThreshold=1"
-                 << "-XX:+ParallelRefProcEnabled"
-                 << "-XX:+DisableExplicitGC"
-                 << "-XX:+PerfDisableSharedMem";
+            const int java = javaVersion.major();
+            const auto global = APPLICATION->settings();
+            const QString mode = global->contains("BrthrhdGcMode") ? global->get("BrthrhdGcMode").toString() : QString("auto");
+            const quint64 ramMiB = HardwareInfo::totalRamMiB();
+
+            // Generational ZGC (Java 21+): collections run alongside the game, pauses stay well under a millisecond
+            // whatever the heap size. It costs some CPU and memory, so "auto" keeps it for PCs with cores and RAM to spare.
+            bool zgc = false;
+            if (java >= 21) {
+                if (mode == "zgc")
+                    zgc = true;
+                else if (mode == "auto")
+                    zgc = QThread::idealThreadCount() >= 8 && heap >= 4096;
+            }
+
+            // unknown flags (a JVM build without C2, or a flag a newer Java dropped) must never stop the game starting
+            args << "-XX:+IgnoreUnrecognizedVMOptions"
+                 << "-XX:+UnlockExperimentalVMOptions";
+            if (zgc) {
+                args << "-XX:+UseZGC";
+                if (java < 24)  // generational is the only mode from Java 24 on
+                    args << "-XX:+ZGenerational";
+            } else {
+                // tuned G1: short, frequent collections; region size scaled to the heap (32M regions on a 4 GB heap
+                // turn big chunk/texture buffers into "humongous" objects that trigger long collections)
+                const int region = heap <= 4096 ? 8 : heap <= 8192 ? 16 : 32;
+                args << "-XX:+UseG1GC"
+                     << "-XX:MaxGCPauseMillis=37"
+                     << "-XX:G1NewSizePercent=30"
+                     << "-XX:G1MaxNewSizePercent=40"
+                     << QString("-XX:G1HeapRegionSize=%1M").arg(region)
+                     << "-XX:G1ReservePercent=20"
+                     << "-XX:G1HeapWastePercent=5"
+                     << "-XX:G1MixedGCCountTarget=4"
+                     << "-XX:InitiatingHeapOccupancyPercent=15"
+                     << "-XX:G1MixedGCLiveThresholdPercent=90"
+                     << "-XX:G1RSetUpdatingPauseTimePercent=5"
+                     << "-XX:SurvivorRatio=32"
+                     << "-XX:MaxTenuringThreshold=1"
+                     << "-XX:+ParallelRefProcEnabled";
+#ifdef Q_OS_LINUX
+                args << "-XX:+UseTransparentHugePages";  // fewer TLB misses on a big heap; no setup needed with THP in madvise mode
+#endif
+            }
+            // a modpack loads tens of thousands of classes: without room up front, every metaspace resize forces a collection
+            args << "-XX:MetaspaceSize=256M";
+            args << "-XX:+DisableExplicitGC"
+                 << "-XX:+PerfDisableSharedMem"
+                 << "-XX:+UseFastUnorderedTimeStamps";
+            // JIT: room for all the code a modpack compiles (a full code cache stops compiling and the game crawls),
+            // and let it compile the huge methods mixins produce instead of interpreting them forever
+            args << "-XX:ReservedCodeCacheSize=400M"
+                 << "-XX:-DontCompileHugeMethods"
+                 << "-XX:MaxNodeLimit=240000"
+                 << "-XX:NodeLimitFudgeFactor=8000";
+
+            // ZGC: claim the whole heap at start-up, so there's no heap resizing or first-touch page faults mid-game
+            // (both show up as hitches). Only when the heap is at most half the RAM. Not for G1: a full-size heap
+            // makes its young generation (sized as a share of the heap) and so each of its pauses much bigger.
+            const bool preTouch = global->contains("BrthrhdPreTouch") ? global->get("BrthrhdPreTouch").toBool() : true;
+            if (zgc && preTouch && ramMiB > 0 && quint64(heap) * 2 <= ramMiB) {
+                for (auto& arg : args)
+                    if (arg.startsWith("-Xms"))
+                        arg = QString("-Xms%1m").arg(heap);
+                args << "-XX:+AlwaysPreTouch";
+            }
         }
     }
     if (javaVersion.requiresPermGen()) {

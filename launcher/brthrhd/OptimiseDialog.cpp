@@ -152,10 +152,19 @@ OptimiseDialog::OptimiseDialog(BaseInstance* instance, const LobbyStyle& style, 
         {}, all);
     add("asyncparticles", "Async Particles", tr("Rendering"), tr("Ticks particles off the main thread, so explosions and rain don't stall the game."),
         { "asyncparticles" }, { "particle_core", "particlecore" }, { "fabric", "forge", "neoforge" });
+    add("ebe", "Enhanced Block Entities", tr("Rendering"),
+        tr("Draws chests, signs, beds and shulker boxes like normal blocks. Big FPS gain in bases, villages and storage rooms."),
+        { "enhancedblockentities" }, {}, fabricLike);
+    add("exordium", "Exordium", tr("Rendering"), tr("Redraws the HUD and menus at a lower rate than the world, freeing frame time for the world."),
+        { "exordium" }, {}, { "fabric", "forge", "neoforge" });
     add("lithium", "Lithium", tr("Game logic"), tr("Optimises physics, mob AI and chunk ticking without changing behaviour."), { "lithium" },
         { "canary", "radium", "roadrunner" }, { "fabric", "quilt", "neoforge" });
     add("c2me-fabric", "C2ME", tr("Game logic"), tr("Loads and generates chunks on all CPU cores. Faster exploring and party-world hosting."),
         { "c2me" }, {}, fabricLike);
+    add("scalablelux", "ScalableLux", tr("Game logic"), tr("Faster, multi-threaded lighting engine: less stutter while chunks load and blocks change."),
+        { "scalablelux" }, { "starlight", "moonrise", "phosphor" }, { "fabric", "neoforge" });
+    add("noisium", "Noisium", tr("Game logic"), tr("Speeds up world generation, so new chunks in singleplayer and party worlds appear sooner."),
+        { "noisium" }, {}, all);
     add("badoptimizations", "BadOptimizations", tr("Game logic"), tr("Caches lightmap, sky and other per-frame work."), { "badoptimizations" },
         {}, { "fabric", "quilt", "forge", "neoforge" });
     add("clumps", "Clumps", tr("Game logic"), tr("Merges XP orbs so farms don't lag the world."), { "clumps" }, {}, { "fabric", "forge", "neoforge" });
