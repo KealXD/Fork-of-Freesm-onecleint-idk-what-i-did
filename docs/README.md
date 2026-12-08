@@ -39,4 +39,3 @@ click the newest successful run and download from **Artifacts** at the bottom:
 
 You need to be signed in to GitHub to download artifacts.
 
-Guanxv is my goat btw
