@@ -40,19 +40,24 @@ struct PartyInstanceInfo {
     static PartyInstanceInfo fromInstance(BaseInstance* instance);
 };
 
+/**
+ * Where a player is, OneClient style: the location kind ("launcher", "launching", "menu", "singleplayer",
+ * "server", "hosted_world") plus what to show for it.
+ */
 struct PartyStatus {
     bool online = false;
-    QString state;  // online, launching, playing, away
+    QString kind;
+    QString display;    // e.g. the server's name
+    QString server;     // only present when the player shares it
+    QString worldName;  // non-empty while they share a world we may join
     PartyInstanceInfo instance;
-    QString server;     // only present when the player shares it with us
-    QString worldName;  // non-empty when we may join their hosted world
-    qint64 since = 0;
 
-    bool isPlaying() const { return online && (state == "playing" || state == "launching"); }
+    bool isPlaying() const { return online && kind != "launcher" && !kind.isEmpty(); }
     bool canJoinServer() const { return online && !server.isEmpty(); }
     bool canJoinWorld() const { return online && !worldName.isEmpty(); }
+    /** "Playing on Hypixel", "In the menus", "Offline"... */
     QString describe() const;
-    static PartyStatus fromJson(bool online, const QJsonValue& value);
+    static PartyStatus fromJson(bool online, const QJsonValue& state);
 };
 
 struct PartyPerson {
@@ -63,26 +68,28 @@ struct PartyPerson {
     QString skinUrl;
     bool slim = false;
     bool verified = false;
-    bool leader = false;
-    bool ready = false;
     PartyStatus status;
+    QDateTime joinedAt;  // party members only
 
     bool isValid() const { return !id.isEmpty(); }
     QString providerLabel() const;
+    /** A player object from the server ({id, name, online, state, ...}). */
     static PartyPerson fromJson(const QJsonValue& value);
+    /** A party member object ({player, name, joined_at, online, state, ...}). */
+    static PartyPerson fromMemberJson(const QJsonValue& value);
 };
 
 struct PartyInfo {
     QString id;
-    QString code;
     QString leaderId;
-    bool open = false;
+    QString invitePolicy = QStringLiteral("members");  // "members" or "leader"
     int maxSize = 8;
-    PartyInstanceInfo targetInstance;
-    QString targetServer;
     QList<PartyPerson> members;
 
     bool isValid() const { return !id.isEmpty(); }
+    bool isFull() const { return members.size() >= maxSize; }
+    int onlineCount() const;
+    bool canInvite(const QString& personId) const { return invitePolicy != "leader" || personId == leaderId; }
     const PartyPerson* member(const QString& personId) const;
     const PartyPerson* leader() const { return member(leaderId); }
     static PartyInfo fromJson(const QJsonValue& value);
@@ -90,10 +97,14 @@ struct PartyInfo {
 
 struct PartyInvite {
     QString id;
-    PartyPerson from;
-    QString code;
-    int members = 0;
-    qint64 timestamp = 0;
+    QString partyId;
+    PartyPerson sender;
+    PartyPerson recipient;
+    QString status;  // pending, accepted, declined, cancelled, expired
+    QDateTime created;
+    QDateTime expires;
+    int partySize = 0;
+    int maxSize = 8;
 
     static PartyInvite fromJson(const QJsonValue& value);
 };

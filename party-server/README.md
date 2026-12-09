@@ -1,140 +1,103 @@
 # Party server
 
 The small service behind the lobby's **party, friends, "join friend" and world sharing** features.
-It has no dependencies besides Node.js ≥ 18 and keeps almost everything in memory.
+It runs on **Cloudflare Workers** with Durable Objects and fits in Cloudflare's free plan: no card,
+no server to look after, and it doesn't go to sleep.
+
+Its API follows the one OneClient's party uses (`/v1/party`, `/v1/party/invites`, a WebSocket that pushes
+`PartyUpdated`, `PartyInviteReceived`, … packets), extended with friends, presence, chat, "launch together"
+and a world relay.
 
 What it does:
 
-- **Friends** – send/accept requests by username, see who is online and what they play.
-- **Parties** – create a party, invite friends (or share a 6-letter code), party chat, a party leader.
+- **Friends** – send/accept requests by username, see who is online and what they are doing.
+- **Parties** – up to 8 players. Friends invite each other; invites expire after 10 minutes. The leader can
+  kick, hand over leadership and make invites leader-only. If the leader leaves, the longest-standing
+  member who is online takes over. Changes reach everyone live over the WebSocket.
 - **Launch together** – when the leader presses *Play* with "bring my party along", everyone in the party
   is asked to launch a matching instance and join the same server.
 - **Join friends** – a friend's card shows *Join* when they are on a server (and share it) and
   *Join world* when they opened their singleplayer world to LAN.
-- **World sharing without port forwarding** – "Open to LAN" worlds are tunnelled through the
-  server's TCP relay, so party members and friends can join from anywhere.
+- **World sharing without port forwarding** – the launcher tries a direct connection first (same network,
+  or UPnP); otherwise the game traffic goes through a WebSocket relay on the server.
+
+Housekeeping: a party with nobody online closes after 30 minutes, a member who has been offline for
+2 hours leaves their party, and sessions expire after 30 days without use.
 
 ## How accounts are verified
 
 The server never sees passwords or access tokens. It reuses the standard Minecraft "server join"
 handshake against the account's own login service:
 
-1. the launcher asks the party server for a random `serverId`,
-2. the launcher calls `…/session/minecraft/join` on **Ely.by** (or Microsoft / your authlib-injector server)
-   with its own token and that `serverId` — exactly like the game does when joining an online-mode server,
+1. the launcher asks the party server for a challenge (`POST /v1/auth/challenge`),
+2. the launcher calls `…/session/minecraft/join` on **Ely.by** or **Microsoft** with its own token and that
+   challenge — exactly like the game does when joining an online-mode server,
 3. the party server asks the same service `…/hasJoined?username=…&serverId=…` who that was.
 
-Only if Ely.by (or Mojang) confirms it, the player gets a party session. Players are identified as
-`<provider>:<uuid>`, so an Ely.by "Steve" and a Microsoft "Steve" are different people.
+Only if Ely.by or Mojang confirms it does the player get a party session. Players are identified as
+`<provider>:<uuid>`, so an Ely.by "Steve" and a Microsoft "Steve" are different people. Session tokens are
+stored only as SHA-256 hashes.
 
-Offline accounts can't be verified. They are **refused by default**; `PARTY_ALLOW_OFFLINE=true`
-lets them in (marked as unverified) — only do that for a private LAN setup.
+Offline accounts can't be verified, so they are **refused by default**. `ALLOW_OFFLINE = "true"` in
+`wrangler.toml` lets them in (useful for testing), but then anyone can claim any offline name.
 
-## Running it
+## Deploy it (free)
 
-```bash
-cd party-server
-node src/index.js            # API on :8787, world relay on :8788
-npm test                     # unit + integration tests (node --test)
-```
-
-With Docker:
+You need [Node.js](https://nodejs.org) 18 or newer and a free Cloudflare account
+([sign up](https://dash.cloudflare.com/sign-up), no card needed).
 
 ```bash
 cd party-server
-docker compose up -d
+npm install
+npx wrangler login      # opens the browser once
+npx wrangler deploy
 ```
 
-Then, in the launcher: **Settings → Lobby & Party → Party & friends → Party server address**, e.g.
-`https://party.example.com` (press *Test*). Everyone you want to play with must use the same party server.
+`wrangler deploy` prints the address, something like `https://brthrhd-party.<your-name>.workers.dev`.
+Put it in *Settings → Lobby & Party → Party & friends → Address* on every launcher that should play together,
+or build the launcher with `-DLauncher_PARTY_SERVER_URL=https://…` to make it the default. The *Test* button
+there checks that the address answers.
 
-If you build the launcher yourself you can bake the address in so nobody has to type it:
+Without a browser (CI, a server), create an API token at *My Profile → API Tokens → Create Token →
+"Edit Cloudflare Workers"* and run `CLOUDFLARE_API_TOKEN=… npx wrangler deploy` instead of `wrangler login`.
 
-```bash
-cmake -B build -DLauncher_PARTY_SERVER_URL=https://party.example.com ...
-```
-
-## Configuration
+Settings live in `wrangler.toml` under `[vars]`:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `PARTY_PORT` (or `PORT`) | `8787` | HTTP API + event stream |
-| `PARTY_HOST` | `0.0.0.0` | Interface to listen on |
-| `PARTY_RELAY_PORT` | `8788` | TCP port of the world relay |
-| `PARTY_RELAY_ENABLED` | `true` | Turn world sharing off entirely |
-| `PARTY_PUBLIC_RELAY_HOST` | *(API host)* | Host name launchers use for the relay, if it differs from the API's |
-| `PARTY_PUBLIC_RELAY_PORT` | `PARTY_RELAY_PORT` | Port launchers use for the relay (e.g. behind a TCP proxy) |
-| `PARTY_ENABLED_PROVIDERS` | `elyby,msa` | Which account types are accepted, e.g. `elyby` for an Ely.by-only server |
-| `PARTY_PROVIDERS_JSON` | – | Extra authlib-injector servers: `{"myauth":{"name":"My Auth","authlibInjector":"https://auth.example.com/api/yggdrasil"}}` |
-| `PARTY_ALLOW_OFFLINE` | `false` | Accept unverified offline accounts |
-| `PARTY_MAX_SIZE` | `8` | Players per party |
-| `PARTY_MAX_TUNNELS_PER_HOST` | `16` | Simultaneous connections into one shared world |
-| `PARTY_SERVER_NAME` | `Freesm Party Server` | Shown in the launcher |
-| `PARTY_DATA_DIR` | `./data` | Where friends lists are stored (`party-data.json`) |
-| `PARTY_TRUST_PROXY` | `false` | Use `X-Forwarded-For` for rate limiting (behind a reverse proxy) |
+| `SERVER_NAME` | `BRTHRHD Party` | Name shown in the launcher's *Test* result |
+| `ENABLED_PROVIDERS` | `elyby,msa` | Which login services are accepted |
+| `ALLOW_OFFLINE` | `false` | Accept unverified offline accounts |
 
-## Deploying
+### What the free plan covers
 
-Any small VPS works. You need:
+Cloudflare's free plan allows 100,000 requests a day, and every 20 WebSocket messages count as one request.
+Party features (friends, invites, status, chat) use very little: a few hundred requests per player per day.
 
-1. **HTTPS for the API** (port 8787) — any reverse proxy. The event stream is a long-lived
-   `text/event-stream` response, so response buffering must be off. nginx:
+The world relay is the expensive part, because every chunk of game traffic is a message. Roughly, the free
+plan carries **about 10 player-hours of relayed play a day**. Players on the same network, or whose router
+allows UPnP (*Let friends connect straight to my LAN world*), connect directly and don't use the relay at all.
+If you go over the limit, requests fail until the daily reset (midnight UTC); nothing is charged. The
+$5/month Workers Paid plan raises the limits far beyond what a group of friends needs.
 
-   ```nginx
-   location / {
-       proxy_pass http://127.0.0.1:8787;
-       proxy_http_version 1.1;
-       proxy_set_header Connection "";
-       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-       proxy_buffering off;
-       proxy_read_timeout 1h;
-   }
-   ```
+## Run it locally
 
-   Caddy needs nothing special: `party.example.com { reverse_proxy 127.0.0.1:8787 }`.
+```bash
+npm install
+npx wrangler dev        # http://localhost:8787
+npm test                # starts wrangler dev and runs the integration tests
+```
 
-2. **The relay port (8788) open to the internet as plain TCP.** It is not HTTP; don't put it behind
-   the HTTP proxy. Platforms without raw TCP (e.g. most "web service" PaaS tiers) can run everything
-   except world sharing — set `PARTY_RELAY_ENABLED=false` there.
+The tests start `wrangler dev` with `--var ALLOW_OFFLINE:true`, sign players in with offline accounts, and
+cover sign-in, friends, the whole party flow (invites, leader changes, kicks, who may see which server) and
+the world relay.
 
-Relay traffic counts against your server's bandwidth: a Minecraft player uses roughly
-20–200 KB/s while playing.
+## Layout
 
-## Notes on sharing worlds
-
-- Use **Open to LAN** in game. The launcher sees the LAN port in the game log and shares it
-  (Settings → Lobby & Party lets you choose *friends and party*, *party only* or *nobody*).
-- Joining players connect through the relay to the host's computer; Minecraft's own encryption and
-  login checks still run end to end. The host's game verifies joiners against the host's account
-  service, so **everyone needs accounts from the same service** (e.g. all Ely.by) and a matching
-  Minecraft version / modpack.
-- **Direct connections (lower ping).** The relay adds a detour: every packet goes guest → party
-  server → host, so the ping players see is roughly *guest↔server + server↔host*. Launchers try a
-  direct route first and fall back to the relay within a couple of seconds:
-  - guests behind the **same public address** as the host (same house / LAN) are given the host's
-    LAN address and connect straight to it;
-  - if the host turns on *Settings → Lobby & Party → "Let friends connect straight to my LAN world
-    (UPnP)"*, the launcher asks the router to open the world port and guests elsewhere connect to
-    the host's public address. Only players allowed to join that world are told the address.
-  This needs `PARTY_TRUST_PROXY=true` when the server runs behind a reverse proxy, so it sees real
-  client addresses. Older servers simply keep using the relay.
-
-## API (v1)
-
-All endpoints are JSON. Authenticated requests send `Authorization: Bearer <token>`.
-
-| Endpoint | Purpose |
+| File | What |
 | --- | --- |
-| `GET /api/v1/info` | Server name, accepted providers, relay info |
-| `POST /api/v1/auth/challenge` | → `{challengeId, serverId}` |
-| `POST /api/v1/auth/verify` | `{challengeId, provider, username}` → `{token, me}` |
-| `POST /api/v1/auth/offline` | `{username}` (only when allowed) |
-| `GET /api/v1/events` | Server-sent events: `snapshot`, `friends`, `party`, `invites`, `chat`, `notice`, `party_launch`, `world_connect` |
-| `POST /api/v1/presence` | `{state, instance, server, shareServer}` |
-| `POST /api/v1/friends/{request,accept,decline,remove}` | `{name}` or `{id}` |
-| `POST /api/v1/party/{create,invite,accept,decline,join,leave,kick,promote,settings,ready,chat,launch}` | party management |
-| `POST /api/v1/world/{host,stop,connect}` | world sharing; `connect` returns a relay ticket and any direct routes |
-| `POST /api/v1/world/direct` | the guest reached the host directly: drop the unused relay ticket |
-
-Relay protocol: connect to the relay port, send `MCPARTY1 <connId> <token>\n`, wait for `OK\n`, then it's a
-transparent byte pipe to the other side.
+| `src/worker.js` | Entry point: sends `/v1/relay/…` to a relay object, everything else to the hub |
+| `src/hub.js` | The hub Durable Object: players, sessions, friends, parties, invites, presence, WebSocket pushes |
+| `src/relay.js` | One Durable Object per world connection: pairs the host's and the guest's WebSocket and forwards bytes |
+| `src/auth.js` | Ely.by / Microsoft `hasJoined` verification and helpers |
+| `test/` | Integration tests against `wrangler dev` |

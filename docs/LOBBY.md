@@ -71,25 +71,29 @@ everything back.
 ## Party & friends
 
 These features talk to a small **party server** — included in [`party-server/`](../party-server/README.md).
-Host one (a cheap VPS or a home server is plenty), then put its address into
-*Settings → Lobby & Party → Party & friends* on every launcher that should play together.
-If you build the launcher yourself, `-DLauncher_PARTY_SERVER_URL=https://…` makes it the default.
+Official BRTHRHD builds already point at the BRTHRHD party server, so there is nothing to set up. To use your own,
+deploy `party-server/` to Cloudflare Workers (the free plan is enough, see its README) and put the address into
+*Settings → Lobby & Party → Party & friends*. If you build the launcher yourself, `-DLauncher_PARTY_SERVER_URL=https://…`
+makes it the default.
 
-Your identity is checked with Ely.by itself (the same "join server" handshake the game uses), so the party
-server never sees your password or tokens, and nobody can pretend to be you.
+Your identity is checked with Ely.by or Microsoft itself (the same "join server" handshake the game uses), so the
+party server never sees your password or tokens, and nobody can pretend to be you.
+
+The party works like OneClient's:
 
 - **Friends**: add by username, accept requests (also right from the pop-up), see who's online and what
-  they're playing.
-- **Parties**: create one, invite friends (or share the 6-letter code; *Open* lets anyone with the code in),
-  party chat, *Ready* marks, promote/kick.
+  they're doing (in the launcher, in the menus, singleplayer, on a server, hosting a world).
+- **Parties**: up to 8 players. Invite friends from *Invite players*; invites expire after 10 minutes. The leader
+  can kick, hand over leadership and make invites leader-only; if the leader leaves, the longest-standing member
+  takes over. Everyone sees joins, leaves and status changes live, and there is a party chat.
 - **Launch together**: when the leader presses Play with *Bring my party along*, every member gets
   "Steve is launching *Pack (1.21.1 Fabric)* on *play.example.net*" and can join with their matching
   instance in one click (or automatically — see *When my party leader starts a game*).
 - **Join a friend**: friends who are on a server show a **Join** button that launches your matching
   instance straight into that server (they can hide their server from friends; party members always see it).
-- **Share your world without port forwarding**: use *Open to LAN* in game and the launcher shares the
-  world through the party server. Your party (and, if you allow it, your friends) see **Join world** and connect
-  through the server's relay. Everyone needs the same Minecraft version/mods — and accounts from the same
+- **Share your world without port forwarding**: use *Open to LAN* in game and party members (and, if you allow it,
+  friends) see **Join world**. They connect directly when they can (same network, or UPnP) and through the party
+  server's relay otherwise. Everyone needs the same Minecraft version/mods — and accounts from the same
   service (e.g. all Ely.by), because your game checks who joins.
 
 ## For developers
@@ -98,8 +102,8 @@ server never sees your password or tokens, and nobody can pretend to be you.
 | --- | --- |
 | `launcher/ui/lobby/` | Lobby widget, side menu, 3D player model (software renderer), instance picker, party panel, toasts, backgrounds, settings & presets |
 | `launcher/ui/pages/global/LobbyPage.*` | *Settings → Lobby & Party* |
-| `launcher/party/` | Party client (REST + server-sent events), world tunnels, game log watcher, skin cache |
-| `party-server/` | Node.js party server (no dependencies) with tests |
+| `launcher/party/` | Party client (REST + WebSocket), world tunnels, game log watcher, skin cache |
+| `party-server/` | Party server for Cloudflare Workers (Durable Objects) with integration tests |
 | `tests/LobbyParty_test.cpp` | Log parsing across Minecraft versions, relay tunnel, JSON parsing, presets, blur |
 
 Run the tests with `ctest -R LobbyParty` and `cd party-server && npm test`.

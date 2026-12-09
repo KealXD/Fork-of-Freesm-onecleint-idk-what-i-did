@@ -1,0 +1,25 @@
+# BRTHRHD party server on Cloudflare Workers (free plan). See README.md.
+name = "brthrhd-party"
+main = "src/worker.js"
+compatibility_date = "2025-11-01"
+workers_dev = true
+
+[vars]
+SERVER_NAME = "BRTHRHD Party"
+# Which account types may sign in: "elyby", "msa" or "elyby,msa"
+ENABLED_PROVIDERS = "elyby,msa"
+# Never turn this on for a public server: anyone could pretend to be anyone.
+ALLOW_OFFLINE = "false"
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+[[durable_objects.bindings]]
+name = "RELAY"
+class_name = "Relay"
+
+# The free plan needs SQLite-backed Durable Objects.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub", "Relay"]

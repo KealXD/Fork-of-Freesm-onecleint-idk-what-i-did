@@ -1,86 +1,110 @@
 // SPDX-License-Identifier: GPL-3.0-only
-'use strict';
-
-const net = require('node:net');
-const crypto = require('node:crypto');
-
 /*
- * TCP relay used to join a friend's "Open to LAN" world without port forwarding.
+ * World relay: one Durable Object per joining connection.
  *
- * Both launchers connect here and send one header line:
- *     MCPARTY1 <connId> <token>\n
- * The guest's launcher received (connId, guestToken) from POST /world/connect, the host's launcher
- * received (connId, hostToken) through its event stream. Once both sides are present the relay answers
- * "OK\n" to each of them and then copies bytes in both directions. Minecraft's own encryption and
- * session checks run end to end, the relay only sees ciphertext after the login handshake.
+ * The host's launcher and the guest's launcher each open a WebSocket to /v1/relay/<conn>, proving who
+ * they are with the secret the hub gave them. Binary messages are passed straight to the other side,
+ * so the Minecraft connection runs end to end (encryption and login checks included) through it.
  */
 
-function safeEqual(a, b) {
-    if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) {
-        return false;
-    }
-    return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
-}
+import { DurableObject } from 'cloudflare:workers';
 
-function createRelayServer(state, { headerTimeoutMs = 10000, log = () => {} } = {}) {
-    function pair(conn) {
-        conn.paired = true;
-        clearTimeout(conn.expireTimer);
-        const { host, guest } = conn;
-        host.write('OK\n');
-        guest.write('OK\n');
-        if (conn.hostRest && conn.hostRest.length) guest.write(conn.hostRest);
-        if (conn.guestRest && conn.guestRest.length) host.write(conn.guestRest);
-        host.pipe(guest);
-        guest.pipe(host);
-        host.resume();
-        guest.resume();
-        log(`[relay] tunnel ${conn.id.slice(0, 6)} opened (${conn.guestId} -> ${conn.hostId})`);
+const PAIR_TIMEOUT = 60 * 1000; // both sides must arrive within a minute
+const MAX_BUFFER = 8 * 1024 * 1024;
+
+export class Relay extends DurableObject {
+    constructor(ctx, env) {
+        super(ctx, env);
+        this.pending = { host: [], guest: [] };
+        this.pendingBytes = 0;
     }
 
-    const server = net.createServer((socket) => {
-        socket.setNoDelay(true);
-        socket.setTimeout(headerTimeoutMs);
-        socket.on('timeout', () => socket.destroy());
-        socket.on('error', () => {});
-        let buf = Buffer.alloc(0);
+    async fetch(request) {
+        const url = new URL(request.url);
+        if (url.pathname === '/internal/setup' && request.method === 'POST') {
+            const b = await request.json();
+            await this.ctx.storage.put('secrets', { host: String(b.host), guest: String(b.guest) });
+            await this.ctx.storage.setAlarm(Date.now() + PAIR_TIMEOUT);
+            return new Response('ok');
+        }
 
-        const onData = (chunk) => {
-            buf = Buffer.concat([buf, chunk]);
-            const nl = buf.indexOf(0x0a);
-            if (nl < 0) {
-                if (buf.length > 512) socket.destroy();
-                return;
+        if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') {
+            return new Response('expected websocket', { status: 426 });
+        }
+        const secrets = await this.ctx.storage.get('secrets');
+        const role = url.searchParams.get('role');
+        const secret = url.searchParams.get('secret') || '';
+        if (!secrets || (role !== 'host' && role !== 'guest') || secrets[role] !== secret) {
+            return new Response('unknown connection', { status: 403 });
+        }
+        if (this.ctx.getWebSockets(role).length) {
+            return new Response('already connected', { status: 409 });
+        }
+        const pair = new WebSocketPair();
+        const [client, server] = Object.values(pair);
+        this.ctx.acceptWebSocket(server, [role]);
+        const other = this.peer(role);
+        if (other) {
+            server.send('paired');
+            other.send('paired');
+            await this.ctx.storage.deleteAlarm();
+            // Deliver anything the other side sent while we were connecting.
+            for (const m of this.pending[role === 'host' ? 'guest' : 'host']) server.send(m);
+            this.pending = { host: [], guest: [] };
+            this.pendingBytes = 0;
+        }
+        return new Response(null, { status: 101, webSocket: client });
+    }
+
+    peer(role) {
+        const list = this.ctx.getWebSockets(role === 'host' ? 'guest' : 'host').filter((w) => w.readyState === 1);
+        return list.length ? list[0] : null;
+    }
+
+    roleOf(ws) {
+        const tags = this.ctx.getTags(ws);
+        return tags.includes('host') ? 'host' : 'guest';
+    }
+
+    async webSocketMessage(ws, message) {
+        if (typeof message === 'string') {
+            return; // control text ("ping") needs no forwarding
+        }
+        const role = this.roleOf(ws);
+        const other = this.peer(role);
+        if (other) {
+            other.send(message);
+            return;
+        }
+        this.pendingBytes += message.byteLength;
+        if (this.pendingBytes > MAX_BUFFER) {
+            this.closeAll(1011, 'peer too slow');
+            return;
+        }
+        this.pending[role].push(message);
+    }
+
+    async webSocketClose(ws, code, reason) {
+        this.closeAll(1000, reason || 'closed');
+    }
+
+    async webSocketError() {
+        this.closeAll(1011, 'error');
+    }
+
+    closeAll(code, reason) {
+        for (const w of this.ctx.getWebSockets()) {
+            try {
+                w.close(code, String(reason).slice(0, 100));
+            } catch {
+                // already closed
             }
-            socket.off('data', onData);
-            socket.pause();
-            socket.setTimeout(0);
-            const [magic, connId, token] = buf.subarray(0, nl).toString('utf8').trim().split(' ');
-            const rest = buf.subarray(nl + 1);
-            const conn = magic === 'MCPARTY1' ? state.conns.get(connId) : null;
-            if (!conn) {
-                socket.end('ERR unknown\n');
-                return;
-            }
-            let role = null;
-            if (safeEqual(token, conn.hostToken)) role = 'host';
-            else if (safeEqual(token, conn.guestToken)) role = 'guest';
-            if (!role || conn[role]) {
-                socket.end('ERR denied\n');
-                return;
-            }
-            conn[role] = socket;
-            conn[`${role}Rest`] = rest;
-            const close = () => state.closeConn(connId);
-            socket.on('close', close);
-            socket.on('error', close);
-            if (conn.host && conn.guest) {
-                pair(conn);
-            }
-        };
-        socket.on('data', onData);
-    });
-    return server;
+        }
+        this.ctx.storage.deleteAll();
+    }
+
+    async alarm() {
+        // Nobody paired in time: forget this connection.
+        this.closeAll(1000, 'timeout');
+    }
 }
-
-module.exports = { createRelayServer };

@@ -33,14 +33,16 @@
 class QNetworkReply;
 class QNetworkRequest;
 class GameActivityMonitor;
+class PartySocket;
 class PartyTunnels;
 
 /**
- * Client for the party server (see party-server/ in the repository).
+ * Client for the BRTHRHD party server (party-server/ in the repository, runs free on Cloudflare Workers).
  *
- * Identity is proven with the standard Minecraft session handshake against the account's own
- * auth service (Ely.by, Microsoft or an authlib-injector server), so the party server never sees tokens.
- * Commands are small JSON POSTs; updates arrive through a server-sent event stream.
+ * The party side follows OneClient's party system (Polyfrost/OneLauncher, GPL-3.0): REST calls under
+ * /v1/party and live packets (PartyUpdated, PartyMemberStateChanged, PartyLeft, PartyInviteReceived,
+ * PartyInviteUpdated, ...) over a WebSocket. Identity is proven with the standard Minecraft session handshake
+ * against the account's own auth service (Ely.by or Microsoft), so the party server never sees tokens.
  */
 class PartyClient : public QObject {
     Q_OBJECT
@@ -54,7 +56,7 @@ class PartyClient : public QObject {
         QString kind;  // "lan" or "public"
     };
     using ConnectCallback =
-        std::function<void(bool ok, const QString& connId, const QString& token, const QString& error, const QList<DirectRoute>& direct)>;
+        std::function<void(bool ok, const QString& connId, const QString& secret, const QString& error, const QList<DirectRoute>& direct)>;
 
     explicit PartyClient(QObject* parent = nullptr);
     ~PartyClient() override;
@@ -73,7 +75,10 @@ class PartyClient : public QObject {
     const PartyInfo& party() const { return m_party; }
     bool inParty() const { return m_party.isValid(); }
     bool isLeader() const;
+    /** Pending invites sent to us. */
     const QList<PartyInvite>& invites() const { return m_invites; }
+    /** Pending invites our party has sent. */
+    const QList<PartyInvite>& sentInvites() const { return m_sentInvites; }
     const QList<PartyChatMessage>& chatLog() const { return m_chat; }
     bool isHostingWorld() const { return m_hostingWorld; }
     QString hostedWorldName() const { return m_hostedWorldName; }
@@ -83,9 +88,9 @@ class PartyClient : public QObject {
 
     GameActivityMonitor* activity() const { return m_activity; }
     PartyTunnels* tunnels() const { return m_tunnels; }
-    QString relayHost() const;
-    quint16 relayPort() const { return m_relayPort; }
-    bool relayEnabled() const { return m_relayEnabled && m_relayPort != 0; }
+    /** WebSocket URL of a world relay connection. */
+    QUrl relayUrl(const QString& connId, const QString& role, const QString& secret) const;
+    QByteArray userAgent() const;
 
    public slots:
     /** Called once at startup: connects when a server is configured and auto-connect is on. */
@@ -95,26 +100,25 @@ class PartyClient : public QObject {
 
     void addFriend(const QString& name);
     void acceptFriend(const QString& id);
+    /** Declines an incoming request or withdraws one we sent. */
     void declineFriend(const QString& id);
     void removeFriend(const QString& id);
 
     void createParty();
-    void inviteById(const QString& id);
-    void inviteByName(const QString& name);
-    void acceptInvite(const QString& inviteId);
+    void invite(const QString& playerId);
+    /** leaveCurrent: leave the party we are in to join theirs. */
+    void acceptInvite(const QString& inviteId, bool leaveCurrent = false);
     void declineInvite(const QString& inviteId);
-    void joinParty(const QString& code);
+    void cancelInvite(const QString& inviteId);
     void leaveParty();
+    void disbandParty();
     void kickMember(const QString& id);
     void promoteMember(const QString& id);
-    void setPartyOpen(bool open);
-    void setReady(bool ready);
+    void setLeaderOnlyInvites(bool leaderOnly);
     void sendChat(const QString& text);
     void announceLaunch(const PartyInstanceInfo& instance, const QString& server);
 
     void requestWorldConnection(const QString& hostId, ConnectCallback callback);
-    /** Tells the server a guest reached the host directly, so the unused relay slot is dropped. */
-    void reportDirectJoin(const QString& connId);
 
    signals:
     void stateChanged();
@@ -123,7 +127,10 @@ class PartyClient : public QObject {
     void partyChanged();
     void invitesChanged();
     void chatReceived(const PartyChatMessage& message);
-    /** Something worth a toast. kind is the server's notice kind ("party_invite", "friend_request", ...) or a local one. */
+    /**
+     * Something worth a toast. text is the headline; data may hold "body" (a second line), "from" (a player)
+     * and "inviteId". kind: party_invite, friend_request, party_join, party_leave, party_leader, ...
+     */
     void notice(const QString& text, const QString& kind, const QJsonObject& data);
     void partyLaunchRequested(const PartyLaunchRequest& request);
     void hostedWorldChanged();
@@ -144,21 +151,21 @@ class PartyClient : public QObject {
     void refreshAccountThen(quint64 gen, std::function<void()> next);
     void verify(quint64 gen, const QString& challengeId);
     void onAuthenticated(quint64 gen, const QJsonObject& reply);
-    void openEventStream(quint64 gen);
-    void onEventData(QNetworkReply* reply);
-    void handleEvent(const QString& event, const QJsonValue& data);
+    void openSocket(quint64 gen);
+    void handlePacket(const QJsonObject& packet);
     void applyFriends(const QJsonObject& obj);
-    void applyParty(const QJsonValue& value);
-    void applyInvites(const QJsonValue& value);
+    void applyParty(const QJsonValue& value, bool announce);
+    void updatePerson(const PartyPerson& person);
+    void say(const QString& title, const QString& body = {}, const QString& kind = QStringLiteral("info"), QJsonObject data = {});
 
     void sendPresenceNow();
     void onLanWorldOpened(const QString& instanceId, int port);
     void onLanWorldClosed(const QString& instanceId);
-    void publishHostedWorld();
 
     QNetworkRequest makeRequest(const QString& path, bool auth) const;
     void call(const QByteArray& verb, const QString& path, const QJsonObject& body, bool auth, ReplyCallback callback);
-    void command(const QString& path, const QJsonObject& body, ReplyCallback callback = {});
+    void command(const QByteArray& verb, const QString& path, const QJsonObject& body = {}, ReplyCallback callback = {});
+    QString nameOf(const QString& id) const;
 
     State m_state = State::Disconnected;
     QString m_lastError;
@@ -166,9 +173,6 @@ class PartyClient : public QObject {
     QString m_serverName;
     QJsonArray m_providers;
     bool m_allowOffline = false;
-    bool m_relayEnabled = false;
-    QString m_relayHostOverride;
-    quint16 m_relayPort = 0;
 
     MinecraftAccountPtr m_account;
     QString m_providerId;
@@ -179,8 +183,9 @@ class PartyClient : public QObject {
     int m_reconnectAttempts = 0;
     QTimer m_reconnectTimer;
     QTimer m_presenceTimer;
-    QPointer<QNetworkReply> m_eventReply;
-    QByteArray m_eventBuffer;
+    QTimer m_pingTimer;
+    PartySocket* m_socket = nullptr;
+    QString m_expectLeave;  // the reason of a PartyLeft we caused ourselves ("left", "disbanded")
 
     PartyPerson m_me;
     QList<PartyPerson> m_friends;
@@ -188,9 +193,11 @@ class PartyClient : public QObject {
     QList<PartyPerson> m_outgoing;
     PartyInfo m_party;
     QList<PartyInvite> m_invites;
+    QList<PartyInvite> m_sentInvites;
     QList<PartyChatMessage> m_chat;
     bool m_hostingWorld = false;
     QString m_hostedWorldName;
+    QJsonObject m_lastPresence;
 
     GameActivityMonitor* m_activity = nullptr;
     PartyTunnels* m_tunnels = nullptr;

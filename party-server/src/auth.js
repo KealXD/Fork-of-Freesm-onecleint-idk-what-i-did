@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-'use strict';
-
 /*
  * Identity verification for the party server.
  *
@@ -12,9 +10,7 @@
  * If the session server confirms, the player really owns that profile.
  */
 
-const crypto = require('node:crypto');
-
-const DEFAULT_PROVIDERS = {
+export const PROVIDERS = {
     elyby: {
         name: 'Ely.by',
         // Ely.by exposes the same session store through its authlib-injector adapter and the classic authserver.
@@ -22,7 +18,6 @@ const DEFAULT_PROVIDERS = {
             'https://account.ely.by/api/authlib-injector/sessionserver/session/minecraft/hasJoined',
             'https://authserver.ely.by/session/hasJoined',
         ],
-        authlibInjector: 'https://account.ely.by/api/authlib-injector',
     },
     msa: {
         name: 'Microsoft',
@@ -30,45 +25,22 @@ const DEFAULT_PROVIDERS = {
     },
 };
 
-/**
- * Builds the provider table. `overridesJson` may add authlib-injector servers, e.g.
- * {"myauth": {"name": "My Auth", "authlibInjector": "https://auth.example.com/api/yggdrasil"}}
- * `enabled` optionally restricts which providers are accepted ("elyby,msa").
- */
-function buildProviders(overridesJson, enabled) {
-    const providers = JSON.parse(JSON.stringify(DEFAULT_PROVIDERS));
-    if (overridesJson) {
-        const extra = typeof overridesJson === 'string' ? JSON.parse(overridesJson) : overridesJson;
-        for (const [id, def] of Object.entries(extra)) {
-            if (!/^[a-z0-9_-]{1,32}$/.test(id)) {
-                throw new Error(`Invalid provider id "${id}"`);
-            }
-            const p = { name: String(def.name || id) };
-            if (def.authlibInjector) {
-                p.authlibInjector = String(def.authlibInjector).replace(/\/+$/, '');
-            }
-            let hasJoined = def.hasJoined;
-            if (!hasJoined && p.authlibInjector) {
-                hasJoined = `${p.authlibInjector}/sessionserver/session/minecraft/hasJoined`;
-            }
-            if (!hasJoined) {
-                throw new Error(`Provider "${id}" needs "hasJoined" or "authlibInjector"`);
-            }
-            p.hasJoined = Array.isArray(hasJoined) ? hasJoined.map(String) : [String(hasJoined)];
-            providers[id] = p;
+/** Builds the provider table, optionally limited to a comma separated list ("elyby,msa"). */
+export function providersFor(enabled) {
+    const list = String(enabled || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+    const out = {};
+    for (const [id, p] of Object.entries(PROVIDERS)) {
+        if (!list.length || list.includes(id)) {
+            out[id] = p;
         }
     }
-    if (enabled && enabled.length) {
-        for (const id of Object.keys(providers)) {
-            if (!enabled.includes(id)) {
-                delete providers[id];
-            }
-        }
-    }
-    return providers;
+    return out;
 }
 
-function normalizeUuid(id) {
+export function normalizeUuid(id) {
     if (typeof id !== 'string') {
         return null;
     }
@@ -76,9 +48,18 @@ function normalizeUuid(id) {
     return /^[0-9a-f]{32}$/.test(hex) ? hex : null;
 }
 
-/** Extracts the skin/cape URLs from a signed Yggdrasil profile property list. */
-function decodeTextures(properties) {
-    const out = { skinUrl: null, skinModel: 'classic', capeUrl: null };
+function base64ToText(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+        bytes[i] = bin.charCodeAt(i);
+    }
+    return new TextDecoder().decode(bytes);
+}
+
+/** Extracts the skin URL and model from a signed Yggdrasil profile property list. */
+export function decodeTextures(properties) {
+    const out = { skinUrl: null, slim: false };
     if (!Array.isArray(properties)) {
         return out;
     }
@@ -87,16 +68,10 @@ function decodeTextures(properties) {
         return out;
     }
     try {
-        const decoded = JSON.parse(Buffer.from(prop.value, 'base64').toString('utf8'));
-        const textures = decoded && decoded.textures ? decoded.textures : {};
+        const textures = JSON.parse(base64ToText(prop.value)).textures || {};
         if (textures.SKIN && typeof textures.SKIN.url === 'string') {
             out.skinUrl = textures.SKIN.url;
-            if (textures.SKIN.metadata && textures.SKIN.metadata.model === 'slim') {
-                out.skinModel = 'slim';
-            }
-        }
-        if (textures.CAPE && typeof textures.CAPE.url === 'string') {
-            out.capeUrl = textures.CAPE.url;
+            out.slim = !!(textures.SKIN.metadata && textures.SKIN.metadata.model === 'slim');
         }
     } catch {
         // malformed property, ignore
@@ -106,15 +81,15 @@ function decodeTextures(properties) {
 
 /**
  * Asks the provider's session server whether `username` joined `serverId`.
- * Returns { uuid, name, skinUrl, skinModel, capeUrl } or null.
+ * Returns { uuid, name, skinUrl, slim } or null.
  */
-async function verifyHasJoined(provider, username, serverId, { fetchImpl = globalThis.fetch, timeoutMs = 10000 } = {}) {
+export async function verifyHasJoined(provider, username, serverId, fetchImpl = fetch) {
     for (const base of provider.hasJoined) {
         const url = `${base}?username=${encodeURIComponent(username)}&serverId=${encodeURIComponent(serverId)}`;
         try {
             const res = await fetchImpl(url, {
-                headers: { 'User-Agent': 'freesm-party-server/1.0', Accept: 'application/json' },
-                signal: AbortSignal.timeout(timeoutMs),
+                headers: { 'User-Agent': 'brthrhd-party/2.0', Accept: 'application/json' },
+                signal: AbortSignal.timeout(10000),
             });
             if (res.status !== 200) {
                 continue;
@@ -136,28 +111,27 @@ async function verifyHasJoined(provider, username, serverId, { fetchImpl = globa
 }
 
 /** Same algorithm as Java's UUID.nameUUIDFromBytes("OfflinePlayer:" + name). */
-function offlineUuid(name) {
-    const hash = crypto.createHash('md5').update(`OfflinePlayer:${name}`, 'utf8').digest();
-    hash[6] = (hash[6] & 0x0f) | 0x30;
-    hash[8] = (hash[8] & 0x3f) | 0x80;
-    return hash.toString('hex');
+export async function offlineUuid(name) {
+    const digest = new Uint8Array(await crypto.subtle.digest('MD5', new TextEncoder().encode(`OfflinePlayer:${name}`)));
+    digest[6] = (digest[6] & 0x0f) | 0x30;
+    digest[8] = (digest[8] & 0x3f) | 0x80;
+    return [...digest].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function isValidOfflineName(name) {
+export function isValidOfflineName(name) {
     return typeof name === 'string' && /^[A-Za-z0-9_]{1,16}$/.test(name);
 }
 
-function isPlausibleUsername(name) {
+export function isPlausibleUsername(name) {
     return typeof name === 'string' && name.length >= 1 && name.length <= 32 && /^[^\s\u0000-\u001f]+$/.test(name);
 }
 
-module.exports = {
-    DEFAULT_PROVIDERS,
-    buildProviders,
-    normalizeUuid,
-    decodeTextures,
-    verifyHasJoined,
-    offlineUuid,
-    isValidOfflineName,
-    isPlausibleUsername,
-};
+export function randomHex(bytes) {
+    const b = crypto.getRandomValues(new Uint8Array(bytes));
+    return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+export async function sha256Hex(text) {
+    const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+    return [...d].map((x) => x.toString(16).padStart(2, '0')).join('');
+}

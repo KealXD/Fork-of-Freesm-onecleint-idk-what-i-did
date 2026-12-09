@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /*
- *  Freesm Launcher - Minecraft Launcher
- *  Lobby view
+ *  BRTHRHD Client - Minecraft Launcher
+ *  Lobby / party support
+ *
+ *  Layout and wording of the party tab follow OneClient's lobby panel
+ *  (Polyfrost/OneLauncher, packages/oneclient_app/src/components/lobby, GPL-3.0).
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -21,11 +24,14 @@
 #include <QApplication>
 #include <QButtonGroup>
 #include <QClipboard>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QGraphicsOpacityEffect>
 #include <QHBoxLayout>
-#include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
+#include <QMessageBox>
 #include <QPainter>
 #include <QPushButton>
 #include <QScrollArea>
@@ -40,6 +46,8 @@
 #include "ui/lobby/LobbyUtils.h"
 
 namespace {
+constexpr int kMaxSlots = 3;  // empty "Invite a player" rows shown at most
+
 QScrollArea* scrollFor(QWidget* content, QWidget* parent)
 {
     auto scroll = new QScrollArea(parent);
@@ -57,6 +65,16 @@ QPushButton* smallButton(const QString& text, QWidget* parent, const char* prope
     auto b = LobbyUtils::button(text, parent, property);
     b->setStyleSheet("padding: 3px 9px;");
     return b;
+}
+
+QString expiresIn(const QDateTime& when)
+{
+    const auto secs = QDateTime::currentDateTimeUtc().secsTo(when.toUTC());
+    if (!when.isValid() || secs <= 0)
+        return {};
+    if (secs < 60)
+        return QCoreApplication::translate("PartyPanel", "expires in %1s").arg(secs);
+    return QCoreApplication::translate("PartyPanel", "expires in %1m").arg((secs + 59) / 60);
 }
 }  // namespace
 
@@ -97,89 +115,32 @@ PartyPanel::PartyPanel(PartyClient* client, QWidget* parent) : QFrame(parent), m
         connect(m_settings, &QPushButton::clicked, this, &PartyPanel::openSettingsRequested);
     }
 
-    // ---- shown when no party server is configured / reachable
+    // ---- shown while not connected
     {
         m_setupBox = new QFrame(this);
         auto l = new QVBoxLayout(m_setupBox);
         l->setContentsMargins(0, 0, 0, 0);
         m_setupText = LobbyUtils::label(QString(), "muted", m_setupBox);
         m_setupText->setWordWrap(true);
-        auto setup = LobbyUtils::button(tr("Set up party server…"), m_setupBox, "lobbyAccent");
+        m_setupText->setAlignment(Qt::AlignCenter);
+        m_setupButton = LobbyUtils::button(tr("Party settings…"), m_setupBox, "lobbyAccent");
+        l->addStretch(1);
         l->addWidget(m_setupText);
-        l->addWidget(setup);
-        root->addWidget(m_setupBox);
-        connect(setup, &QPushButton::clicked, this, &PartyPanel::openSettingsRequested);
+        l->addSpacing(6);
+        l->addWidget(m_setupButton);
+        l->addStretch(2);
+        root->addWidget(m_setupBox, 1);
+        connect(m_setupButton, &QPushButton::clicked, this, &PartyPanel::openSettingsRequested);
     }
 
-    // ---- party box
+    // ---- tabs: party / friends / chat
     {
-        m_partyBox = new QFrame(this);
-        auto l = new QVBoxLayout(m_partyBox);
-        l->setContentsMargins(0, 0, 0, 0);
-        l->setSpacing(6);
-        auto titleRow = new QHBoxLayout();
-        m_partyTitle = LobbyUtils::label(tr("Party"), "subtitle", m_partyBox);
-        m_codeButton = smallButton(QString(), m_partyBox);
-        m_codeButton->setToolTip(tr("Party code — click to copy. Friends can join with it."));
-        m_openToggle = smallButton(QString(), m_partyBox);
-        m_openToggle->setCheckable(true);
-        titleRow->addWidget(m_partyTitle, 1);
-        titleRow->addWidget(m_codeButton);
-        titleRow->addWidget(m_openToggle);
-        l->addLayout(titleRow);
-
-        m_targetLabel = LobbyUtils::label(QString(), "muted", m_partyBox);
-        m_targetLabel->setWordWrap(true);
-        l->addWidget(m_targetLabel);
-
-        m_invites = new QVBoxLayout();
-        m_invites->setSpacing(4);
-        l->addLayout(m_invites);
-
-        m_members = new QVBoxLayout();
-        m_members->setSpacing(2);
-        l->addLayout(m_members);
-
-        m_noPartyButtons = new QWidget(m_partyBox);
-        auto np = new QHBoxLayout(m_noPartyButtons);
-        np->setContentsMargins(0, 0, 0, 0);
-        auto create = LobbyUtils::button(tr("Create party"), m_noPartyButtons, "lobbyAccent");
-        auto joinCode = LobbyUtils::button(tr("Join with code"), m_noPartyButtons);
-        np->addWidget(create, 1);
-        np->addWidget(joinCode, 1);
-        l->addWidget(m_noPartyButtons);
-
-        m_partyButtons = new QWidget(m_partyBox);
-        auto pb = new QHBoxLayout(m_partyButtons);
-        pb->setContentsMargins(0, 0, 0, 0);
-        auto invite = LobbyUtils::button(tr("Invite…"), m_partyButtons, "lobbyAccent");
-        m_readyButton = LobbyUtils::button(tr("Ready"), m_partyButtons);
-        m_readyButton->setCheckable(true);
-        auto leave = LobbyUtils::button(tr("Leave"), m_partyButtons);
-        pb->addWidget(invite, 1);
-        pb->addWidget(m_readyButton);
-        pb->addWidget(leave);
-        l->addWidget(m_partyButtons);
-        root->addWidget(m_partyBox);
-
-        connect(create, &QPushButton::clicked, m_client, &PartyClient::createParty);
-        connect(joinCode, &QPushButton::clicked, this, &PartyPanel::askJoinCode);
-        connect(invite, &QPushButton::clicked, this, &PartyPanel::showInviteMenu);
-        connect(leave, &QPushButton::clicked, m_client, &PartyClient::leaveParty);
-        connect(m_readyButton, &QPushButton::clicked, m_client, &PartyClient::setReady);
-        connect(m_codeButton, &QPushButton::clicked, this, [this] {
-            QApplication::clipboard()->setText(m_client->party().code);
-            emit toastRequested(tr("Party code %1 copied.").arg(m_client->party().code));
-        });
-        connect(m_openToggle, &QPushButton::clicked, m_client, &PartyClient::setPartyOpen);
-    }
-
-    // ---- tabs: friends / chat / requests
-    {
-        auto tabRow = new QHBoxLayout();
+        m_tabBar = new QWidget(this);
+        auto tabRow = new QHBoxLayout(m_tabBar);
+        tabRow->setContentsMargins(0, 0, 0, 0);
         tabRow->setSpacing(4);
         auto group = new QButtonGroup(this);
-        const QString names[3] = { tr("Friends"), tr("Chat"), tr("Requests") };
+        const QString names[3] = { tr("Party"), tr("Friends"), tr("Chat") };
         for (int i = 0; i < 3; i++) {
             m_tabButtons[i] = LobbyUtils::button(names[i], this, "lobbyNav");
             m_tabButtons[i]->setCheckable(true);
@@ -187,34 +148,74 @@ PartyPanel::PartyPanel(PartyClient* client, QWidget* parent) : QFrame(parent), m
             tabRow->addWidget(m_tabButtons[i]);
         }
         tabRow->addStretch(1);
-        root->addLayout(tabRow);
+        root->addWidget(m_tabBar);
         connect(group, &QButtonGroup::idClicked, this, &PartyPanel::showTab);
 
         m_tabs = new QStackedWidget(this);
         root->addWidget(m_tabs, 1);
 
+        // party
+        auto partyPage = new QWidget(m_tabs);
+        auto pl = new QVBoxLayout(partyPage);
+        pl->setContentsMargins(0, 0, 0, 0);
+        pl->setSpacing(8);
+        auto partyContent = new QWidget();
+        m_partyList = new QVBoxLayout(partyContent);
+        m_partyList->setContentsMargins(0, 0, 4, 0);
+        m_partyList->setSpacing(4);
+        m_partyList->addStretch(1);
+        pl->addWidget(scrollFor(partyContent, partyPage), 1);
+
+        m_partyFooter = new QWidget(partyPage);
+        auto fl = new QVBoxLayout(m_partyFooter);
+        fl->setContentsMargins(0, 0, 0, 0);
+        fl->setSpacing(6);
+        m_inviteHint = LobbyUtils::label(QString(), "muted", m_partyFooter);
+        m_inviteHint->setWordWrap(true);
+        m_inviteHint->setAlignment(Qt::AlignCenter);
+        m_inviteButton = LobbyUtils::button(tr("Invite players"), m_partyFooter, "lobbyAccent");
+        auto buttons = new QHBoxLayout();
+        buttons->setSpacing(6);
+        m_leaveButton = LobbyUtils::button(tr("Leave"), m_partyFooter);
+        m_disbandButton = LobbyUtils::button(tr("Disband"), m_partyFooter);
+        m_disbandButton->setStyleSheet("color: #ff6b6b;");
+        buttons->addWidget(m_leaveButton, 1);
+        buttons->addWidget(m_disbandButton, 1);
+        fl->addWidget(m_inviteHint);
+        fl->addWidget(m_inviteButton);
+        fl->addLayout(buttons);
+        pl->addWidget(m_partyFooter);
+        m_tabs->addWidget(partyPage);
+
+        connect(m_inviteButton, &QPushButton::clicked, this, &PartyPanel::showInviteDialog);
+        connect(m_leaveButton, &QPushButton::clicked, this, [this] {
+            if (confirm(tr("Leave party?"), leaveBody(), tr("Leave")))
+                m_client->leaveParty();
+        });
+        connect(m_disbandButton, &QPushButton::clicked, this, [this] {
+            if (confirm(tr("Disband party?"),
+                        tr("All %1 players will be removed and pending invites cancelled.").arg(m_client->party().members.size()),
+                        tr("Disband"), true))
+                m_client->disbandParty();
+        });
+
         // friends
         auto friendsPage = new QWidget(m_tabs);
-        auto fl = new QVBoxLayout(friendsPage);
-        fl->setContentsMargins(0, 0, 0, 0);
+        auto frl = new QVBoxLayout(friendsPage);
+        frl->setContentsMargins(0, 0, 0, 0);
         auto addRow = new QHBoxLayout();
         m_addFriend = new QLineEdit(friendsPage);
         m_addFriend->setPlaceholderText(tr("Add friend by username"));
         auto add = smallButton(tr("Add"), friendsPage, "lobbyAccent");
         addRow->addWidget(m_addFriend, 1);
         addRow->addWidget(add);
-        fl->addLayout(addRow);
+        frl->addLayout(addRow);
         auto friendsContent = new QWidget();
-        m_friends = new QVBoxLayout(friendsContent);
-        m_friends->setContentsMargins(0, 0, 4, 0);
-        m_friends->setSpacing(2);
-        m_friends->addStretch(1);
-        m_friendsEmpty = LobbyUtils::label(
-            tr("No friends yet. Add someone by their username — they need to use a launcher connected to the same party server."), "muted",
-            friendsPage);
-        m_friendsEmpty->setWordWrap(true);
-        fl->addWidget(m_friendsEmpty);
-        fl->addWidget(scrollFor(friendsContent, friendsPage), 1);
+        m_friendList = new QVBoxLayout(friendsContent);
+        m_friendList->setContentsMargins(0, 0, 4, 0);
+        m_friendList->setSpacing(4);
+        m_friendList->addStretch(1);
+        frl->addWidget(scrollFor(friendsContent, friendsPage), 1);
         m_tabs->addWidget(friendsPage);
         auto addFriend = [this] {
             const auto name = m_addFriend->text().trimmed();
@@ -234,8 +235,9 @@ PartyPanel::PartyPanel(PartyClient* client, QWidget* parent) : QFrame(parent), m
         m_chat->setOpenExternalLinks(false);
         m_chat->setOpenLinks(false);
         m_chat->viewport()->setAutoFillBackground(false);
+        m_chat->setPlaceholderText(tr("Only people in your party see these messages."));
         m_chatInput = new QLineEdit(chatPage);
-        m_chatInput->setMaxLength(500);
+        m_chatInput->setMaxLength(300);
         cl->addWidget(m_chat, 1);
         cl->addWidget(m_chatInput);
         m_tabs->addWidget(chatPage);
@@ -243,14 +245,6 @@ PartyPanel::PartyPanel(PartyClient* client, QWidget* parent) : QFrame(parent), m
             m_client->sendChat(m_chatInput->text());
             m_chatInput->clear();
         });
-
-        // requests
-        auto requestsContent = new QWidget();
-        m_requests = new QVBoxLayout(requestsContent);
-        m_requests->setContentsMargins(0, 0, 4, 0);
-        m_requests->setSpacing(2);
-        m_requests->addStretch(1);
-        m_tabs->addWidget(scrollFor(requestsContent, m_tabs));
     }
 
     m_rebuildTimer.setSingleShot(true);
@@ -264,6 +258,13 @@ PartyPanel::PartyPanel(PartyClient* client, QWidget* parent) : QFrame(parent), m
     connect(m_client, &PartyClient::invitesChanged, this, schedule);
     connect(m_client, &PartyClient::chatReceived, this, &PartyPanel::appendChat);
     connect(PlayerSkins::instance(), &PlayerSkins::skinReady, this, schedule);
+    // invite expiry countdowns
+    m_clockTimer.setInterval(30000);
+    connect(&m_clockTimer, &QTimer::timeout, this, [this] {
+        if (!m_client->invites().isEmpty() || !m_client->sentInvites().isEmpty())
+            m_rebuildTimer.start();
+    });
+    m_clockTimer.start();
 
     m_tabButtons[0]->setChecked(true);
     showTab(0);
@@ -280,8 +281,8 @@ void PartyPanel::showTab(int index)
 {
     m_tabs->setCurrentIndex(index);
     m_tabButtons[index]->setChecked(true);
-    if (index == 1) {
-        m_tabButtons[1]->setText(tr("Chat"));
+    if (index == 2) {
+        m_tabButtons[2]->setText(tr("Chat"));
         m_chatInput->setFocus();
     }
 }
@@ -305,7 +306,6 @@ void PartyPanel::rebuildAll()
     rebuildStatus();
     rebuildParty();
     rebuildFriends();
-    rebuildRequests();
 }
 
 void PartyPanel::rebuildStatus()
@@ -336,7 +336,8 @@ void PartyPanel::rebuildStatus()
         p.drawEllipse(QRectF(1, 1, 8, 8));
     }
     m_statusDot->setPixmap(pm);
-    const auto text = m_client->statusText();
+    // the full reason is shown in the panel body; keep the header short
+    const auto text = state == State::Error ? tr("Not connected") : m_client->statusText();
     m_statusText->setText(text);
     m_statusText->setToolTip(text + (m_client->serverName().isEmpty() ? QString() : "\n" + m_client->serverName()));
     m_reconnect->setVisible(state == State::Error || state == State::Disconnected);
@@ -344,9 +345,7 @@ void PartyPanel::rebuildStatus()
     const bool connected = state == State::Connected;
     m_setupBox->setVisible(!connected);
     if (state == State::NotConfigured) {
-        m_setupText->setText(
-            tr("Parties, friends and world sharing need a party server. Host the one that comes with this launcher "
-               "(the party-server folder) or ask a friend for theirs, then enter its address in the settings."));
+        m_setupText->setText(tr("This build has no party server set. Enter one in the party settings."));
     } else if (state == State::Error) {
         m_setupText->setText(m_client->lastError());
     } else if (state == State::Connecting) {
@@ -354,11 +353,11 @@ void PartyPanel::rebuildStatus()
     } else {
         m_setupText->setText(tr("You're offline. Press ↻ to connect."));
     }
-    m_setupBox->findChild<QPushButton*>()->setVisible(state == State::NotConfigured || state == State::Error);
-    m_partyBox->setVisible(connected);
+    m_setupButton->setVisible(state == State::NotConfigured || state == State::Error);
     for (auto b : m_tabButtons)
         b->setEnabled(connected);
-    m_tabs->setEnabled(connected);
+    m_tabs->setVisible(connected);
+    m_tabBar->setVisible(connected);
 }
 
 QPixmap PartyPanel::avatar(const PartyPerson& person, int size) const
@@ -376,7 +375,331 @@ QPixmap PartyPanel::avatar(const PartyPerson& person, int size) const
     return out;
 }
 
-QWidget* PartyPanel::personRow(const PartyPerson& person, bool inPartyList)
+QWidget* PartyPanel::sectionHeader(const QString& title, const QString& count)
+{
+    auto w = new QWidget();
+    auto h = new QHBoxLayout(w);
+    h->setContentsMargins(2, 6, 2, 0);
+    h->addWidget(LobbyUtils::label(title, "section", w));
+    h->addStretch(1);
+    if (!count.isEmpty())
+        h->addWidget(LobbyUtils::label(count, "muted", w));
+    return w;
+}
+
+QWidget* PartyPanel::joinButton(const PartyPerson& person, QWidget* parent)
+{
+    if (person.id == m_client->me().id)
+        return nullptr;
+    if (person.status.canJoinWorld()) {
+        auto join = smallButton(tr("Join world"), parent, "lobbyAccent");
+        join->setToolTip(tr("Join \"%1\"").arg(person.status.worldName));
+        connect(join, &QPushButton::clicked, this, [this, person] { emit joinWorldRequested(person); });
+        return join;
+    }
+    if (person.status.canJoinServer()) {
+        auto join = smallButton(tr("Join"), parent, "lobbyAccent");
+        join->setToolTip(tr("Launch and join %1").arg(person.status.server));
+        connect(join, &QPushButton::clicked, this, [this, person] { emit joinServerRequested(person); });
+        return join;
+    }
+    return nullptr;
+}
+
+QWidget* PartyPanel::memberRow(const PartyPerson& member)
+{
+    const auto& party = m_client->party();
+    const bool isMe = member.id == m_client->me().id;
+    const bool isLeader = member.id == party.leaderId;
+
+    auto row = new QFrame();
+    row->setProperty("lobbyRow", true);
+    row->setAttribute(Qt::WA_StyledBackground, true);
+    auto h = new QHBoxLayout(row);
+    h->setContentsMargins(4, 3, 4, 3);
+    h->setSpacing(8);
+
+    auto face = new QLabel(row);
+    face->setPixmap(avatar(member, 30));
+    face->setFixedSize(34, 34);
+    h->addWidget(face);
+
+    auto texts = new QVBoxLayout();
+    texts->setSpacing(0);
+    auto nameRow = new QHBoxLayout();
+    nameRow->setSpacing(5);
+    auto nameLabel = new QLabel(member.name, row);
+    QFont bold = nameLabel->font();
+    bold.setBold(true);
+    nameLabel->setFont(bold);
+    nameRow->addWidget(nameLabel);
+    auto tag = [&](const QString& text, const QColor& color) {
+        auto t = new QLabel(text, row);
+        t->setStyleSheet(QString("color: %1; border: 1px solid %1; border-radius: 4px; padding: 0 4px; font-size: 9px; font-weight: bold;")
+                             .arg(color.name()));
+        nameRow->addWidget(t);
+    };
+    if (isLeader)
+        tag(tr("LEADER"), QColor(241, 196, 15));
+    if (isMe)
+        tag(tr("YOU"), m_style.accent);
+    nameRow->addStretch(1);
+    auto statusLabel = LobbyUtils::label(member.status.describe(), "muted", row);
+    statusLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    statusLabel->setToolTip(member.status.describe() + "\n" + member.providerLabel() + (member.verified ? "" : tr(" (unverified)")));
+    texts->addLayout(nameRow);
+    texts->addWidget(statusLabel);
+    h->addLayout(texts, 1);
+
+    if (auto join = joinButton(member, row))
+        h->addWidget(join);
+
+    if (!isMe) {
+        auto more = new QToolButton(row);
+        more->setProperty("lobbyMore", true);
+        more->setText(QStringLiteral("⋯"));
+        more->setToolTip(tr("More"));
+        more->setAutoRaise(true);
+        more->setPopupMode(QToolButton::InstantPopup);
+        more->setCursor(Qt::PointingHandCursor);
+        auto menu = new QMenu(more);
+        if (m_client->isLeader()) {
+            menu->addAction(tr("Make leader"), this, [this, member] {
+                if (confirm(tr("Transfer leadership?"),
+                            tr("%1 will become the leader. You'll no longer be able to kick players or change party settings.").arg(member.name),
+                            tr("Make leader")))
+                    m_client->promoteMember(member.id);
+            });
+            menu->addAction(tr("Kick from party"), this, [this, member] {
+                if (confirm(tr("Kick %1?").arg(member.name),
+                            tr("%1 will be removed from the party. They can only rejoin if invited again.").arg(member.name), tr("Kick"), true))
+                    m_client->kickMember(member.id);
+            });
+            menu->addSeparator();
+        }
+        if (!m_client->isFriend(member.id))
+            menu->addAction(tr("Add friend"), this, [this, member] { m_client->addFriend(member.name); });
+        menu->addAction(tr("Copy name"), this, [member] { QApplication::clipboard()->setText(member.name); });
+        more->setMenu(menu);
+        h->addWidget(more);
+    }
+    if (!member.status.online) {
+        auto fade = new QGraphicsOpacityEffect(row);
+        fade->setOpacity(0.6);
+        row->setGraphicsEffect(fade);
+    }
+    return row;
+}
+
+QWidget* PartyPanel::inviteSlot()
+{
+    auto slot = new QPushButton(QStringLiteral("＋  ") + tr("Invite a player"));
+    slot->setCursor(Qt::PointingHandCursor);
+    slot->setFlat(true);
+    slot->setMinimumHeight(38);
+    slot->setStyleSheet(QString("QPushButton { border: 1px dashed %1; border-radius: 8px; color: %1; text-align: left; padding-left: 12px; }"
+                                "QPushButton:hover { border-color: %2; color: %2; }")
+                            .arg(m_style.mutedText().name(), m_style.accent.name()));
+    connect(slot, &QPushButton::clicked, this, &PartyPanel::showInviteDialog);
+    return slot;
+}
+
+QWidget* PartyPanel::simpleRow(const PartyPerson& person, const QString& sub, const QList<QWidget*>& trailing)
+{
+    auto row = new QFrame();
+    row->setProperty("lobbyRow", true);
+    row->setAttribute(Qt::WA_StyledBackground, true);
+    auto h = new QHBoxLayout(row);
+    h->setContentsMargins(4, 3, 4, 3);
+    h->setSpacing(8);
+    auto face = new QLabel(row);
+    face->setPixmap(PlayerSkins::instance()->face(person.name, person.provider, person.skinUrl, 26));
+    h->addWidget(face);
+    auto texts = new QVBoxLayout();
+    texts->setSpacing(0);
+    auto name = new QLabel(person.name, row);
+    QFont bold = name->font();
+    bold.setBold(true);
+    name->setFont(bold);
+    texts->addWidget(name);
+    auto subLabel = LobbyUtils::label(sub, "muted", row);
+    subLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    texts->addWidget(subLabel);
+    h->addLayout(texts, 1);
+    for (auto w : trailing) {
+        w->setParent(row);
+        h->addWidget(w);
+    }
+    return row;
+}
+
+QString PartyPanel::leaveBody() const
+{
+    const auto& party = m_client->party();
+    if (party.members.size() <= 1)
+        return tr("You're the only player, so the party will close.");
+    if (m_client->isLeader()) {
+        // the server hands leadership to the longest-standing member who is online
+        QString next;
+        for (const auto& m : party.members) {
+            if (m.id != m_client->me().id && (next.isEmpty() || m.status.online)) {
+                next = m.name;
+                if (m.status.online)
+                    break;
+            }
+        }
+        return tr("Leadership will pass to %1.").arg(next);
+    }
+    return tr("You'll need a new invite from %1 to rejoin.").arg(party.leader() ? party.leader()->name : tr("the leader"));
+}
+
+bool PartyPanel::confirm(const QString& title, const QString& body, const QString& action, bool destructive)
+{
+    // the title also goes in the box itself: not every window manager shows dialog titles
+    QMessageBox box(QMessageBox::Question, title, QString("<b>%1</b>").arg(title.toHtmlEscaped()), QMessageBox::NoButton, this);
+    box.setInformativeText(body);
+    auto ok = box.addButton(action, destructive ? QMessageBox::DestructiveRole : QMessageBox::AcceptRole);
+    box.addButton(QMessageBox::Cancel);
+    box.setDefaultButton(QMessageBox::Cancel);
+    box.exec();
+    return box.clickedButton() == ok;
+}
+
+void PartyPanel::acceptInvite(const QString& inviteId)
+{
+    if (m_client->inParty()) {
+        if (!confirm(tr("Leave your party to join?"), leaveBody(), tr("Join")))
+            return;
+        m_client->acceptInvite(inviteId, true);
+        return;
+    }
+    m_client->acceptInvite(inviteId, false);
+}
+
+void PartyPanel::rebuildParty()
+{
+    clearLayout(m_partyList);
+    auto add = [this](QWidget* w) { m_partyList->insertWidget(m_partyList->count() - 1, w); };
+    const auto& party = m_client->party();
+    const auto meId = m_client->me().id;
+
+    // INVITES: what others sent us, shown first like OneClient
+    if (!m_client->invites().isEmpty()) {
+        add(sectionHeader(tr("INVITES"), QString::number(m_client->invites().size())));
+        for (const auto& inv : m_client->invites()) {
+            auto decline = smallButton(tr("Decline"), nullptr, "lobbyFlat");
+            auto accept = smallButton(tr("Join"), nullptr, "lobbyAccent");
+            const auto id = inv.id;
+            connect(accept, &QPushButton::clicked, this, [this, id] { acceptInvite(id); });
+            connect(decline, &QPushButton::clicked, this, [this, id] { m_client->declineInvite(id); });
+            auto row = simpleRow(inv.sender, tr("Party %1/%2").arg(inv.partySize).arg(inv.maxSize), { decline, accept });
+            row->setToolTip(expiresIn(inv.expires));
+            add(row);
+        }
+    }
+
+    if (!party.isValid()) {
+        // empty state
+        auto card = new QFrame();
+        card->setProperty("lobbyCard", true);
+        card->setAttribute(Qt::WA_StyledBackground, true);
+        auto l = new QVBoxLayout(card);
+        l->setContentsMargins(14, 16, 14, 16);
+        l->setSpacing(8);
+        auto title = LobbyUtils::label(tr("You're not in a party"), "subtitle", card);
+        title->setAlignment(Qt::AlignCenter);
+        auto body = LobbyUtils::label(tr("Create a party to play with up to 8 friends, or accept an invite from one."), "muted", card);
+        body->setWordWrap(true);
+        body->setAlignment(Qt::AlignCenter);
+        auto create = LobbyUtils::button(tr("Create party"), card, "lobbyAccent");
+        connect(create, &QPushButton::clicked, m_client, &PartyClient::createParty);
+        l->addWidget(title);
+        l->addWidget(body);
+        l->addWidget(create);
+        add(card);
+        m_partyFooter->setVisible(false);
+        m_tabButtons[0]->setText(m_client->invites().isEmpty() ? tr("Party") : tr("Party (%1)").arg(m_client->invites().size()));
+        m_chatInput->setEnabled(false);
+        m_chatInput->setPlaceholderText(tr("Join a party to chat"));
+        return;
+    }
+
+    // header: "Your party" / "Steve's party", 3/8 players · 2 online
+    {
+        auto head = new QWidget();
+        auto h = new QHBoxLayout(head);
+        h->setContentsMargins(2, 0, 2, 0);
+        auto texts = new QVBoxLayout();
+        texts->setSpacing(0);
+        const auto leaderName = party.leader() ? party.leader()->name : QString();
+        texts->addWidget(LobbyUtils::label(m_client->isLeader() ? tr("Your party") : tr("%1's party").arg(leaderName), "subtitle", head));
+        texts->addWidget(LobbyUtils::label(
+            tr("%1/%2 players · %3 online").arg(party.members.size()).arg(party.maxSize).arg(party.onlineCount()), "muted", head));
+        h->addLayout(texts, 1);
+        if (m_client->isLeader()) {
+            auto more = new QToolButton(head);
+            more->setProperty("lobbyMore", true);
+            more->setText(QStringLiteral("⚙"));
+            more->setToolTip(tr("Party settings"));
+            more->setAutoRaise(true);
+            more->setPopupMode(QToolButton::InstantPopup);
+            more->setCursor(Qt::PointingHandCursor);
+            auto menu = new QMenu(more);
+            auto leaderOnly = menu->addAction(tr("Only I can invite players"));
+            leaderOnly->setCheckable(true);
+            leaderOnly->setChecked(party.invitePolicy == "leader");
+            connect(leaderOnly, &QAction::toggled, m_client, &PartyClient::setLeaderOnlyInvites);
+            more->setMenu(menu);
+            h->addWidget(more);
+        }
+        add(head);
+    }
+
+    // PLAYERS
+    add(sectionHeader(tr("PLAYERS")));
+    for (const auto& member : party.members)
+        add(memberRow(member));
+
+    const bool canInvite = party.canInvite(meId);
+    const int free = party.maxSize - static_cast<int>(party.members.size()) - static_cast<int>(m_client->sentInvites().size());
+    if (canInvite) {
+        for (int i = 0; i < qMin(free, kMaxSlots); i++)
+            add(inviteSlot());
+    }
+
+    // PENDING: invites our party sent
+    if (!m_client->sentInvites().isEmpty()) {
+        add(sectionHeader(tr("PENDING"), QString::number(m_client->sentInvites().size())));
+        for (const auto& inv : m_client->sentInvites()) {
+            QList<QWidget*> trailing;
+            if (inv.sender.id == meId || m_client->isLeader()) {
+                auto cancel = smallButton(tr("Cancel"), nullptr, "lobbyFlat");
+                const auto id = inv.id;
+                connect(cancel, &QPushButton::clicked, this, [this, id] { m_client->cancelInvite(id); });
+                trailing.append(cancel);
+            }
+            QString sub = inv.sender.id == meId ? tr("Invited by you") : tr("Invited by %1").arg(inv.sender.name);
+            const auto exp = expiresIn(inv.expires);
+            if (!exp.isEmpty())
+                sub += " · " + exp;
+            add(simpleRow(inv.recipient, sub, trailing));
+        }
+    }
+
+    // footer
+    m_partyFooter->setVisible(true);
+    m_inviteButton->setVisible(canInvite);
+    m_inviteButton->setEnabled(!party.isFull());
+    m_inviteButton->setToolTip(party.isFull() ? tr("The party is full. Kick a player to invite someone else.") : QString());
+    m_inviteHint->setVisible(!canInvite);
+    m_inviteHint->setText(tr("Only %1 can invite players").arg(party.leader() ? party.leader()->name : tr("the leader")));
+    m_disbandButton->setVisible(m_client->isLeader() && party.members.size() > 1);
+    m_tabButtons[0]->setText(tr("Party %1/%2").arg(party.members.size()).arg(party.maxSize));
+    m_chatInput->setEnabled(true);
+    m_chatInput->setPlaceholderText(tr("Message your party…"));
+}
+
+QWidget* PartyPanel::friendRow(const PartyPerson& person)
 {
     auto row = new QFrame();
     row->setProperty("lobbyRow", true);
@@ -392,194 +715,106 @@ QWidget* PartyPanel::personRow(const PartyPerson& person, bool inPartyList)
 
     auto texts = new QVBoxLayout();
     texts->setSpacing(0);
-    const bool isMe = person.id == m_client->me().id;
-    QString name = person.name;
-    if (inPartyList && person.leader)
-        name = QStringLiteral("♛ ") + name;
-    if (isMe)
-        name += tr(" (you)");
-    if (inPartyList && person.ready && !person.leader)
-        name += QStringLiteral("  ✓");
-    auto nameLabel = new QLabel(name, row);
+    auto nameLabel = new QLabel(person.name, row);
     QFont bold = nameLabel->font();
     bold.setBold(true);
     nameLabel->setFont(bold);
     auto statusLabel = LobbyUtils::label(person.status.describe(), "muted", row);
     statusLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    statusLabel->setToolTip(person.status.describe() + "\n" + person.providerLabel() + (person.verified ? "" : tr(" (unverified)")));
+    statusLabel->setToolTip(person.status.describe() + "\n" + person.providerLabel());
     texts->addWidget(nameLabel);
     texts->addWidget(statusLabel);
     h->addLayout(texts, 1);
 
-    if (!isMe) {
-        if (person.status.canJoinWorld()) {
-            auto join = smallButton(tr("Join world"), row, "lobbyAccent");
-            connect(join, &QPushButton::clicked, this, [this, person] { emit joinWorldRequested(person); });
-            h->addWidget(join);
-        } else if (person.status.canJoinServer()) {
-            auto join = smallButton(tr("Join"), row, "lobbyAccent");
-            join->setToolTip(tr("Launch and join %1").arg(person.status.server));
-            connect(join, &QPushButton::clicked, this, [this, person] { emit joinServerRequested(person); });
-            h->addWidget(join);
-        } else if (!inPartyList && person.status.online && !m_client->party().member(person.id)) {
-            auto invite = smallButton(tr("Invite"), row);
-            connect(invite, &QPushButton::clicked, this, [this, person] { m_client->inviteById(person.id); });
-            h->addWidget(invite);
-        }
+    const auto& party = m_client->party();
+    const bool inMyParty = party.member(person.id) != nullptr;
+    bool invited = false;
+    for (const auto& inv : m_client->sentInvites())
+        invited |= inv.recipient.id == person.id;
+    const bool canInvite = !inMyParty && !invited && (!party.isValid() || (party.canInvite(m_client->me().id) && !party.isFull()));
 
-        auto more = new QToolButton(row);
-        more->setProperty("lobbyMore", true);
-        more->setText(QStringLiteral("⋯"));
-        more->setAutoRaise(true);
-        more->setPopupMode(QToolButton::InstantPopup);
-        more->setCursor(Qt::PointingHandCursor);
-        auto menu = new QMenu(more);
-        if (person.status.canJoinServer())
-            menu->addAction(tr("Join %1").arg(person.status.server), this, [this, person] { emit joinServerRequested(person); });
-        if (person.status.canJoinWorld())
-            menu->addAction(tr("Join their world"), this, [this, person] { emit joinWorldRequested(person); });
-        if (!m_client->party().member(person.id))
-            menu->addAction(tr("Invite to party"), this, [this, person] { m_client->inviteById(person.id); });
-        if (inPartyList && m_client->isLeader()) {
-            menu->addSeparator();
-            menu->addAction(tr("Make party leader"), this, [this, person] { m_client->promoteMember(person.id); });
-            menu->addAction(tr("Remove from party"), this, [this, person] { m_client->kickMember(person.id); });
-        }
-        menu->addSeparator();
-        if (m_client->isFriend(person.id)) {
-            menu->addAction(tr("Remove friend"), this, [this, person] { m_client->removeFriend(person.id); });
-        } else if (!person.name.isEmpty()) {
-            menu->addAction(tr("Add friend"), this, [this, person] { m_client->addFriend(person.name); });
-        }
-        menu->addAction(tr("Copy name"), this, [person] { QApplication::clipboard()->setText(person.name); });
-        more->setMenu(menu);
-        h->addWidget(more);
+    if (auto join = joinButton(person, row)) {
+        h->addWidget(join);
+    } else if (canInvite && person.status.online) {
+        auto invite = smallButton(tr("Invite"), row);
+        connect(invite, &QPushButton::clicked, this, [this, id = person.id] { m_client->invite(id); });
+        h->addWidget(invite);
+    }
+
+    auto more = new QToolButton(row);
+    more->setProperty("lobbyMore", true);
+    more->setText(QStringLiteral("⋯"));
+    more->setToolTip(tr("More"));
+    more->setAutoRaise(true);
+    more->setPopupMode(QToolButton::InstantPopup);
+    more->setCursor(Qt::PointingHandCursor);
+    auto menu = new QMenu(more);
+    if (person.status.canJoinServer())
+        menu->addAction(tr("Join %1").arg(person.status.server), this, [this, person] { emit joinServerRequested(person); });
+    if (person.status.canJoinWorld())
+        menu->addAction(tr("Join their world"), this, [this, person] { emit joinWorldRequested(person); });
+    if (canInvite)
+        menu->addAction(person.status.online ? tr("Invite to party") : tr("Invite anyway"), this,
+                        [this, id = person.id] { m_client->invite(id); });
+    menu->addSeparator();
+    menu->addAction(tr("Remove friend"), this, [this, person] {
+        if (confirm(tr("Remove %1?").arg(person.name), tr("You'll have to send a new friend request to add them again."), tr("Remove"), true))
+            m_client->removeFriend(person.id);
+    });
+    menu->addAction(tr("Copy name"), this, [person] { QApplication::clipboard()->setText(person.name); });
+    more->setMenu(menu);
+    h->addWidget(more);
+    if (!person.status.online) {
+        auto fade = new QGraphicsOpacityEffect(row);
+        fade->setOpacity(0.6);
+        row->setGraphicsEffect(fade);
     }
     return row;
 }
 
-void PartyPanel::rebuildParty()
-{
-    clearLayout(m_members);
-    clearLayout(m_invites);
-    const auto& party = m_client->party();
-    const bool inParty = party.isValid();
-
-    for (const auto& inv : m_client->invites()) {
-        auto row = new QFrame();
-        row->setProperty("lobbyCard", true);
-        row->setAttribute(Qt::WA_StyledBackground, true);
-        auto h = new QHBoxLayout(row);
-        h->setContentsMargins(8, 6, 8, 6);
-        auto face = new QLabel(row);
-        face->setPixmap(PlayerSkins::instance()->face(inv.from.name, inv.from.provider, inv.from.skinUrl, 24));
-        auto text = new QLabel(tr("<b>%1</b> invited you").arg(inv.from.name.toHtmlEscaped()), row);
-        text->setWordWrap(true);
-        auto accept = smallButton(tr("Join"), row, "lobbyAccent");
-        auto decline = smallButton(QStringLiteral("✕"), row, "lobbyFlat");
-        h->addWidget(face);
-        h->addWidget(text, 1);
-        h->addWidget(accept);
-        h->addWidget(decline);
-        const auto id = inv.id;
-        connect(accept, &QPushButton::clicked, this, [this, id] { m_client->acceptInvite(id); });
-        connect(decline, &QPushButton::clicked, this, [this, id] { m_client->declineInvite(id); });
-        m_invites->addWidget(row);
-    }
-
-    m_noPartyButtons->setVisible(!inParty);
-    m_partyButtons->setVisible(inParty);
-    m_codeButton->setVisible(inParty);
-    m_openToggle->setVisible(inParty && m_client->isLeader());
-    if (!inParty) {
-        m_partyTitle->setText(tr("Party"));
-        m_targetLabel->setText(m_client->invites().isEmpty()
-                                   ? tr("Play together: everyone in a party launches the same game when the leader hits Play.")
-                                   : QString());
-        m_targetLabel->setVisible(!m_targetLabel->text().isEmpty());
-        return;
-    }
-    m_partyTitle->setText(tr("Party · %1/%2").arg(party.members.size()).arg(party.maxSize));
-    m_codeButton->setText(QStringLiteral("# ") + party.code);
-    m_openToggle->setChecked(party.open);
-    m_openToggle->setText(party.open ? tr("Open") : tr("Invite only"));
-    m_openToggle->setToolTip(party.open ? tr("Anyone with the code can join. Click to make it invite only.")
-                                        : tr("Only invited players and your friends can join. Click to let anyone with the code in."));
-    m_readyButton->setVisible(!m_client->isLeader());
-    if (auto me = party.member(m_client->me().id))
-        m_readyButton->setChecked(me->ready);
-
-    QString target;
-    if (!party.targetInstance.isEmpty())
-        target = tr("Leader's pick: %1").arg(party.targetInstance.describe());
-    if (!party.targetServer.isEmpty())
-        target += (target.isEmpty() ? tr("Server: ") : QStringLiteral(" · ")) + party.targetServer;
-    m_targetLabel->setText(target);
-    m_targetLabel->setVisible(!target.isEmpty());
-
-    for (const auto& member : party.members)
-        m_members->addWidget(personRow(member, true));
-}
-
 void PartyPanel::rebuildFriends()
 {
-    clearLayout(m_friends);
-    const auto& friends = m_client->friends();
-    int online = 0;
-    for (const auto& f : friends) {
-        if (f.status.online)
-            online++;
-        m_friends->insertWidget(m_friends->count() - 1, personRow(f, false));
-    }
-    m_friendsEmpty->setVisible(friends.isEmpty());
-    m_tabButtons[0]->setText(friends.isEmpty() ? tr("Friends") : tr("Friends (%1/%2)").arg(online).arg(friends.size()));
-}
-
-void PartyPanel::rebuildRequests()
-{
-    clearLayout(m_requests);
+    clearLayout(m_friendList);
+    auto add = [this](QWidget* w) { m_friendList->insertWidget(m_friendList->count() - 1, w); };
     const auto& incoming = m_client->incomingRequests();
     const auto& outgoing = m_client->outgoingRequests();
-    auto addRow = [this](const PartyPerson& p, bool isIncoming) {
-        auto row = new QFrame();
-        row->setProperty("lobbyRow", true);
-        row->setAttribute(Qt::WA_StyledBackground, true);
-        auto h = new QHBoxLayout(row);
-        h->setContentsMargins(4, 3, 4, 3);
-        auto face = new QLabel(row);
-        face->setPixmap(PlayerSkins::instance()->face(p.name, p.provider, p.skinUrl, 28));
-        auto texts = new QVBoxLayout();
-        texts->setSpacing(0);
-        texts->addWidget(new QLabel(p.name, row));
-        texts->addWidget(LobbyUtils::label(isIncoming ? tr("wants to be friends") : tr("request sent"), "muted", row));
-        h->addWidget(face);
-        h->addLayout(texts, 1);
-        const auto id = p.id;
-        if (isIncoming) {
-            auto accept = smallButton(tr("Accept"), row, "lobbyAccent");
-            auto decline = smallButton(QStringLiteral("✕"), row, "lobbyFlat");
-            connect(accept, &QPushButton::clicked, this, [this, id] { m_client->acceptFriend(id); });
-            connect(decline, &QPushButton::clicked, this, [this, id] { m_client->declineFriend(id); });
-            h->addWidget(accept);
-            h->addWidget(decline);
-        } else {
-            auto cancel = smallButton(tr("Cancel"), row, "lobbyFlat");
-            connect(cancel, &QPushButton::clicked, this, [this, id] { m_client->declineFriend(id); });
-            h->addWidget(cancel);
+    const auto& friends = m_client->friends();
+
+    if (!incoming.isEmpty() || !outgoing.isEmpty()) {
+        add(sectionHeader(tr("REQUESTS"), QString::number(incoming.size() + outgoing.size())));
+        for (const auto& p : incoming) {
+            auto ignore = smallButton(tr("Ignore"), nullptr, "lobbyFlat");
+            auto accept = smallButton(tr("Accept"), nullptr, "lobbyAccent");
+            connect(accept, &QPushButton::clicked, this, [this, id = p.id] { m_client->acceptFriend(id); });
+            connect(ignore, &QPushButton::clicked, this, [this, id = p.id] { m_client->declineFriend(id); });
+            add(simpleRow(p, tr("Wants to be friends"), { ignore, accept }));
         }
-        m_requests->insertWidget(m_requests->count() - 1, row);
-    };
-    for (const auto& p : incoming)
-        addRow(p, true);
-    for (const auto& p : outgoing)
-        addRow(p, false);
-    if (incoming.isEmpty() && outgoing.isEmpty()) {
-        auto empty = LobbyUtils::label(tr("No pending friend requests."), "muted", nullptr);
-        m_requests->insertWidget(0, empty);
+        for (const auto& p : outgoing) {
+            auto cancel = smallButton(tr("Cancel"), nullptr, "lobbyFlat");
+            connect(cancel, &QPushButton::clicked, this, [this, id = p.id] { m_client->declineFriend(id); });
+            add(simpleRow(p, tr("Request sent"), { cancel }));
+        }
     }
-    m_tabButtons[2]->setText(incoming.isEmpty() ? tr("Requests") : tr("Requests (%1)").arg(incoming.size()));
-    m_chatInput->setEnabled(m_client->inParty());
-    m_chatInput->setPlaceholderText(m_client->inParty() ? tr("Message your party…") : tr("Join a party to chat"));
+
+    int online = 0;
+    for (const auto& f : friends)
+        online += f.status.online ? 1 : 0;
+    add(sectionHeader(tr("FRIENDS"), friends.isEmpty() ? QString() : tr("%1 online").arg(online)));
+    if (friends.isEmpty()) {
+        auto empty = LobbyUtils::label(tr("No friends yet. Add someone by their username — they need to open the BRTHRHD Client once first."),
+                                       "muted", nullptr);
+        empty->setWordWrap(true);
+        add(empty);
+    }
+    for (const auto& f : friends)
+        add(friendRow(f));
+
+    QString label = tr("Friends");
+    if (!incoming.isEmpty())
+        label = tr("Friends (%1 new)").arg(incoming.size());
+    else if (!friends.isEmpty())
+        label = tr("Friends %1/%2").arg(online).arg(friends.size());
+    m_tabButtons[1]->setText(label);
 }
 
 void PartyPanel::appendChat(const PartyChatMessage& message)
@@ -590,8 +825,8 @@ void PartyPanel::appendChat(const PartyChatMessage& message)
         QString("<span style='color:%1'>%2</span> <b style='color:%3'>%4</b>: %5")
             .arg(m_style.mutedText().name(QColor::HexArgb), time, accent, message.from.name.toHtmlEscaped(), message.text.toHtmlEscaped()));
     m_chat->verticalScrollBar()->setValue(m_chat->verticalScrollBar()->maximum());
-    if (m_tabs->currentIndex() != 1)
-        m_tabButtons[1]->setText(tr("Chat •"));
+    if (m_tabs->currentIndex() != 2)
+        m_tabButtons[2]->setText(tr("Chat •"));
 }
 
 void PartyPanel::addSystemMessage(const QString& text)
@@ -601,39 +836,75 @@ void PartyPanel::addSystemMessage(const QString& text)
     m_chat->append(QString("<i style='color:%1'>%2</i>").arg(m_style.mutedText().name(QColor::HexArgb), text.toHtmlEscaped()));
 }
 
-void PartyPanel::showInviteMenu()
+void PartyPanel::showInviteDialog()
 {
-    QMenu menu(this);
-    int count = 0;
-    for (const auto& f : m_client->friends()) {
-        if (!f.status.online || m_client->party().member(f.id))
-            continue;
-        menu.addAction(QIcon(PlayerSkins::instance()->face(f.name, f.provider, f.skinUrl, 20)), f.name, this,
-                       [this, id = f.id] { m_client->inviteById(id); });
-        count++;
-    }
-    if (count == 0) {
-        auto none = menu.addAction(tr("No friends online"));
-        none->setEnabled(false);
-    }
-    menu.addSeparator();
-    menu.addAction(tr("Invite by username…"), this, [this] {
-        bool ok = false;
-        const auto name = QInputDialog::getText(this, tr("Invite to party"), tr("Username:"), QLineEdit::Normal, QString(), &ok);
-        if (ok && !name.trimmed().isEmpty())
-            m_client->inviteByName(name);
-    });
-    menu.addAction(tr("Copy party code"), this, [this] {
-        QApplication::clipboard()->setText(m_client->party().code);
-        emit toastRequested(tr("Party code %1 copied.").arg(m_client->party().code));
-    });
-    menu.exec(QCursor::pos());
-}
+    if (!m_client->isConnected())
+        return;
+    QDialog dlg(this);
+    dlg.setWindowTitle(tr("Invite players"));
+    dlg.resize(380, 460);
+    auto l = new QVBoxLayout(&dlg);
+    auto search = new QLineEdit(&dlg);
+    search->setPlaceholderText(tr("Search friends"));
+    search->setClearButtonEnabled(true);
+    l->addWidget(search);
+    auto content = new QWidget();
+    auto list = new QVBoxLayout(content);
+    list->setContentsMargins(0, 0, 4, 0);
+    list->setSpacing(4);
+    list->addStretch(1);
+    l->addWidget(scrollFor(content, &dlg), 1);
+    auto hint = LobbyUtils::label(QString(), "muted", &dlg);
+    hint->setWordWrap(true);
+    l->addWidget(hint);
+    auto box = new QDialogButtonBox(QDialogButtonBox::Close, &dlg);
+    connect(box, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+    l->addWidget(box);
 
-void PartyPanel::askJoinCode()
-{
-    bool ok = false;
-    const auto code = QInputDialog::getText(this, tr("Join a party"), tr("Party code:"), QLineEdit::Normal, QString(), &ok);
-    if (ok && !code.trimmed().isEmpty())
-        m_client->joinParty(code);
+    auto fill = [this, list, search, hint] {
+        clearLayout(list);
+        const auto needle = search->text().trimmed();
+        const auto& party = m_client->party();
+        int shown = 0;
+        for (const auto& f : m_client->friends()) {
+            if (!needle.isEmpty() && !f.name.contains(needle, Qt::CaseInsensitive))
+                continue;
+            bool invited = false;
+            for (const auto& inv : m_client->sentInvites())
+                invited |= inv.recipient.id == f.id;
+            auto button = smallButton(QString(), nullptr);
+            if (party.member(f.id)) {
+                button->setText(tr("In party"));
+                button->setEnabled(false);
+            } else if (invited) {
+                button->setText(tr("Invited"));
+                button->setEnabled(false);
+            } else {
+                button->setText(f.status.online ? tr("Invite") : tr("Invite anyway"));
+                button->setProperty("lobbyAccent", f.status.online);
+                button->setEnabled(!party.isFull());
+                connect(button, &QPushButton::clicked, this, [this, id = f.id, button] {
+                    m_client->invite(id);
+                    button->setText(tr("Invited"));
+                    button->setEnabled(false);
+                });
+            }
+            list->insertWidget(list->count() - 1, simpleRow(f, f.status.describe(), { button }));
+            shown++;
+        }
+        if (m_client->friends().isEmpty())
+            hint->setText(tr("You have no friends yet. Add them in the Friends tab by username."));
+        else if (shown == 0)
+            hint->setText(tr("No friends match your search."));
+        else if (party.isFull())
+            hint->setText(tr("The party is full. Kick a player to invite someone else."));
+        else
+            hint->setText(tr("Invites expire after 10 minutes."));
+    };
+    connect(search, &QLineEdit::textChanged, &dlg, fill);
+    connect(m_client, &PartyClient::friendsChanged, &dlg, fill);
+    connect(m_client, &PartyClient::invitesChanged, &dlg, fill);
+    connect(m_client, &PartyClient::partyChanged, &dlg, fill);
+    fill();
+    dlg.exec();
 }

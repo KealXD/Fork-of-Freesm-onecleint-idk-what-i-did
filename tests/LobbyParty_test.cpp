@@ -16,6 +16,8 @@
  *  along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <QCryptographicHash>
+#include <QElapsedTimer>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSignalSpy>
@@ -23,6 +25,7 @@
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QUrlQuery>
 
 #include "party/GameActivityMonitor.h"
 #include "party/PartyTunnels.h"
@@ -31,52 +34,122 @@
 #include "ui/lobby/LobbyBackground.h"
 #include "ui/lobby/LobbySettings.h"
 
-/** Minimal stand-in for the party server's TCP relay: pairs the two sides of a connection id. */
+/** Minimal stand-in for the party server's WebSocket world relay: pairs the host and guest of a connection id. */
 class FakeRelay : public QObject {
     Q_OBJECT
    public:
     FakeRelay() { connect(&server, &QTcpServer::newConnection, this, &FakeRelay::onConnection); }
     QTcpServer server;
-    QHash<QString, QTcpSocket*> waiting;
-    QStringList headers;
+    QStringList paths;
+    bool refuse = false;
 
    private:
+    struct Peer {
+        QTcpSocket* socket = nullptr;
+        QString conn;
+        QString role;
+        bool open = false;
+        QByteArray buffer;
+    };
+    QList<Peer*> peers;
+    QHash<QString, QList<QByteArray>> pending;  // conn -> messages sent before the other side arrived
+
+    static QByteArray frame(quint8 opcode, const QByteArray& payload)
+    {
+        QByteArray f;
+        f.append(char(0x80 | opcode));
+        if (payload.size() < 126) {
+            f.append(char(payload.size()));
+        } else {
+            f.append(char(126));
+            f.append(char((payload.size() >> 8) & 0xFF));
+            f.append(char(payload.size() & 0xFF));
+        }
+        return f + payload;
+    }
+
+    Peer* other(Peer* p)
+    {
+        for (auto q : peers)
+            if (q != p && q->conn == p->conn && q->open)
+                return q;
+        return nullptr;
+    }
+
     void onConnection()
     {
         while (auto socket = server.nextPendingConnection()) {
-            connect(socket, &QTcpSocket::readyRead, this, [this, socket] {
-                if (socket->property("paired").toBool())
+            auto peer = new Peer;
+            peer->socket = socket;
+            peers << peer;
+            connect(socket, &QTcpSocket::readyRead, this, [this, peer] { onData(peer); });
+        }
+    }
+
+    void onData(Peer* p)
+    {
+        p->buffer += p->socket->readAll();
+        if (!p->open) {
+            const auto end = p->buffer.indexOf("\r\n\r\n");
+            if (end < 0)
+                return;
+            const auto head = QString::fromUtf8(p->buffer.left(end));
+            p->buffer.remove(0, end + 4);
+            const auto lines = head.split("\r\n");
+            const QUrl url("http://x" + lines[0].split(' ').value(1));
+            paths << url.toString(QUrl::RemoveScheme | QUrl::RemoveAuthority);
+            if (refuse) {
+                p->socket->write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n");
+                p->socket->disconnectFromHost();
+                return;
+            }
+            QByteArray key;
+            for (const auto& l : lines)
+                if (l.toLower().startsWith("sec-websocket-key:"))
+                    key = l.mid(18).trimmed().toUtf8();
+            const auto accept = QCryptographicHash::hash(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11", QCryptographicHash::Sha1).toBase64();
+            p->socket->write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + accept +
+                             "\r\n\r\n");
+            p->conn = url.path().section('/', -1);
+            p->role = QUrlQuery(url).queryItemValue("role");
+            p->open = true;
+            if (auto o = other(p)) {
+                for (auto q : { p, o })
+                    q->socket->write(frame(0x1, "paired"));
+                for (const auto& m : pending.take(p->conn))
+                    p->socket->write(frame(0x2, m));
+            }
+        }
+        // client frames are masked
+        while (p->buffer.size() >= 2) {
+            const auto* d = reinterpret_cast<const uchar*>(p->buffer.constData());
+            const quint8 opcode = d[0] & 0x0F;
+            qsizetype len = d[1] & 0x7F, off = 2;
+            if (len == 126) {
+                if (p->buffer.size() < 4)
                     return;
-                if (!socket->canReadLine())
-                    return;
-                const auto header = QString::fromUtf8(socket->readLine()).trimmed();
-                headers << header;
-                const auto parts = header.split(' ');
-                if (parts.size() != 3 || parts[0] != "MCPARTY1") {
-                    socket->write("ERR\n");
-                    socket->disconnectFromHost();
-                    return;
-                }
-                auto other = waiting.take(parts[1]);
-                if (!other) {
-                    waiting.insert(parts[1], socket);
-                    return;
-                }
-                for (auto s : { socket, other }) {
-                    s->setProperty("paired", true);
-                    s->write("OK\n");
-                }
-                auto pipe = [](QTcpSocket* from, QTcpSocket* to) {
-                    connect(from, &QTcpSocket::readyRead, to, [from, to] { to->write(from->readAll()); });
-                };
-                pipe(socket, other);
-                pipe(other, socket);
-                // anything that arrived together with the header
-                if (socket->bytesAvailable())
-                    other->write(socket->readAll());
-                if (other->bytesAvailable())
-                    socket->write(other->readAll());
-            });
+                len = (d[2] << 8) | d[3];
+                off = 4;
+            }
+            if (p->buffer.size() < off + 4 + len)
+                return;
+            const auto mask = p->buffer.mid(off, 4);
+            auto payload = p->buffer.mid(off + 4, len);
+            for (qsizetype i = 0; i < payload.size(); i++)
+                payload[i] = char(payload[i] ^ mask[i % 4]);
+            p->buffer.remove(0, off + 4 + len);
+            if (opcode == 0x8) {
+                p->socket->disconnectFromHost();
+                if (auto o = other(p))
+                    o->socket->disconnectFromHost();
+                return;
+            }
+            if (opcode != 0x2)
+                continue;
+            if (auto o = other(p))
+                o->socket->write(frame(0x2, payload));
+            else
+                pending[p->conn] << payload;
         }
     }
 };
@@ -162,9 +235,11 @@ class LobbyPartyTest : public QObject {
         // the game talks first (handshake) before the relay is even reached: must be buffered, not lost
         game.write("hello");
 
-        auto guest = new RelayLink(RelayLink::Role::Guest, "conn1", "guestToken", "127.0.0.1", relayPort, accepted, 0, this);
-        auto host =
-            new RelayLink(RelayLink::Role::Host, "conn1", "hostToken", "127.0.0.1", relayPort, nullptr, lanWorld.serverPort(), this);
+        const auto url = [&](const QString& role) {
+            return QUrl(QString("ws://127.0.0.1:%1/v1/relay/conn1?role=%2&secret=s3cret").arg(relayPort).arg(role));
+        };
+        auto guest = new RelayLink(RelayLink::Role::Guest, url("guest"), "test", accepted, 0, this);
+        auto host = new RelayLink(RelayLink::Role::Host, url("host"), "test", nullptr, lanWorld.serverPort(), this);
         QSignalSpy guestFailed(guest, &RelayLink::failed);
         QSignalSpy hostFailed(host, &RelayLink::failed);
         guest->start();
@@ -177,8 +252,8 @@ class LobbyPartyTest : public QObject {
         QTRY_VERIFY_WITH_TIMEOUT(received.endsWith("echo:second"), 5000);
         QCOMPARE(guestFailed.count(), 0);
         QCOMPARE(hostFailed.count(), 0);
-        QVERIFY(relay.headers.contains("MCPARTY1 conn1 guestToken"));
-        QVERIFY(relay.headers.contains("MCPARTY1 conn1 hostToken"));
+        QVERIFY(relay.paths.contains("/v1/relay/conn1?role=guest&secret=s3cret"));
+        QVERIFY(relay.paths.contains("/v1/relay/conn1?role=host&secret=s3cret"));
 
         // closing the game closes the tunnel
         QSignalSpy closed(guest, &RelayLink::closed);
@@ -186,56 +261,111 @@ class LobbyPartyTest : public QObject {
         QTRY_VERIFY_WITH_TIMEOUT(closed.count() >= 1, 5000);
     }
 
+    /** Runs only with PARTY_LIVE_GUEST_URL / PARTY_LIVE_HOST_URL set (relay URLs from a real party server). */
+    void relayTunnelLive()
+    {
+        const auto guestUrl = qEnvironmentVariable("PARTY_LIVE_GUEST_URL");
+        const auto hostUrl = qEnvironmentVariable("PARTY_LIVE_HOST_URL");
+        if (guestUrl.isEmpty() || hostUrl.isEmpty())
+            QSKIP("no live relay configured");
+        QTcpServer lanWorld;
+        QVERIFY(lanWorld.listen(QHostAddress::LocalHost, 0));
+        connect(&lanWorld, &QTcpServer::newConnection, &lanWorld, [&lanWorld] {
+            while (auto s = lanWorld.nextPendingConnection())
+                connect(s, &QTcpSocket::readyRead, s, [s] { s->write(s->readAll()); });
+        });
+        QTcpServer gameListener;
+        QVERIFY(gameListener.listen(QHostAddress::LocalHost, 0));
+        QTcpSocket game;
+        game.connectToHost(QHostAddress::LocalHost, gameListener.serverPort());
+        QVERIFY(gameListener.waitForNewConnection(3000));
+        auto guest = new RelayLink(RelayLink::Role::Guest, QUrl(guestUrl), "BRTHRHD-test", gameListener.nextPendingConnection(), 0, this);
+        auto host = new RelayLink(RelayLink::Role::Host, QUrl(hostUrl), "BRTHRHD-test", nullptr, lanWorld.serverPort(), this);
+        QSignalSpy guestFailed(guest, &RelayLink::failed);
+        QSignalSpy hostFailed(host, &RelayLink::failed);
+        guest->start();
+        host->start();
+        // 3 MB of game traffic both ways, in chunks like a real client
+        QByteArray sent;
+        for (int i = 0; i < 3 * 1024 * 1024; i++)
+            sent.append(char((i * 31 + i / 7) & 0xFF));
+        QByteArray received;
+        connect(&game, &QTcpSocket::readyRead, this, [&] { received += game.readAll(); });
+        QElapsedTimer t;
+        t.start();
+        for (qsizetype off = 0; off < sent.size(); off += 32768)
+            game.write(sent.mid(off, 32768));
+        QTRY_VERIFY_WITH_TIMEOUT(received.size() >= sent.size() || guestFailed.count() || hostFailed.count(), 60000);
+        QCOMPARE(guestFailed.count(), 0);
+        QCOMPARE(hostFailed.count(), 0);
+        QVERIFY(received == sent);
+        qInfo() << "live relay: 3 MB round trip in" << t.elapsed() << "ms";
+        QSignalSpy closed(guest, &RelayLink::closed);
+        game.disconnectFromHost();
+        QTRY_VERIFY_WITH_TIMEOUT(closed.count() >= 1, 10000);
+    }
+
     void relayRefusalIsReported()
     {
-        QTcpServer refusing;
-        QVERIFY(refusing.listen(QHostAddress::LocalHost, 0));
-        connect(&refusing, &QTcpServer::newConnection, &refusing, [&refusing] {
-            while (auto s = refusing.nextPendingConnection())
-                connect(s, &QTcpSocket::readyRead, s, [s] {
-                    s->readAll();
-                    s->write("ERR denied\n");
-                });
-        });
-        auto link = new RelayLink(RelayLink::Role::Host, "c", "t", "127.0.0.1", refusing.serverPort(), nullptr, 1, this);
+        FakeRelay relay;
+        relay.refuse = true;
+        QVERIFY(relay.server.listen(QHostAddress::LocalHost, 0));
+        QTcpServer gameListener;
+        QVERIFY(gameListener.listen(QHostAddress::LocalHost, 0));
+        QTcpSocket game;
+        game.connectToHost(QHostAddress::LocalHost, gameListener.serverPort());
+        QVERIFY(gameListener.waitForNewConnection(3000));
+        auto link = new RelayLink(RelayLink::Role::Guest,
+                                  QUrl(QString("ws://127.0.0.1:%1/v1/relay/c?role=guest&secret=x").arg(relay.server.serverPort())), "test",
+                                  gameListener.nextPendingConnection(), 0, this);
         QSignalSpy failed(link, &RelayLink::failed);
         link->start();
         QTRY_VERIFY_WITH_TIMEOUT(failed.count() == 1, 5000);
-        QVERIFY(failed.first().first().toString().contains("ERR denied"));
+        QVERIFY(failed.first().first().toString().contains("403"));
     }
 
     void partyJsonParsing()
     {
         const QByteArray json =
-            "{\"id\": \"p1\", \"code\": \"ABC234\", \"leaderId\": \"elyby:aa\", \"open\": false, \"maxSize\": 8,"
-            " \"target\": {\"instance\": {\"name\": \"Pack\", \"mcVersion\": \"1.21.1\", \"loader\": \"Fabric\"}, \"server\": "
-            "\"mc.example.net\"},"
+            "{\"id\": \"p1\", \"leader\": \"elyby:aa\", \"max_size\": 8, \"settings\": {\"invite_policy\": \"leader\"},"
             " \"members\": ["
-            "  {\"id\": \"elyby:aa\", \"provider\": \"elyby\", \"name\": \"Steve\", \"online\": true, \"leader\": true,"
-            "   \"status\": {\"state\": \"playing\", \"instance\": {\"name\": \"Pack\", \"mcVersion\": \"1.21.1\", \"loader\": \"Fabric\"},"
-            "                \"server\": \"mc.example.net\", \"world\": {\"name\": \"Steve's world\"}}},"
-            "  {\"id\": \"msa:bb\", \"provider\": \"msa\", \"name\": \"Alex\", \"online\": false, \"skinModel\": \"slim\", \"status\": "
-            "null}"
+            "  {\"player\": \"elyby:aa\", \"provider\": \"elyby\", \"name\": \"Steve\", \"online\": true, \"joined_at\": \"2026-12-08T10:00:00.000Z\","
+            "   \"state\": {\"location\": {\"kind\": \"server\", \"display\": \"mc.example.net\", \"server\": \"mc.example.net\"},"
+            "               \"instance\": {\"name\": \"Pack\", \"mc_version\": \"1.21.1\", \"loader\": \"Fabric\"}, \"world\": {\"name\": \"Steve's world\"}}},"
+            "  {\"player\": \"msa:bb\", \"provider\": \"msa\", \"name\": \"Alex\", \"online\": false, \"slim\": true, \"state\": null}"
             " ]}";
         const auto doc = QJsonDocument::fromJson(json);
         QVERIFY(doc.isObject());
         const auto party = PartyInfo::fromJson(doc.object());
         QVERIFY(party.isValid());
-        QCOMPARE(party.code, QString("ABC234"));
         QCOMPARE(party.members.size(), 2);
         QCOMPARE(party.leader()->name, QString("Steve"));
-        QCOMPARE(party.targetInstance.describe(), QString("Pack (1.21.1 Fabric)"));
+        QCOMPARE(party.onlineCount(), 1);
+        QVERIFY(party.canInvite("elyby:aa"));
+        QVERIFY(!party.canInvite("msa:bb"));
         const auto& steve = party.members[0];
+        QVERIFY(steve.joinedAt.isValid());
         QVERIFY(steve.status.isPlaying());
         QVERIFY(steve.status.canJoinServer());
         QVERIFY(steve.status.canJoinWorld());
-        QVERIFY(steve.status.describe().contains("mc.example.net"));
+        QCOMPARE(steve.status.instance.describe(), QString("Pack (1.21.1 Fabric)"));
+        QVERIFY(steve.status.describe().contains("Playing on mc.example.net"));
         const auto& alex = party.members[1];
         QVERIFY(alex.slim);
         QVERIFY(!alex.status.online);
         QVERIFY(!alex.status.canJoinServer());
+        QCOMPARE(alex.status.describe(), QString("Offline"));
         QCOMPARE(alex.providerLabel(), QString("Microsoft"));
         QVERIFY(!PartyInfo::fromJson(QJsonValue()).isValid());
+
+        const auto invite = PartyInvite::fromJson(QJsonDocument::fromJson(
+            "{\"id\": \"i1\", \"party_id\": \"p1\", \"sender\": \"elyby:aa\", \"recipient\": \"msa:bb\", \"status\": \"pending\","
+            " \"sender_player\": {\"id\": \"elyby:aa\", \"name\": \"Steve\"}, \"party_size\": 3, \"max_size\": 8,"
+            " \"expires_at\": \"2026-12-08T10:10:00.000Z\"}").object());
+        QCOMPARE(invite.sender.name, QString("Steve"));
+        QCOMPARE(invite.recipient.id, QString("msa:bb"));
+        QCOMPARE(invite.partySize, 3);
+        QVERIFY(invite.expires.isValid());
     }
 
     void appearancePresetsRoundTrip()

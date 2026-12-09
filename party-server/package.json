@@ -1,18 +1,16 @@
 {
-  "name": "freesm-party-server",
-  "version": "1.0.0",
-  "description": "Party, friends and world-relay server for the Freesm Launcher lobby (ely.by / Microsoft / authlib-injector identities)",
+  "name": "brthrhd-party-server",
+  "version": "2.0.0",
+  "description": "Party, friends and world-relay server for the BRTHRHD Client lobby, running free on Cloudflare Workers",
   "license": "GPL-3.0-only",
   "private": true,
-  "main": "src/index.js",
-  "bin": {
-    "freesm-party-server": "src/index.js"
-  },
+  "type": "module",
   "scripts": {
-    "start": "node src/index.js",
-    "test": "node --test"
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test --test-concurrency=1 test/*.test.js"
   },
-  "engines": {
-    "node": ">=18.17"
+  "devDependencies": {
+    "wrangler": "^4.0.0"
   }
 }

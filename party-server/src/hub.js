@@ -1,0 +1,1012 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ * The party hub: one Durable Object that holds every player, friendship, party and invite.
+ *
+ * The party API follows the shape of OneClient's open-source party client (Polyfrost/OneLauncher,
+ * packages/oneclient_polyplus/src/party.rs, GPL-3.0): the same REST paths under /v1/party, the same
+ * party / member / invite objects and the same live packets (PartyUpdated, PartyMemberStateChanged,
+ * PartyLeft, PartyInviteReceived, PartyInviteUpdated, FriendRemoved). OneClient's backend itself is
+ * not open source; this is our own implementation of that protocol, plus friends, presence, party
+ * chat, "play together" and world sharing.
+ *
+ * Live updates go over a hibernatable WebSocket, so an idle hub costs nothing while players stay connected.
+ */
+
+import { DurableObject } from 'cloudflare:workers';
+import {
+    providersFor,
+    verifyHasJoined,
+    offlineUuid,
+    isValidOfflineName,
+    isPlausibleUsername,
+    randomHex,
+    sha256Hex,
+} from './auth.js';
+
+export const MAX_PARTY_SIZE = 8;
+const SESSION_TTL = 30 * 24 * 3600 * 1000; // sign-ins last 30 days (sliding)
+const CHALLENGE_TTL = 2 * 60 * 1000;
+const INVITE_TTL = 10 * 60 * 1000; // party invites expire after 10 minutes
+const STALE_SOCKET = 100 * 1000; // launchers ping every 30 s; no ping for this long = gone
+const EMPTY_PARTY_TTL = 30 * 60 * 1000; // a party with nobody online closes after 30 minutes
+const OFFLINE_MEMBER_TTL = 2 * 3600 * 1000; // members offline this long leave the party
+const SWEEP_EVERY = 60 * 1000;
+const MAX_FRIENDS = 200;
+const LOCATION_KINDS = new Set(['launcher', 'menu', 'launching', 'singleplayer', 'server', 'hosted_world']);
+
+class ApiError extends Error {
+    constructor(status, code, message) {
+        super(message);
+        this.status = status;
+        this.code = code;
+    }
+}
+
+const iso = (ms) => (ms ? new Date(ms).toISOString() : null);
+const str = (v, max = 64) => (typeof v === 'string' ? v.slice(0, max) : '');
+
+function json(status, body) {
+    if (status === 204) {
+        return new Response(null, { status });
+    }
+    return new Response(JSON.stringify(body), {
+        status,
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    });
+}
+
+function isPublicIPv4(ip) {
+    const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(ip || '');
+    if (!m) return false;
+    const [a, b] = [Number(m[1]), Number(m[2])];
+    if (a === 10 || a === 127 || a === 0 || a >= 224) return false;
+    if (a === 172 && b >= 16 && b <= 31) return false;
+    if (a === 192 && b === 168) return false;
+    if (a === 169 && b === 254) return false;
+    if (a === 100 && b >= 64 && b <= 127) return false;
+    return true;
+}
+
+export class Hub extends DurableObject {
+    constructor(ctx, env) {
+        super(ctx, env);
+        this.sql = ctx.storage.sql;
+        this.providers = providersFor(env.ENABLED_PROVIDERS);
+        this.allowOffline = String(env.ALLOW_OFFLINE || '') === 'true';
+        this.serverName = env.SERVER_NAME || 'BRTHRHD Party';
+        ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+        ctx.blockConcurrencyWhile(async () => this.migrate());
+    }
+
+    migrate() {
+        this.sql.exec(`
+            CREATE TABLE IF NOT EXISTS players(
+                id TEXT PRIMARY KEY, provider TEXT NOT NULL, uuid TEXT NOT NULL, name TEXT NOT NULL,
+                name_lc TEXT NOT NULL, skin_url TEXT, slim INTEGER DEFAULT 0, verified INTEGER DEFAULT 1,
+                created INTEGER, last_seen INTEGER, state TEXT, ip TEXT);
+            CREATE INDEX IF NOT EXISTS players_name ON players(name_lc);
+            CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, player TEXT NOT NULL, expires INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS challenges(id TEXT PRIMARY KEY, server_id TEXT NOT NULL, provider TEXT NOT NULL, expires INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS friends(a TEXT NOT NULL, b TEXT NOT NULL, since INTEGER, PRIMARY KEY(a, b));
+            CREATE TABLE IF NOT EXISTS friend_requests(src TEXT NOT NULL, dst TEXT NOT NULL, created INTEGER, PRIMARY KEY(src, dst));
+            CREATE TABLE IF NOT EXISTS parties(id TEXT PRIMARY KEY, leader TEXT NOT NULL, invite_policy TEXT NOT NULL,
+                created INTEGER, empty_since INTEGER);
+            CREATE TABLE IF NOT EXISTS party_members(player TEXT PRIMARY KEY, party TEXT NOT NULL, joined_at INTEGER,
+                offline_since INTEGER);
+            CREATE INDEX IF NOT EXISTS party_members_party ON party_members(party);
+            CREATE TABLE IF NOT EXISTS party_invites(id TEXT PRIMARY KEY, party TEXT NOT NULL, sender TEXT NOT NULL,
+                recipient TEXT NOT NULL, status TEXT NOT NULL, created INTEGER, expires INTEGER);
+            CREATE INDEX IF NOT EXISTS party_invites_recipient ON party_invites(recipient);
+        `);
+    }
+
+    // ------------------------------------------------------------------ small sql helpers
+
+    rows(query, ...args) {
+        return this.sql.exec(query, ...args).toArray();
+    }
+
+    row(query, ...args) {
+        const r = this.rows(query, ...args);
+        return r.length ? r[0] : null;
+    }
+
+    player(id) {
+        return this.row('SELECT * FROM players WHERE id = ?', id);
+    }
+
+    // ------------------------------------------------------------------ presence & sockets
+
+    sockets(playerId, except = null) {
+        return this.ctx.getWebSockets(playerId).filter((ws) => ws !== except && ws.readyState === 1);
+    }
+
+    isOnline(playerId, except = null) {
+        return this.sockets(playerId, except).length > 0;
+    }
+
+    send(playerId, packet) {
+        const text = JSON.stringify(packet);
+        for (const ws of this.sockets(playerId)) {
+            try {
+                ws.send(text);
+            } catch {
+                // closed meanwhile
+            }
+        }
+    }
+
+    samePartyAs(a, b) {
+        const pa = this.partyOf(a);
+        return !!(pa && this.memberIds(pa.id).includes(b));
+    }
+
+    stateOf(row, online, viewer = null) {
+        if (!online || !row.state) {
+            return online ? { location: { kind: 'launcher', display: null } } : null;
+        }
+        try {
+            const s = JSON.parse(row.state);
+            // The world's network details stay on the server; peers only learn its name.
+            const out = { location: { ...(s.location || { kind: 'launcher', display: null }) } };
+            // Players can keep their server to the party: other friends only see "Playing on a server".
+            if (s.share_server === false && viewer && viewer !== row.id && !this.samePartyAs(viewer, row.id)) {
+                delete out.location.server;
+                if (out.location.kind === 'server') out.location.display = null;
+            }
+            if (s.instance) out.instance = s.instance;
+            if (s.world && s.world.name) out.world = { name: s.world.name };
+            return out;
+        } catch {
+            return { location: { kind: 'launcher', display: null } };
+        }
+    }
+
+    /** A player as seen by friends and party members. */
+    view(rowOrId, except = null, viewer = null) {
+        const row = typeof rowOrId === 'string' ? this.player(rowOrId) : rowOrId;
+        if (!row) {
+            return null;
+        }
+        const online = this.isOnline(row.id, except);
+        return {
+            id: row.id,
+            name: row.name,
+            provider: row.provider,
+            uuid: row.uuid,
+            skin_url: row.skin_url || null,
+            slim: !!row.slim,
+            verified: !!row.verified,
+            online,
+            state: this.stateOf(row, online, viewer),
+        };
+    }
+
+    /** Just enough to show a name and a head. */
+    lite(id) {
+        const row = this.player(id);
+        return row ? { id: row.id, name: row.name, provider: row.provider, uuid: row.uuid, skin_url: row.skin_url || null, slim: !!row.slim } : { id, name: id };
+    }
+
+    // ------------------------------------------------------------------ friends
+
+    friendIds(id) {
+        return this.rows('SELECT b FROM friends WHERE a = ?', id).map((r) => r.b);
+    }
+
+    areFriends(a, b) {
+        return !!this.row('SELECT 1 AS x FROM friends WHERE a = ? AND b = ?', a, b);
+    }
+
+    friendsPayload(id, except = null) {
+        return {
+            friends: this.friendIds(id)
+                .map((f) => this.view(f, except, id))
+                .filter(Boolean)
+                .sort((x, y) => Number(y.online) - Number(x.online) || x.name.localeCompare(y.name)),
+            incoming: this.rows('SELECT src FROM friend_requests WHERE dst = ? ORDER BY created', id).map((r) => this.view(r.src)).filter(Boolean),
+            outgoing: this.rows('SELECT dst FROM friend_requests WHERE src = ? ORDER BY created', id).map((r) => this.view(r.dst)).filter(Boolean),
+        };
+    }
+
+    pushFriends(id) {
+        this.send(id, { type: 'FriendsUpdated', friends: this.friendsPayload(id) });
+    }
+
+    findByName(name, preferProvider) {
+        const matches = this.rows('SELECT * FROM players WHERE name_lc = ? ORDER BY last_seen DESC', String(name).toLowerCase());
+        return matches.find((m) => m.provider === preferProvider) || matches[0] || null;
+    }
+
+    requestFriend(me, body) {
+        let target = null;
+        if (body.player) {
+            target = this.player(String(body.player));
+        } else if (body.name) {
+            target = this.findByName(str(body.name, 32), this.player(me).provider);
+        }
+        if (!target) {
+            throw new ApiError(404, 'player_not_found', "Nobody with that name has used the party yet. Ask them to open the launcher once.");
+        }
+        if (target.id === me) {
+            throw new ApiError(400, 'self', "You can't add yourself.");
+        }
+        if (this.areFriends(me, target.id)) {
+            throw new ApiError(409, 'already_friends', `You're already friends with ${target.name}.`);
+        }
+        if (this.friendIds(me).length >= MAX_FRIENDS) {
+            throw new ApiError(409, 'too_many_friends', 'Your friend list is full.');
+        }
+        // They already asked us: this is an accept.
+        if (this.row('SELECT 1 AS x FROM friend_requests WHERE src = ? AND dst = ?', target.id, me)) {
+            this.acceptFriend(me, target.id);
+            return { status: 'accepted', player: this.view(target.id) };
+        }
+        this.sql.exec('INSERT OR IGNORE INTO friend_requests(src, dst, created) VALUES (?, ?, ?)', me, target.id, Date.now());
+        this.send(target.id, { type: 'FriendRequestReceived', player: this.view(me) });
+        this.pushFriends(target.id);
+        this.pushFriends(me);
+        return { status: 'requested', player: this.view(target.id) };
+    }
+
+    acceptFriend(me, other) {
+        if (!this.row('SELECT 1 AS x FROM friend_requests WHERE src = ? AND dst = ?', other, me)) {
+            throw new ApiError(404, 'no_request', 'That friend request no longer exists.');
+        }
+        this.sql.exec('DELETE FROM friend_requests WHERE (src = ? AND dst = ?) OR (src = ? AND dst = ?)', other, me, me, other);
+        const t = Date.now();
+        this.sql.exec('INSERT OR IGNORE INTO friends(a, b, since) VALUES (?, ?, ?), (?, ?, ?)', me, other, t, other, me, t);
+        this.send(other, { type: 'FriendAdded', player: this.view(me) });
+        this.pushFriends(other);
+        this.pushFriends(me);
+    }
+
+    dropFriendRequest(me, other) {
+        this.sql.exec('DELETE FROM friend_requests WHERE (src = ? AND dst = ?) OR (src = ? AND dst = ?)', other, me, me, other);
+        this.pushFriends(other);
+        this.pushFriends(me);
+    }
+
+    removeFriend(me, other) {
+        this.sql.exec('DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)', me, other, other, me);
+        this.send(other, { type: 'FriendRemoved', player: me });
+        this.send(me, { type: 'FriendRemoved', player: other });
+        this.pushFriends(other);
+        this.pushFriends(me);
+    }
+
+    // ------------------------------------------------------------------ parties
+
+    partyOf(playerId) {
+        const m = this.row('SELECT party FROM party_members WHERE player = ?', playerId);
+        return m ? this.row('SELECT * FROM parties WHERE id = ?', m.party) : null;
+    }
+
+    memberIds(partyId) {
+        return this.rows('SELECT player FROM party_members WHERE party = ? ORDER BY joined_at', partyId).map((r) => r.player);
+    }
+
+    partyPayload(partyId, except = null) {
+        const p = this.row('SELECT * FROM parties WHERE id = ?', partyId);
+        if (!p) {
+            return null;
+        }
+        const members = this.rows('SELECT * FROM party_members WHERE party = ? ORDER BY joined_at', partyId).map((m) => {
+            const v = this.view(m.player, except) || { id: m.player, name: m.player, online: false, state: null };
+            return {
+                player: m.player,
+                name: v.name,
+                provider: v.provider,
+                uuid: v.uuid,
+                skin_url: v.skin_url,
+                slim: v.slim,
+                joined_at: iso(m.joined_at),
+                online: v.online,
+                state: v.state,
+            };
+        });
+        return {
+            id: p.id,
+            leader: p.leader,
+            created_at: iso(p.created),
+            max_size: MAX_PARTY_SIZE,
+            settings: { invite_policy: p.invite_policy },
+            members,
+        };
+    }
+
+    broadcastParty(partyId, except = null) {
+        const party = this.partyPayload(partyId, except);
+        if (!party) return;
+        for (const m of party.members) {
+            this.send(m.player, { type: 'PartyUpdated', party });
+        }
+    }
+
+    invitePayload(inv) {
+        const size = this.row('SELECT COUNT(*) AS n FROM party_members WHERE party = ?', inv.party).n;
+        return {
+            id: inv.id,
+            party_id: inv.party,
+            sender: inv.sender,
+            recipient: inv.recipient,
+            sender_player: this.lite(inv.sender),
+            recipient_player: this.lite(inv.recipient),
+            status: inv.status,
+            created_at: iso(inv.created),
+            expires_at: iso(inv.expires),
+            party_size: size,
+            max_size: MAX_PARTY_SIZE,
+        };
+    }
+
+    incomingInvites(me) {
+        return this.rows("SELECT * FROM party_invites WHERE recipient = ? AND status = 'pending' AND expires > ? ORDER BY created", me, Date.now()).map((i) =>
+            this.invitePayload(i),
+        );
+    }
+
+    outgoingInvites(me) {
+        const party = this.partyOf(me);
+        if (!party) return [];
+        return this.rows("SELECT * FROM party_invites WHERE party = ? AND status = 'pending' AND expires > ? ORDER BY created", party.id, Date.now()).map((i) =>
+            this.invitePayload(i),
+        );
+    }
+
+    setInviteStatus(inv, status) {
+        this.sql.exec('UPDATE party_invites SET status = ? WHERE id = ?', status, inv.id);
+        const packet = { type: 'PartyInviteUpdated', invite_id: inv.id, status };
+        this.send(inv.recipient, packet);
+        for (const m of this.memberIds(inv.party)) {
+            this.send(m, packet);
+        }
+        if (!this.memberIds(inv.party).includes(inv.sender)) {
+            this.send(inv.sender, packet);
+        }
+    }
+
+    requireParty(me) {
+        const p = this.partyOf(me);
+        if (!p) {
+            throw new ApiError(404, 'not_in_party', "You're not in a party.");
+        }
+        return p;
+    }
+
+    requireLeader(me) {
+        const p = this.requireParty(me);
+        if (p.leader !== me) {
+            throw new ApiError(403, 'not_leader', 'Only the party leader can do that.');
+        }
+        return p;
+    }
+
+    createParty(me) {
+        if (this.partyOf(me)) {
+            throw new ApiError(409, 'already_in_party', "You're already in a party.");
+        }
+        const id = crypto.randomUUID();
+        const t = Date.now();
+        this.sql.exec("INSERT INTO parties(id, leader, invite_policy, created) VALUES (?, ?, 'members', ?)", id, me, t);
+        this.sql.exec('INSERT INTO party_members(player, party, joined_at) VALUES (?, ?, ?)', me, id, t);
+        this.broadcastParty(id);
+        return this.partyPayload(id);
+    }
+
+    /** Removes a member; closes the party when nobody is left. */
+    removeMember(partyId, playerId, reason) {
+        const party = this.row('SELECT * FROM parties WHERE id = ?', partyId);
+        if (!party) return;
+        this.sql.exec('DELETE FROM party_members WHERE player = ?', playerId);
+        this.send(playerId, { type: 'PartyLeft', party_id: partyId, reason });
+        const rest = this.memberIds(partyId);
+        if (!rest.length) {
+            this.closeParty(partyId, 'disbanded', false);
+            return;
+        }
+        if (party.leader === playerId) {
+            // Leadership passes to the longest-standing member who is online, else the longest-standing one.
+            const next = rest.find((m) => this.isOnline(m)) || rest[0];
+            this.sql.exec('UPDATE parties SET leader = ? WHERE id = ?', next, partyId);
+        }
+        // Invites the leaver sent stay valid: the party still exists.
+        this.broadcastParty(partyId);
+    }
+
+    closeParty(partyId, reason, notify = true) {
+        const members = this.memberIds(partyId);
+        for (const inv of this.rows("SELECT * FROM party_invites WHERE party = ? AND status = 'pending'", partyId)) {
+            this.setInviteStatus(inv, 'cancelled');
+        }
+        this.sql.exec('DELETE FROM party_members WHERE party = ?', partyId);
+        this.sql.exec('DELETE FROM parties WHERE id = ?', partyId);
+        this.sql.exec('DELETE FROM party_invites WHERE party = ?', partyId);
+        if (notify) {
+            for (const m of members) {
+                this.send(m, { type: 'PartyLeft', party_id: partyId, reason });
+            }
+        }
+    }
+
+    invite(me, body) {
+        let party = this.partyOf(me);
+        if (!party) {
+            // Inviting someone while alone starts a party, like pressing "Create party" first.
+            this.createParty(me);
+            party = this.partyOf(me);
+        }
+        if (party.invite_policy === 'leader' && party.leader !== me) {
+            throw new ApiError(403, 'not_leader', `Only ${this.lite(party.leader).name} can invite players.`);
+        }
+        const target = body.player ? this.player(String(body.player)) : body.name ? this.findByName(str(body.name, 32), this.player(me).provider) : null;
+        if (!target) {
+            throw new ApiError(404, 'player_not_found', "Nobody with that name has used the party yet.");
+        }
+        if (target.id === me) {
+            throw new ApiError(400, 'self', "You can't invite yourself.");
+        }
+        if (!this.areFriends(me, target.id)) {
+            throw new ApiError(403, 'not_friends', `Add ${target.name} as a friend first.`);
+        }
+        const members = this.memberIds(party.id);
+        if (members.includes(target.id)) {
+            throw new ApiError(409, 'already_member', `${target.name} is already in the party.`);
+        }
+        if (members.length >= MAX_PARTY_SIZE) {
+            throw new ApiError(409, 'party_full', 'The party is full. Kick a player to invite someone else.');
+        }
+        const t = Date.now();
+        const existing = this.row(
+            "SELECT * FROM party_invites WHERE party = ? AND recipient = ? AND status = 'pending' AND expires > ?",
+            party.id,
+            target.id,
+            t,
+        );
+        if (existing) {
+            return this.invitePayload(existing);
+        }
+        const inv = { id: crypto.randomUUID(), party: party.id, sender: me, recipient: target.id, status: 'pending', created: t, expires: t + INVITE_TTL };
+        this.sql.exec(
+            'INSERT INTO party_invites(id, party, sender, recipient, status, created, expires) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            inv.id,
+            inv.party,
+            inv.sender,
+            inv.recipient,
+            inv.status,
+            inv.created,
+            inv.expires,
+        );
+        const payload = this.invitePayload(inv);
+        this.send(target.id, { type: 'PartyInviteReceived', invite: payload });
+        for (const m of members) {
+            this.send(m, { type: 'PartyInviteSent', invite: payload });
+        }
+        return payload;
+    }
+
+    acceptInvite(me, inviteId, leaveCurrent) {
+        const inv = this.row('SELECT * FROM party_invites WHERE id = ? AND recipient = ?', inviteId, me);
+        if (!inv || inv.status !== 'pending') {
+            throw new ApiError(404, 'invite_gone', 'That invite is no longer valid.');
+        }
+        if (inv.expires <= Date.now()) {
+            this.setInviteStatus(inv, 'expired');
+            throw new ApiError(410, 'invite_expired', 'That invite has expired.');
+        }
+        const target = this.row('SELECT * FROM parties WHERE id = ?', inv.party);
+        if (!target) {
+            this.setInviteStatus(inv, 'cancelled');
+            throw new ApiError(404, 'party_gone', 'That party no longer exists.');
+        }
+        const current = this.partyOf(me);
+        if (current && current.id === target.id) {
+            this.setInviteStatus(inv, 'accepted');
+            return this.partyPayload(target.id);
+        }
+        if (current && !leaveCurrent) {
+            throw new ApiError(409, 'in_party', "You're already in a party. Leave it to join this one.");
+        }
+        if (this.memberIds(target.id).length >= MAX_PARTY_SIZE) {
+            throw new ApiError(409, 'party_full', 'That party is full.');
+        }
+        if (current) {
+            this.removeMember(current.id, me, 'left');
+        }
+        this.sql.exec('INSERT INTO party_members(player, party, joined_at) VALUES (?, ?, ?)', me, target.id, Date.now());
+        this.sql.exec('UPDATE parties SET empty_since = NULL WHERE id = ?', target.id);
+        this.setInviteStatus(inv, 'accepted');
+        // Any other invites into the same party are now pointless.
+        for (const other of this.rows("SELECT * FROM party_invites WHERE party = ? AND recipient = ? AND status = 'pending'", target.id, me)) {
+            this.setInviteStatus(other, 'accepted');
+        }
+        this.broadcastParty(target.id);
+        return this.partyPayload(target.id);
+    }
+
+    // ------------------------------------------------------------------ presence
+
+    setPresence(me, body, ip) {
+        const loc = body.location || {};
+        const kind = LOCATION_KINDS.has(loc.kind) ? loc.kind : 'menu';
+        const state = { location: { kind, display: str(loc.display, 80) || null }, share_server: body.share_server !== false };
+        if (kind === 'server' && loc.server) {
+            state.location.server = str(loc.server, 255);
+        }
+        if (body.instance && typeof body.instance === 'object') {
+            state.instance = {
+                name: str(body.instance.name, 80),
+                mc_version: str(body.instance.mc_version, 32),
+                loader: str(body.instance.loader, 32),
+            };
+        }
+        if (body.world && typeof body.world === 'object' && body.world.name) {
+            const lan = Array.isArray(body.world.lan) ? body.world.lan.slice(0, 4).map((a) => str(a, 45)).filter(Boolean) : [];
+            state.world = {
+                name: str(body.world.name, 80),
+                lan,
+                lan_port: Number(body.world.lan_port) | 0,
+                public_port: Number(body.world.public_port) | 0,
+                access: body.world.access === 'party' ? 'party' : 'friends',
+            };
+            state.location.kind = 'hosted_world';
+            if (!state.location.display) state.location.display = state.world.name;
+        }
+        this.sql.exec('UPDATE players SET state = ?, ip = ?, last_seen = ? WHERE id = ?', JSON.stringify(state), ip || null, Date.now(), me);
+        this.announceState(me);
+        return this.view(me);
+    }
+
+    /** Tells friends and party members that a player's status changed. */
+    announceState(id, except = null) {
+        const v = this.view(id, except);
+        if (!v) return;
+        for (const f of this.friendIds(id)) {
+            this.send(f, { type: 'FriendStateChanged', player: this.view(id, except, f) });
+        }
+        const party = this.partyOf(id);
+        if (party) {
+            for (const m of this.memberIds(party.id)) {
+                this.send(m, { type: 'PartyMemberStateChanged', party_id: party.id, player: id, online: v.online, state: v.state });
+            }
+        }
+    }
+
+    canSeeWorld(guest, host, access = 'friends') {
+        if (access !== 'party' && this.areFriends(guest, host)) return true;
+        const a = this.partyOf(guest);
+        const b = this.partyOf(host);
+        return !!(a && b && a.id === b.id);
+    }
+
+    async connectWorld(me, hostId, ip) {
+        const host = this.player(hostId);
+        let world = null;
+        try {
+            world = host ? JSON.parse(host.state || '{}').world || null : null;
+        } catch {
+            world = null;
+        }
+        if (!host || !this.canSeeWorld(me, hostId, world ? world.access : 'friends')) {
+            throw new ApiError(403, 'world_forbidden', "You can't join that world.");
+        }
+        if (!this.isOnline(hostId)) {
+            throw new ApiError(409, 'host_offline', `${host.name} is offline.`);
+        }
+        if (!world) {
+            throw new ApiError(404, 'no_world', `${host.name} isn't sharing a world right now.`);
+        }
+        const conn = randomHex(16);
+        const hostSecret = randomHex(16);
+        const guestSecret = randomHex(16);
+        const relay = this.env.RELAY.get(this.env.RELAY.idFromName(conn));
+        const res = await relay.fetch('https://relay.internal/internal/setup', {
+            method: 'POST',
+            body: JSON.stringify({ host: hostSecret, guest: guestSecret }),
+        });
+        if (!res.ok) {
+            throw new ApiError(503, 'relay_unavailable', 'The world relay is unavailable right now.');
+        }
+        this.send(hostId, { type: 'WorldConnect', conn, secret: hostSecret, guest: this.lite(me) });
+        const direct = [];
+        if (host.ip && ip && host.ip === ip && world.lan_port) {
+            for (const a of world.lan) direct.push({ host: a, port: world.lan_port, kind: 'lan' });
+        } else if (host.ip && world.public_port && isPublicIPv4(host.ip)) {
+            direct.push({ host: host.ip, port: world.public_port, kind: 'public' });
+        }
+        return { conn, secret: guestSecret, world: world.name, direct };
+    }
+
+    // ------------------------------------------------------------------ auth
+
+    async authenticate(request) {
+        const header = request.headers.get('Authorization') || '';
+        const url = new URL(request.url);
+        const token = header.startsWith('Bearer ') ? header.slice(7).trim() : url.searchParams.get('token') || '';
+        if (!token) {
+            throw new ApiError(401, 'unauthorized', 'Sign in first.');
+        }
+        const s = this.row('SELECT * FROM sessions WHERE token = ?', await sha256Hex(token));
+        if (!s || s.expires < Date.now() || !this.player(s.player)) {
+            throw new ApiError(401, 'unauthorized', 'Your party sign-in expired.');
+        }
+        if (s.expires - Date.now() < SESSION_TTL - 24 * 3600 * 1000) {
+            this.sql.exec('UPDATE sessions SET expires = ? WHERE token = ?', Date.now() + SESSION_TTL, s.token);
+        }
+        return s.player;
+    }
+
+    async issueSession(provider, uuid, name, skinUrl, slim, verified) {
+        const id = `${provider}:${uuid}`;
+        const t = Date.now();
+        this.sql.exec(
+            `INSERT INTO players(id, provider, uuid, name, name_lc, skin_url, slim, verified, created, last_seen)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(id) DO UPDATE SET name = excluded.name, name_lc = excluded.name_lc, skin_url = excluded.skin_url,
+                 slim = excluded.slim, verified = excluded.verified, last_seen = excluded.last_seen`,
+            id,
+            provider,
+            uuid,
+            name,
+            name.toLowerCase(),
+            skinUrl || null,
+            slim ? 1 : 0,
+            verified ? 1 : 0,
+            t,
+            t,
+        );
+        const token = randomHex(32);
+        this.sql.exec('INSERT INTO sessions(token, player, expires) VALUES (?, ?, ?)', await sha256Hex(token), id, t + SESSION_TTL);
+        await this.ensureAlarm();
+        return { token, player: this.view(id) };
+    }
+
+    // ------------------------------------------------------------------ http
+
+    async fetch(request) {
+        try {
+            return await this.route(request);
+        } catch (e) {
+            if (e instanceof ApiError) {
+                return json(e.status, { error: e.code, message: e.message });
+            }
+            console.error('hub error', e && e.stack ? e.stack : e);
+            return json(500, { error: 'internal', message: 'Something went wrong on the party server.' });
+        }
+    }
+
+    async body(request) {
+        if (request.method === 'GET' || request.method === 'DELETE') {
+            return {};
+        }
+        const text = await request.text();
+        if (!text) return {};
+        if (text.length > 16384) throw new ApiError(413, 'too_large', 'Request too large.');
+        try {
+            const b = JSON.parse(text);
+            return b && typeof b === 'object' ? b : {};
+        } catch {
+            throw new ApiError(400, 'bad_json', 'Malformed request.');
+        }
+    }
+
+    async route(request) {
+        const url = new URL(request.url);
+        const path = url.pathname.replace(/\/+$/, '') || '/';
+        const method = request.method;
+        const ip = request.headers.get('CF-Connecting-IP') || '';
+        const parts = path.split('/').filter(Boolean); // ["v1", "party", ...]
+
+        if (path === '/' || path === '/v1/info') {
+            return json(200, {
+                service: 'brthrhd-party',
+                version: 2,
+                name: this.serverName,
+                providers: Object.entries(this.providers).map(([id, p]) => ({ id, name: p.name })),
+                allow_offline: this.allowOffline,
+                max_party_size: MAX_PARTY_SIZE,
+                relay: true,
+            });
+        }
+
+        // ---- sign-in
+        if (method === 'POST' && path === '/v1/auth/challenge') {
+            const b = await this.body(request);
+            const provider = str(b.provider, 32);
+            if (!this.providers[provider]) {
+                throw new ApiError(400, 'unsupported_provider', "This party server doesn't accept that account type.");
+            }
+            const id = randomHex(12);
+            const serverId = randomHex(20);
+            this.sql.exec('DELETE FROM challenges WHERE expires < ?', Date.now());
+            this.sql.exec('INSERT INTO challenges(id, server_id, provider, expires) VALUES (?, ?, ?, ?)', id, serverId, provider, Date.now() + CHALLENGE_TTL);
+            return json(200, { challenge_id: id, server_id: serverId });
+        }
+        if (method === 'POST' && path === '/v1/auth/verify') {
+            const b = await this.body(request);
+            const c = this.row('SELECT * FROM challenges WHERE id = ?', str(b.challenge_id));
+            if (!c || c.expires < Date.now()) {
+                throw new ApiError(400, 'challenge_expired', 'Sign-in took too long, try again.');
+            }
+            this.sql.exec('DELETE FROM challenges WHERE id = ?', c.id);
+            const username = str(b.username, 32);
+            if (!isPlausibleUsername(username)) {
+                throw new ApiError(400, 'bad_username', 'Invalid username.');
+            }
+            const who = await verifyHasJoined(this.providers[c.provider], username, c.server_id);
+            if (!who) {
+                throw new ApiError(401, 'not_verified', `${this.providers[c.provider].name} didn't confirm this account. Try signing in again.`);
+            }
+            return json(200, await this.issueSession(c.provider, who.uuid, who.name, who.skinUrl, who.slim, true));
+        }
+        if (method === 'POST' && path === '/v1/auth/offline') {
+            if (!this.allowOffline) {
+                throw new ApiError(403, 'offline_disabled', "This party server doesn't accept offline accounts.");
+            }
+            const b = await this.body(request);
+            const name = str(b.username, 16);
+            if (!isValidOfflineName(name)) {
+                throw new ApiError(400, 'bad_username', 'Invalid username.');
+            }
+            return json(200, await this.issueSession('offline', await offlineUuid(name), name, null, false, false));
+        }
+
+        const me = await this.authenticate(request);
+
+        // ---- live events
+        if (path === '/v1/ws') {
+            if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') {
+                throw new ApiError(426, 'websocket_required', 'Expected a WebSocket.');
+            }
+            const wasOnline = this.isOnline(me);
+            const pair = new WebSocketPair();
+            const [client, server] = Object.values(pair);
+            this.ctx.acceptWebSocket(server, [me]);
+            server.serializeAttachment({ player: me, since: Date.now() });
+            this.sql.exec('UPDATE players SET last_seen = ?, ip = ? WHERE id = ?', Date.now(), ip || null, me);
+            if (!wasOnline) {
+                this.sql.exec("UPDATE players SET state = NULL WHERE id = ?", me);
+            }
+            const party = this.partyOf(me);
+            if (party) {
+                this.sql.exec('UPDATE parties SET empty_since = NULL WHERE id = ?', party.id);
+                this.sql.exec('UPDATE party_members SET offline_since = NULL WHERE player = ?', me);
+            }
+            server.send(
+                JSON.stringify({
+                    type: 'Hello',
+                    me: this.view(me),
+                    friends: this.friendsPayload(me),
+                    party: party ? this.partyPayload(party.id) : null,
+                    invites: { incoming: this.incomingInvites(me), outgoing: this.outgoingInvites(me) },
+                }),
+            );
+            if (!wasOnline) {
+                this.announceState(me);
+            }
+            await this.ensureAlarm();
+            return new Response(null, { status: 101, webSocket: client });
+        }
+
+        const b = await this.body(request);
+
+        if (method === 'GET' && path === '/v1/me') {
+            const party = this.partyOf(me);
+            return json(200, {
+                me: this.view(me),
+                friends: this.friendsPayload(me),
+                party: party ? this.partyPayload(party.id) : null,
+                invites: { incoming: this.incomingInvites(me), outgoing: this.outgoingInvites(me) },
+            });
+        }
+        if (method === 'PUT' && path === '/v1/presence') {
+            return json(200, this.setPresence(me, b, ip));
+        }
+
+        // ---- friends
+        if (parts[1] === 'friends') {
+            if (method === 'GET' && parts.length === 2) return json(200, this.friendsPayload(me));
+            if (method === 'POST' && path === '/v1/friends/requests') return json(200, this.requestFriend(me, b));
+            if (method === 'POST' && parts[2] === 'requests' && parts[4] === 'accept') {
+                this.acceptFriend(me, decodeURIComponent(parts[3]));
+                return json(200, this.friendsPayload(me));
+            }
+            if (method === 'DELETE' && parts[2] === 'requests' && parts.length === 4) {
+                this.dropFriendRequest(me, decodeURIComponent(parts[3]));
+                return json(204);
+            }
+            if (method === 'DELETE' && parts.length === 3) {
+                this.removeFriend(me, decodeURIComponent(parts[2]));
+                return json(204);
+            }
+        }
+
+        // ---- party (same paths as OneClient's party client)
+        if (parts[1] === 'party') {
+            if (parts.length === 2) {
+                if (method === 'GET') {
+                    const p = this.partyOf(me);
+                    return p ? json(200, this.partyPayload(p.id)) : json(204);
+                }
+                if (method === 'POST') return json(200, this.createParty(me));
+                if (method === 'DELETE') {
+                    const p = this.requireLeader(me);
+                    this.closeParty(p.id, 'disbanded');
+                    return json(204);
+                }
+            }
+            if (method === 'POST' && path === '/v1/party/leave') {
+                const p = this.requireParty(me);
+                this.removeMember(p.id, me, 'left');
+                return json(204);
+            }
+            if (method === 'POST' && path === '/v1/party/leader') {
+                const p = this.requireLeader(me);
+                const target = str(b.player, 80);
+                if (!this.memberIds(p.id).includes(target)) throw new ApiError(404, 'not_member', "They're not in the party.");
+                this.sql.exec('UPDATE parties SET leader = ? WHERE id = ?', target, p.id);
+                this.broadcastParty(p.id);
+                return json(200, this.partyPayload(p.id));
+            }
+            if (method === 'PATCH' && path === '/v1/party/settings') {
+                const p = this.requireLeader(me);
+                const policy = b.invite_policy === 'leader' ? 'leader' : 'members';
+                this.sql.exec('UPDATE parties SET invite_policy = ? WHERE id = ?', policy, p.id);
+                this.broadcastParty(p.id);
+                return json(200, this.partyPayload(p.id));
+            }
+            if (method === 'DELETE' && parts[2] === 'members' && parts.length === 4) {
+                const p = this.requireLeader(me);
+                const target = decodeURIComponent(parts[3]);
+                if (target === me) throw new ApiError(400, 'self', 'Use Leave instead.');
+                if (!this.memberIds(p.id).includes(target)) throw new ApiError(404, 'not_member', "They're not in the party.");
+                this.removeMember(p.id, target, 'kicked');
+                return json(204);
+            }
+            if (method === 'POST' && path === '/v1/party/invites') return json(200, this.invite(me, b));
+            if (method === 'GET' && path === '/v1/party/invites/incoming') return json(200, this.incomingInvites(me));
+            if (method === 'GET' && path === '/v1/party/invites/outgoing') return json(200, this.outgoingInvites(me));
+            if (parts[2] === 'invites' && parts.length >= 4) {
+                const inviteId = decodeURIComponent(parts[3]);
+                if (method === 'POST' && parts[4] === 'accept') return json(200, this.acceptInvite(me, inviteId, !!b.leave_current));
+                if (method === 'POST' && parts[4] === 'decline') {
+                    const inv = this.row("SELECT * FROM party_invites WHERE id = ? AND recipient = ? AND status = 'pending'", inviteId, me);
+                    if (inv) this.setInviteStatus(inv, 'declined');
+                    return json(204);
+                }
+                if (method === 'DELETE' && parts.length === 4) {
+                    const inv = this.row("SELECT * FROM party_invites WHERE id = ? AND status = 'pending'", inviteId);
+                    const p = this.partyOf(me);
+                    if (!inv || !p || inv.party !== p.id) throw new ApiError(404, 'invite_gone', 'That invite is no longer pending.');
+                    if (inv.sender !== me && p.leader !== me) throw new ApiError(403, 'not_leader', 'Only the leader or the sender can cancel this invite.');
+                    this.setInviteStatus(inv, 'cancelled');
+                    return json(204);
+                }
+            }
+            if (method === 'POST' && path === '/v1/party/chat') {
+                const p = this.requireParty(me);
+                const text = str(b.text, 300).trim();
+                if (!text) throw new ApiError(400, 'empty', 'Say something first.');
+                const packet = { type: 'PartyChat', party_id: p.id, from: this.lite(me), text, at: iso(Date.now()) };
+                for (const m of this.memberIds(p.id)) this.send(m, packet);
+                return json(204);
+            }
+            if (method === 'POST' && path === '/v1/party/launch') {
+                const p = this.requireLeader(me);
+                const packet = {
+                    type: 'PartyLaunch',
+                    party_id: p.id,
+                    by: this.lite(me),
+                    instance: b.instance && typeof b.instance === 'object'
+                        ? { name: str(b.instance.name, 80), mc_version: str(b.instance.mc_version, 32), loader: str(b.instance.loader, 32) }
+                        : null,
+                    server: str(b.server, 255) || null,
+                    world_host: b.world ? me : null,
+                };
+                for (const m of this.memberIds(p.id)) if (m !== me) this.send(m, packet);
+                return json(204);
+            }
+        }
+
+        // ---- world sharing
+        if (method === 'POST' && parts[1] === 'worlds' && parts[3] === 'connect' && parts.length === 4) {
+            return json(200, await this.connectWorld(me, decodeURIComponent(parts[2]), ip));
+        }
+
+        throw new ApiError(404, 'not_found', 'Unknown endpoint.');
+    }
+
+    // ------------------------------------------------------------------ websocket lifecycle
+
+    async webSocketMessage(ws, message) {
+        // Launchers only send "ping", which the auto-response answers without waking us.
+        if (message === 'ping') {
+            ws.send('pong');
+        }
+    }
+
+    async webSocketClose(ws, code) {
+        try {
+            ws.close(code === 1005 || code === 1006 ? 1000 : code, 'bye');
+        } catch {
+            // already closed
+        }
+        this.socketGone(ws);
+    }
+
+    async webSocketError(ws) {
+        this.socketGone(ws);
+    }
+
+    socketGone(ws) {
+        const a = ws.deserializeAttachment();
+        if (!a || !a.player) return;
+        if (this.isOnline(a.player, ws)) return;
+        this.wentOffline(a.player, ws);
+    }
+
+    wentOffline(id, except = null) {
+        const t = Date.now();
+        this.sql.exec('UPDATE players SET state = NULL, last_seen = ? WHERE id = ?', t, id);
+        const party = this.partyOf(id);
+        if (party) {
+            this.sql.exec('UPDATE party_members SET offline_since = ? WHERE player = ?', t, id);
+            if (!this.memberIds(party.id).some((m) => this.isOnline(m, except))) {
+                this.sql.exec('UPDATE parties SET empty_since = ? WHERE id = ?', t, party.id);
+            }
+        }
+        this.announceState(id, except);
+    }
+
+    // ------------------------------------------------------------------ housekeeping
+
+    async ensureAlarm() {
+        const at = await this.ctx.storage.getAlarm();
+        if (at == null) {
+            await this.ctx.storage.setAlarm(Date.now() + SWEEP_EVERY);
+        }
+    }
+
+    async alarm() {
+        const t = Date.now();
+
+        // Connections that stopped pinging (sleep, network loss) count as offline.
+        for (const ws of this.ctx.getWebSockets()) {
+            const a = ws.deserializeAttachment() || {};
+            const last = this.ctx.getWebSocketAutoResponseTimestamp(ws);
+            const seen = Math.max(last ? last.getTime() : 0, a.since || 0);
+            if (t - seen > STALE_SOCKET) {
+                try {
+                    ws.close(1001, 'timeout');
+                } catch {
+                    // ignore
+                }
+                if (a.player && !this.isOnline(a.player, ws)) {
+                    this.wentOffline(a.player, ws);
+                }
+            }
+        }
+
+        for (const inv of this.rows("SELECT * FROM party_invites WHERE status = 'pending' AND expires <= ?", t)) {
+            this.setInviteStatus(inv, 'expired');
+        }
+        this.sql.exec("DELETE FROM party_invites WHERE status != 'pending' AND created < ?", t - 3600 * 1000);
+
+        for (const m of this.rows('SELECT * FROM party_members WHERE offline_since IS NOT NULL AND offline_since < ?', t - OFFLINE_MEMBER_TTL)) {
+            if (!this.isOnline(m.player)) this.removeMember(m.party, m.player, 'expired');
+        }
+        for (const p of this.rows('SELECT id FROM parties WHERE empty_since IS NOT NULL AND empty_since < ?', t - EMPTY_PARTY_TTL)) {
+            this.closeParty(p.id, 'expired');
+        }
+        this.sql.exec('DELETE FROM sessions WHERE expires < ?', t);
+        this.sql.exec('DELETE FROM challenges WHERE expires < ?', t);
+
+        const busy =
+            this.ctx.getWebSockets().length > 0 ||
+            this.row("SELECT 1 AS x FROM party_invites WHERE status = 'pending' LIMIT 1") ||
+            this.row('SELECT 1 AS x FROM parties LIMIT 1');
+        if (busy) {
+            await this.ctx.storage.setAlarm(t + SWEEP_EVERY);
+        }
+    }
+}

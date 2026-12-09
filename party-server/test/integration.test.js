@@ -1,44 +1,54 @@
 // SPDX-License-Identifier: GPL-3.0-only
-'use strict';
+// End-to-end test: starts `wrangler dev` with offline sign-in allowed and plays through the party flows.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const net = require('node:net');
-const { startServer } = require('../src/index');
-const { buildProviders } = require('../src/auth');
-const { JsonStore } = require('../src/store');
-const { startMockSessionServer, openEvents } = require('./helpers');
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const PORT = 8790 + Math.floor(Math.random() * 100);
+const BASE = process.env.PARTY_TEST_URL || `http://127.0.0.1:${PORT}`;
+let proc;
+let stateDir;
 
-async function boot(t, extra = {}) {
-    const session = await startMockSessionServer();
-    const config = {
-        host: '127.0.0.1',
-        port: 0,
-        relayPort: 0,
-        relayEnabled: true,
-        publicRelayHost: '',
-        publicRelayPort: 0,
-        serverName: 'Test',
-        allowOffline: true,
-        maxPartySize: 4,
-        maxTunnelsPerHost: 4,
-        trustProxy: false,
-        offlineGraceMs: 50,
-        providers: buildProviders({ test: { name: 'Test Auth', hasJoined: `${session.base}/hasJoined` } }, ['test']),
-        ...extra,
-    };
-    const srv = await startServer(config, { log: () => {}, store: new JsonStore(null) });
-    const base = `http://127.0.0.1:${srv.httpPort}`;
-    t.after(async () => {
-        await srv.close();
-        await session.close();
-    });
-    return { srv, base, session };
-}
+before(async () => {
+    if (process.env.PARTY_TEST_URL) return;
+    stateDir = mkdtempSync(join(tmpdir(), 'party-test-'));
+    proc = spawn(
+        'npx',
+        ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'ALLOW_OFFLINE:true', '--persist-to', stateDir, '--log-level', 'warn'],
+        { cwd: root, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NO_PROXY: '127.0.0.1,localhost', WRANGLER_SEND_METRICS: 'false' } },
+    );
+    proc.stderr.on('data', (d) => process.env.DEBUG && process.stderr.write(d));
+    for (let i = 0; i < 120; i++) {
+        try {
+            const r = await fetch(`${BASE}/v1/info`);
+            if (r.ok) return;
+        } catch {
+            // not up yet
+        }
+        await new Promise((r) => setTimeout(r, 500));
+    }
+    throw new Error('wrangler dev did not start');
+});
 
-async function api(base, path, token, body) {
-    const res = await fetch(base + path, {
-        method: body === undefined ? 'GET' : 'POST',
+after(() => {
+    if (proc) {
+        try {
+            process.kill(-proc.pid, 'SIGTERM');
+        } catch {
+            proc.kill('SIGTERM');
+        }
+    }
+    if (stateDir) rmSync(stateDir, { recursive: true, force: true });
+});
+
+async function api(token, method, path, body) {
+    const res = await fetch(BASE + path, {
+        method,
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: body === undefined ? undefined : JSON.stringify(body),
     });
@@ -46,170 +56,216 @@ async function api(base, path, token, body) {
     return { status: res.status, body: text ? JSON.parse(text) : null };
 }
 
-/** Full launcher-side sign in: challenge -> session/join -> verify. */
-async function signIn(base, session, name, uuid) {
-    const accessToken = `tok-${name}`;
-    session.addAccount(name, uuid, accessToken);
-    const ch = await api(base, '/api/v1/auth/challenge', null, {});
-    assert.equal(ch.status, 200);
-    const join = await fetch(`${session.base}/join`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accessToken, selectedProfile: uuid, serverId: ch.body.serverId }),
-    });
-    assert.equal(join.status, 204);
-    const v = await api(base, '/api/v1/auth/verify', null, { challengeId: ch.body.challengeId, provider: 'test', username: name });
-    assert.equal(v.status, 200, JSON.stringify(v.body));
-    return v.body;
+/** A signed-in player with a live connection that records packets. */
+async function player(name) {
+    const r = await api(null, 'POST', '/v1/auth/offline', { username: name });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const p = { name, token: r.body.token, id: r.body.player.id, packets: [], waiters: [] };
+    p.ws = new WebSocket(`${BASE.replace('http', 'ws')}/v1/ws?token=${p.token}`);
+    p.ws.onmessage = (e) => {
+        if (e.data === 'pong') return;
+        const packet = JSON.parse(e.data);
+        p.packets.push(packet);
+        p.waiters = p.waiters.filter((w) => !w(packet));
+    };
+    p.next = (type, pred = () => true, ms = 5000) => {
+        const found = p.packets.findIndex((x) => x.type === type && pred(x));
+        if (found >= 0) return Promise.resolve(p.packets.splice(found, 1)[0]);
+        return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error(`${name}: no ${type} packet`)), ms);
+            p.waiters.push((x) => {
+                if (x.type === type && pred(x)) {
+                    p.packets.splice(p.packets.indexOf(x), 1);
+                    clearTimeout(timer);
+                    resolve(x);
+                    return true;
+                }
+                return false;
+            });
+        });
+    };
+    p.call = (method, path, body) => api(p.token, method, path, body);
+    const hello = await p.next('Hello');
+    assert.equal(hello.me.name, name);
+    return p;
 }
 
-test('info endpoint describes providers and relay', async (t) => {
-    const { base, srv } = await boot(t);
-    const info = await api(base, '/api/v1/info');
-    assert.equal(info.status, 200);
-    assert.deepEqual(info.body.providers.map((p) => p.id), ['test']);
-    assert.equal(info.body.relay.enabled, true);
-    assert.equal(info.body.relay.port, srv.relayPort);
+async function befriend(a, b) {
+    const r = await a.call('POST', '/v1/friends/requests', { name: b.name });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    await b.next('FriendRequestReceived', (x) => x.player.id === a.id);
+    const acc = await b.call('POST', `/v1/friends/requests/${encodeURIComponent(a.id)}/accept`);
+    assert.equal(acc.status, 200);
+    await a.next('FriendAdded', (x) => x.player.id === b.id);
+}
+
+test('info is public, everything else needs a sign-in', async () => {
+    const info = await api(null, 'GET', '/v1/info');
+    assert.equal(info.body.service, 'brthrhd-party');
+    assert.equal(info.body.max_party_size, 8);
+    assert.equal((await api(null, 'GET', '/v1/party')).status, 401);
+    assert.equal((await api('nope', 'GET', '/v1/party')).status, 401);
 });
 
-test('verification rejects people who did not join', async (t) => {
-    const { base, session } = await boot(t);
-    session.addAccount('Steve', 'a'.repeat(32), 'tok');
-    const ch = await api(base, '/api/v1/auth/challenge', null, {});
-    const v = await api(base, '/api/v1/auth/verify', null, { challengeId: ch.body.challengeId, provider: 'test', username: 'Steve' });
-    assert.equal(v.status, 401);
-    const again = await api(base, '/api/v1/auth/verify', null, { challengeId: ch.body.challengeId, provider: 'test', username: 'Steve' });
-    assert.equal(again.status, 400, 'challenges are single use');
-    const unauth = await api(base, '/api/v1/state', 'nope');
-    assert.equal(unauth.status, 401);
-});
+test('friends, invites, leader, kick, leave and disband', async () => {
+    const alice = await player('Alice');
+    const bob = await player('Bob');
+    const carol = await player('Carol');
 
-test('two players befriend, party up, chat, launch together and tunnel into a hosted world', async (t) => {
-    const { base, session, srv } = await boot(t);
-    const alice = await signIn(base, session, 'Alice', '1'.repeat(32));
-    const bob = await signIn(base, session, 'Bob', '2'.repeat(32));
-    assert.equal(alice.me.id, `test:${'1'.repeat(32)}`);
-    assert.equal(alice.me.skinUrl, 'http://skins.test/Alice.png');
-
-    const ea = openEvents(`${base}/api/v1/events`, alice.token);
-    const eb = openEvents(`${base}/api/v1/events`, bob.token);
-    t.after(() => {
-        ea.close();
-        eb.close();
-    });
-    await ea.ready;
-    await eb.ready;
-    await ea.waitFor('snapshot');
-    await eb.waitFor('snapshot');
-
-    // friends
-    assert.equal((await api(base, '/api/v1/friends/request', alice.token, { name: 'bob' })).status, 200);
-    const req = await eb.waitFor('friends', (d) => d.incoming.length === 1);
-    assert.equal(req.data.incoming[0].name, 'Alice');
-    assert.equal((await api(base, '/api/v1/friends/accept', bob.token, { id: alice.me.id })).status, 200);
-    await ea.waitFor('friends', (d) => d.friends.some((f) => f.name === 'Bob' && f.online));
-
-    // party
-    const inv = await api(base, '/api/v1/party/invite', alice.token, { id: bob.me.id });
-    assert.equal(inv.status, 200);
-    const invites = await eb.waitFor('invites', (d) => d.length === 1);
-    const joined = await api(base, '/api/v1/party/accept', bob.token, { inviteId: invites.data[0].id });
-    assert.equal(joined.status, 200);
-    assert.equal(joined.body.members.length, 2);
-    await ea.waitFor('party', (d) => d && d.members.length === 2);
-
-    // chat
-    await api(base, '/api/v1/party/chat', bob.token, { text: 'ready?' });
-    const chat = await ea.waitFor('chat');
-    assert.equal(chat.data.text, 'ready?');
-
-    // presence is visible to party members
-    await api(base, '/api/v1/presence', alice.token, { state: 'playing', instance: { name: 'Pack', mcVersion: '1.21.1', loader: 'Fabric' }, server: 'mc.example.net' });
-    await eb.waitFor('party', (d) => d && d.members.some((m) => m.name === 'Alice' && m.status && m.status.server === 'mc.example.net'));
-
-    // launch together
-    const launch = await api(base, '/api/v1/party/launch', alice.token, { instance: { name: 'Pack', mcVersion: '1.21.1', loader: 'Fabric' }, server: 'mc.example.net' });
-    assert.equal(launch.body.notified, 1);
-    const pl = await eb.waitFor('party_launch');
-    assert.equal(pl.data.by.name, 'Alice');
-    assert.equal(pl.data.server, 'mc.example.net');
-
-    // world hosting through the relay: Alice runs a fake "LAN world" echo server
-    const lan = net.createServer((s) => s.pipe(s));
-    await new Promise((r) => lan.listen(0, '127.0.0.1', r));
-    t.after(() => lan.close());
-    await api(base, '/api/v1/world/host', alice.token, { name: 'Alice world', port: lan.address().port, access: 'friends' });
-    await eb.waitFor('party', (d) => d && d.members.some((m) => m.status && m.status.world && m.status.world.name === 'Alice world'));
-
-    const conn = await api(base, '/api/v1/world/connect', bob.token, { hostId: alice.me.id });
-    assert.equal(conn.status, 200, JSON.stringify(conn.body));
-    const wc = await ea.waitFor('world_connect');
-    assert.equal(wc.data.connId, conn.body.connId);
-    assert.equal(wc.data.guest.name, 'Bob');
-
-    const relayPort = srv.relayPort;
-    // host side: relay <-> local LAN server
-    const hostSock = net.connect(relayPort, '127.0.0.1');
-    hostSock.write(`MCPARTY1 ${wc.data.connId} ${wc.data.token}\n`);
-    // guest side
-    const guestSock = net.connect(relayPort, '127.0.0.1');
-    guestSock.write(`MCPARTY1 ${conn.body.connId} ${conn.body.token}\n`);
-
-    const readLine = (sock) =>
-        new Promise((resolve) => {
-            let buf = '';
-            const on = (c) => {
-                buf += c.toString();
-                const i = buf.indexOf('\n');
-                if (i >= 0) {
-                    sock.off('data', on);
-                    resolve({ line: buf.slice(0, i), rest: buf.slice(i + 1) });
-                }
-            };
-            sock.on('data', on);
-        });
-    const [h, g] = await Promise.all([readLine(hostSock), readLine(guestSock)]);
-    assert.equal(h.line, 'OK');
-    assert.equal(g.line, 'OK');
-
-    // wire the host side to the LAN server like the launcher does
-    const local = net.connect(lan.address().port, '127.0.0.1');
-    hostSock.pipe(local);
-    local.pipe(hostSock);
-
-    const echoed = new Promise((resolve) => {
-        let got = '';
-        guestSock.on('data', (c) => {
-            got += c.toString();
-            if (got.includes('hello minecraft')) resolve(got);
-        });
-    });
-    guestSock.write('hello minecraft');
-    assert.match(await echoed, /hello minecraft/);
-    guestSock.destroy();
-    hostSock.destroy();
-    local.destroy();
-
-    // a wrong token is refused
-    const bad = net.connect(relayPort, '127.0.0.1');
-    bad.write(`MCPARTY1 ${conn.body.connId} wrong\n`);
-    const refused = await readLine(bad);
-    assert.match(refused.line, /^ERR/);
-    bad.destroy();
-});
-
-test('offline accounts only when allowed', async (t) => {
-    const { base } = await boot(t, { allowOffline: false });
-    const r = await api(base, '/api/v1/auth/offline', null, { username: 'Steve' });
+    // Not friends yet: can't invite.
+    let r = await alice.call('POST', '/v1/party/invites', { player: bob.id });
     assert.equal(r.status, 403);
+    // That auto-created a party for Alice.
+    assert.equal((await alice.call('GET', '/v1/party')).status, 200);
+    await alice.call('DELETE', '/v1/party');
+    assert.equal((await alice.call('GET', '/v1/party')).status, 204);
+
+    await befriend(alice, bob);
+    await befriend(alice, carol);
+    await befriend(bob, carol);
+
+    // Friend list shows Bob online.
+    const fl = await alice.call('GET', '/v1/friends');
+    assert.ok(fl.body.friends.find((f) => f.id === bob.id && f.online));
+
+    // Create, invite, accept.
+    r = await alice.call('POST', '/v1/party');
+    assert.equal(r.status, 200);
+    assert.equal(r.body.leader, alice.id);
+    r = await alice.call('POST', '/v1/party/invites', { player: bob.id });
+    assert.equal(r.status, 200);
+    const inv = (await bob.next('PartyInviteReceived')).invite;
+    assert.equal(inv.sender, alice.id);
+    assert.equal(inv.party_size, 1);
+    assert.equal((await bob.call('GET', '/v1/party/invites/incoming')).body.length, 1);
+    assert.equal((await alice.call('GET', '/v1/party/invites/outgoing')).body.length, 1);
+    r = await bob.call('POST', `/v1/party/invites/${inv.id}/accept`, { leave_current: false });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.members.length, 2);
+    const upd = await alice.next('PartyUpdated', (x) => x.party.members.length === 2);
+    assert.ok(upd.party.members.every((m) => m.online));
+
+    // Presence reaches the party.
+    await bob.call('PUT', '/v1/presence', { location: { kind: 'server', display: 'Hypixel', server: 'mc.hypixel.net' }, instance: { name: 'Pack', mc_version: '1.21.1', loader: 'Fabric' } });
+    const st = await alice.next('PartyMemberStateChanged', (x) => x.player === bob.id);
+    assert.equal(st.state.location.kind, 'server');
+    assert.equal(st.state.location.server, 'mc.hypixel.net');
+
+    // Members may invite by default; Carol is in her own party and must choose to leave it.
+    await carol.call('POST', '/v1/party');
+    r = await bob.call('POST', '/v1/party/invites', { player: carol.id });
+    assert.equal(r.status, 200);
+    const inv2 = (await carol.next('PartyInviteReceived')).invite;
+    r = await carol.call('POST', `/v1/party/invites/${inv2.id}/accept`, { leave_current: false });
+    assert.equal(r.status, 409);
+    assert.equal(r.body.error, 'in_party');
+    r = await carol.call('POST', `/v1/party/invites/${inv2.id}/accept`, { leave_current: true });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.members.length, 3);
+
+    // Leader-only invites.
+    r = await alice.call('PATCH', '/v1/party/settings', { invite_policy: 'leader' });
+    assert.equal(r.body.settings.invite_policy, 'leader');
+    r = await bob.call('POST', '/v1/party/invites', { player: carol.id });
+    assert.equal(r.status, 403);
+
+    // Transfer leadership, then the new leader kicks Carol.
+    r = await bob.call('POST', '/v1/party/leader', { player: bob.id });
+    assert.equal(r.status, 403);
+    r = await alice.call('POST', '/v1/party/leader', { player: bob.id });
+    assert.equal(r.body.leader, bob.id);
+    r = await bob.call('DELETE', `/v1/party/members/${encodeURIComponent(carol.id)}`);
+    assert.equal(r.status, 204);
+    const left = await carol.next('PartyLeft', (x) => x.reason === 'kicked');
+    assert.ok(left);
+
+    // Chat.
+    await alice.call('POST', '/v1/party/chat', { text: 'gg' });
+    assert.equal((await bob.next('PartyChat')).text, 'gg');
+
+    // Leader leaves: leadership passes to Alice.
+    r = await bob.call('POST', '/v1/party/leave');
+    assert.equal(r.status, 204);
+    const after = await alice.next('PartyUpdated', (x) => x.party.members.length === 1);
+    assert.equal(after.party.leader, alice.id);
+
+    // Cancel an invite, then disband.
+    r = await alice.call('POST', '/v1/party/invites', { player: bob.id });
+    const inv3 = (await bob.next('PartyInviteReceived')).invite;
+    r = await alice.call('DELETE', `/v1/party/invites/${inv3.id}`);
+    assert.equal(r.status, 204);
+    assert.equal((await bob.next('PartyInviteUpdated', (x) => x.invite_id === inv3.id)).status, 'cancelled');
+    r = await alice.call('DELETE', '/v1/party');
+    assert.equal(r.status, 204);
+    assert.equal((await alice.call('GET', '/v1/party')).status, 204);
+
+    // Carol is a friend outside the party: a private server address stays hidden from her.
+    await alice.call('PUT', '/v1/presence', { location: { kind: 'server', display: 'secret.example', server: 'secret.example' }, share_server: false });
+    const hidden = await carol.next('FriendStateChanged', (x) => x.player.id === alice.id && x.player.state?.location.kind === 'server');
+    assert.equal(hidden.player.state.location.server, undefined);
+    assert.equal(hidden.player.state.location.display, null);
+
+    // Going offline is seen by friends.
+    bob.ws.close();
+    const off = await alice.next('FriendStateChanged', (x) => x.player.id === bob.id && !x.player.online);
+    assert.equal(off.player.state, null);
+
+    // Unfriend.
+    r = await alice.call('DELETE', `/v1/friends/${encodeURIComponent(carol.id)}`);
+    assert.equal(r.status, 204);
+    assert.ok(await carol.next('FriendRemoved', (x) => x.player === alice.id));
+    alice.ws.close();
+    carol.ws.close();
 });
 
-test('offline accounts work when enabled and are marked unverified', async (t) => {
-    const { base } = await boot(t);
-    const r = await api(base, '/api/v1/auth/offline', null, { username: 'Steve' });
-    assert.equal(r.status, 200);
-    assert.equal(r.body.me.verified, false);
-    assert.equal(r.body.me.id, 'offline:5627dd98e6be3c21b8a8e92344183641');
-    const bad = await api(base, '/api/v1/auth/offline', null, { username: 'not valid!' });
-    assert.equal(bad.status, 400);
+test('world sharing goes through the relay', async () => {
+    const host = await player('Host');
+    const guest = await player('Guest');
+    const stranger = await player('Stranger');
+    await befriend(host, guest);
+
+    await host.call('PUT', '/v1/presence', { location: { kind: 'singleplayer' }, world: { name: 'My World', lan: ['192.168.1.5'], lan_port: 51234 } });
+    const seen = await guest.next('FriendStateChanged', (x) => x.player.id === host.id && x.player.state?.world);
+    assert.equal(seen.player.state.location.kind, 'hosted_world');
+    assert.equal(seen.player.state.world.name, 'My World');
+    assert.equal(seen.player.state.world.lan, undefined, 'network details stay private');
+
+    assert.equal((await stranger.call('POST', `/v1/worlds/${encodeURIComponent(host.id)}/connect`)).status, 403);
+    const r = await guest.call('POST', `/v1/worlds/${encodeURIComponent(host.id)}/connect`);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const ticket = await host.next('WorldConnect');
+    assert.equal(ticket.conn, r.body.conn);
+    assert.equal(ticket.guest.name, 'Guest');
+
+    const wsUrl = (role, secret) => `${BASE.replace('http', 'ws')}/v1/relay/${r.body.conn}?role=${role}&secret=${secret}`;
+    const open = (url) =>
+        new Promise((resolve, reject) => {
+            const ws = new WebSocket(url);
+            ws.binaryType = 'arraybuffer';
+            ws.got = [];
+            ws.onmessage = (e) => ws.got.push(e.data);
+            ws.onopen = () => resolve(ws);
+            ws.onerror = () => reject(new Error('relay socket failed'));
+        });
+    // Wrong secret is refused.
+    await assert.rejects(open(wsUrl('guest', 'x'.repeat(32))));
+    const g = await open(wsUrl('guest', r.body.secret));
+    g.send(new Uint8Array([1, 2, 3])); // before the host is there: buffered
+    const h = await open(wsUrl('host', ticket.secret));
+    const until = async (ws, pred) => {
+        for (let i = 0; i < 50; i++) {
+            if (pred(ws.got)) return;
+            await new Promise((r) => setTimeout(r, 100));
+        }
+        throw new Error('relay data missing');
+    };
+    await until(h, (got) => got.some((d) => d instanceof ArrayBuffer && new Uint8Array(d).join() === '1,2,3'));
+    h.send(new Uint8Array([9, 8]));
+    await until(g, (got) => got.some((d) => d instanceof ArrayBuffer && new Uint8Array(d).join() === '9,8'));
+    assert.ok(g.got.includes('paired'));
+    g.close();
+    h.close();
+    host.ws.close();
+    guest.ws.close();
+    stranger.ws.close();
 });

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /*
- *  Freesm Launcher - Minecraft Launcher
- *  Lobby view
+ *  BRTHRHD Client - Minecraft Launcher
+ *  Lobby / party support
+ *
+ *  Layout and wording of the party tab follow OneClient's lobby panel
+ *  (Polyfrost/OneLauncher, packages/oneclient_app/src/components/lobby, GPL-3.0).
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -32,7 +35,7 @@ class QStackedWidget;
 class QTextBrowser;
 class QVBoxLayout;
 
-/** The social column of the lobby: party, friends, requests and party chat. */
+/** The social column of the lobby: the party, friends and party chat. */
 class PartyPanel : public QFrame {
     Q_OBJECT
    public:
@@ -40,6 +43,10 @@ class PartyPanel : public QFrame {
 
     void setLobbyStyle(const LobbyStyle& style);
     void addSystemMessage(const QString& text);
+    /** Opens the "Invite players" window (also used by toasts and the party pill). */
+    void showInviteDialog();
+    /** Accepts an invite, asking first when that means leaving the current party. */
+    void acceptInvite(const QString& inviteId);
 
    signals:
     void joinServerRequested(const PartyPerson& person);
@@ -52,19 +59,24 @@ class PartyPanel : public QFrame {
     void rebuildStatus();
     void rebuildParty();
     void rebuildFriends();
-    void rebuildRequests();
     void appendChat(const PartyChatMessage& message);
     void showTab(int index);
-    void showInviteMenu();
-    void askJoinCode();
 
-    QWidget* personRow(const PartyPerson& person, bool inPartyList);
+    QWidget* sectionHeader(const QString& title, const QString& count = {});
+    QWidget* memberRow(const PartyPerson& member);
+    QWidget* friendRow(const PartyPerson& person);
+    QWidget* inviteSlot();
+    QWidget* simpleRow(const PartyPerson& person, const QString& sub, const QList<QWidget*>& trailing);
     QPixmap avatar(const PartyPerson& person, int size) const;
+    QWidget* joinButton(const PartyPerson& person, QWidget* parent);
+    bool confirm(const QString& title, const QString& body, const QString& action, bool destructive = false);
+    QString leaveBody() const;
     static void clearLayout(QVBoxLayout* layout);
 
     PartyClient* m_client;
     LobbyStyle m_style;
     QTimer m_rebuildTimer;
+    QTimer m_clockTimer;
 
     QLabel* m_statusDot = nullptr;
     QLabel* m_statusText = nullptr;
@@ -73,24 +85,22 @@ class PartyPanel : public QFrame {
 
     QFrame* m_setupBox = nullptr;
     QLabel* m_setupText = nullptr;
+    QPushButton* m_setupButton = nullptr;
 
-    QFrame* m_partyBox = nullptr;
-    QLabel* m_partyTitle = nullptr;
-    QPushButton* m_codeButton = nullptr;
-    QPushButton* m_openToggle = nullptr;
-    QLabel* m_targetLabel = nullptr;
-    QVBoxLayout* m_members = nullptr;
-    QVBoxLayout* m_invites = nullptr;
-    QWidget* m_noPartyButtons = nullptr;
-    QWidget* m_partyButtons = nullptr;
-    QPushButton* m_readyButton = nullptr;
-
-    QPushButton* m_tabButtons[3] = { nullptr, nullptr, nullptr };
+    QPushButton* m_tabButtons[3] = {};
+    QWidget* m_tabBar = nullptr;
     QStackedWidget* m_tabs = nullptr;
+
+    QVBoxLayout* m_partyList = nullptr;
+    QWidget* m_partyFooter = nullptr;
+    QPushButton* m_inviteButton = nullptr;
+    QPushButton* m_leaveButton = nullptr;
+    QPushButton* m_disbandButton = nullptr;
+    QLabel* m_inviteHint = nullptr;
+
     QLineEdit* m_addFriend = nullptr;
-    QVBoxLayout* m_friends = nullptr;
-    QLabel* m_friendsEmpty = nullptr;
-    QVBoxLayout* m_requests = nullptr;
+    QVBoxLayout* m_friendList = nullptr;
+
     QTextBrowser* m_chat = nullptr;
     QLineEdit* m_chatInput = nullptr;
 };

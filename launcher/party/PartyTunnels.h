@@ -23,29 +23,26 @@
 #include <QObject>
 #include <QPointer>
 #include <QString>
+#include <QUrl>
 
 class QTcpServer;
 class QTcpSocket;
+class QTimer;
 class PartyClient;
+class PartySocket;
 
 /**
- * One TCP connection carried through the party relay.
- * Guest side: the game connected to our local listener, we forward it to the relay.
- * Host side: the relay told us someone joins, we connect it to the local LAN world.
+ * One TCP connection carried to a friend's world.
+ * Guest side: the game connected to our local listener; we try the host directly, else go through the relay.
+ * Host side: the party server told us someone joins; we connect the relay to the local LAN world.
+ * The relay is a WebSocket on the party server that pipes binary messages to the other launcher.
  */
 class RelayLink : public QObject {
     Q_OBJECT
    public:
     enum class Role { Host, Guest };
 
-    RelayLink(Role role,
-              const QString& connId,
-              const QString& token,
-              const QString& relayHost,
-              quint16 relayPort,
-              QTcpSocket* gameSocket,
-              quint16 lanPort,
-              QObject* parent);
+    RelayLink(Role role, const QUrl& relayUrl, const QByteArray& userAgent, QTcpSocket* gameSocket, quint16 lanPort, QObject* parent);
     /** Guest side: routes straight to the host to try before the relay. */
     void setDirectRoutes(const QList<QPair<QString, quint16>>& routes) { m_direct = routes; }
     void start();
@@ -59,33 +56,29 @@ class RelayLink : public QObject {
    private:
     void tryNextDirect();
     void connectRelay();
-    void onRelayConnected();
-    void onRelayReadyRead();
+    void onPeerReady();
     void onLocalReadyRead();
     void onLocalConnected();
-    void writeToRelay(const QByteArray& data);
+    void writeToPeer(const QByteArray& data);
     void writeToLocal(const QByteArray& data);
     void shutdown();
 
     Role m_role;
-    QString m_connId;
-    QString m_token;
-    QString m_relayHost;
-    quint16 m_relayPort;
+    QUrl m_relayUrl;
+    QByteArray m_userAgent;
     quint16 m_lanPort;
-    QTcpSocket* m_relay = nullptr;
+    PartySocket* m_ws = nullptr;
+    QTcpSocket* m_directSocket = nullptr;  // guest: straight to the host's world
     QTcpSocket* m_local = nullptr;
-    bool m_relayReady = false;
+    bool m_peerReady = false;
     bool m_localReady = false;
     bool m_closing = false;
-    QByteArray m_header;
-    QByteArray m_pendingToRelay;
+    bool m_isDirect = false;
+    QByteArray m_pendingToPeer;
     QByteArray m_pendingToLocal;
     QList<QPair<QString, quint16>> m_direct;
     int m_directIndex = -1;
-    bool m_tryingDirect = false;
-    bool m_isDirect = false;
-    class QTimer* m_attempt = nullptr;
+    QTimer* m_attempt = nullptr;
 };
 
 /** Manages the world tunnels of this launcher (both as a host and as a guest). */
@@ -98,7 +91,7 @@ class PartyTunnels : public QObject {
     // ---- host side
     void setHostedLanPort(int port);
     int hostedLanPort() const { return m_lanPort; }
-    void acceptHostConnection(const QString& connId, const QString& token, const QString& guestName);
+    void acceptHostConnection(const QString& connId, const QString& secret, const QString& guestName);
 
     // ---- guest side
     /** Opens (or reuses) a local listener that forwards to the given host's world. Returns 0 on failure. */

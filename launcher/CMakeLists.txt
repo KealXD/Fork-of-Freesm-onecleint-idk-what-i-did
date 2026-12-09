@@ -917,6 +917,8 @@ SET(LAUNCHER_SOURCES
     ui/lobby/InstanceCards.h
     ui/lobby/InstanceCards.cpp
     ui/lobby/PlatinumPage.cpp
+    party/PartySocket.h
+    party/PartySocket.cpp
     party/PartyTunnels.h
     party/PartyTunnels.cpp
     party/PartyUpnp.h

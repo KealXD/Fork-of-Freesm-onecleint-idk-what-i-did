@@ -668,9 +668,9 @@ QWidget* LobbyPage::buildParty()
     auto v = new QVBoxLayout(w);
 
     auto about = new QLabel(tr("Parties, friends, \"join friend\" and world sharing go through a small party server. "
-                               "It checks who you are with your account's own login service (Ely.by, Microsoft or an "
-                               "authlib-injector server) — your password and tokens never reach it. "
-                               "You can host one yourself: see <i>party-server/README.md</i> in the launcher's source."),
+                               "It checks who you are with your account's own login service (Ely.by or Microsoft) — your password "
+                               "and tokens never reach it. Leave the address empty to use the BRTHRHD party server; "
+                               "to host your own, see <i>party-server/README.md</i> in the launcher's source."),
                             w);
     about->setWordWrap(true);
     v->addWidget(about);
@@ -679,7 +679,8 @@ QWidget* LobbyPage::buildParty()
     auto sf = new QFormLayout(server);
     auto urlRow = new QHBoxLayout();
     m_partyUrl = new QLineEdit(server);
-    m_partyUrl->setPlaceholderText(tr("https://party.example.com"));
+    m_partyUrl->setPlaceholderText(QString(BuildConfig.PARTY_SERVER_URL).isEmpty() ? tr("https://party.example.com")
+                                                                                 : tr("Default: %1").arg(BuildConfig.PARTY_SERVER_URL));
     auto test = new QPushButton(tr("Test"), server);
     urlRow->addWidget(m_partyUrl, 1);
     urlRow->addWidget(test);
@@ -707,7 +708,7 @@ QWidget* LobbyPage::buildParty()
                                                          { tr("Nobody (don't share)"), "nobody" } },
                                                        "PartyWorldAccess"));
     auto lanHelp = new QLabel(tr("When you use “Open to LAN” in game, the launcher shares the world through the party server, so "
-                                 "friends can join without port forwarding."),
+                                 "your party can join without port forwarding."),
                               privacy);
     lanHelp->setWordWrap(true);
     pf->addRow(lanHelp);
@@ -737,6 +738,8 @@ QWidget* LobbyPage::buildParty()
 void LobbyPage::testPartyServer()
 {
     auto text = m_partyUrl->text().trimmed();
+    if (text.isEmpty())
+        text = BuildConfig.PARTY_SERVER_URL;
     if (text.isEmpty()) {
         m_partyTest->setText(tr("Enter an address first."));
         return;
@@ -745,7 +748,7 @@ void LobbyPage::testPartyServer()
         text.prepend("https://");
     while (text.endsWith('/'))
         text.chop(1);
-    QNetworkRequest request(QUrl(text + "/api/v1/info"));
+    QNetworkRequest request(QUrl(text + "/v1/info"));
     request.setHeader(QNetworkRequest::UserAgentHeader, APPLICATION->getUserAgent());
     request.setTransferTimeout(10000);
     m_partyTest->setText(tr("Testing…"));
@@ -753,17 +756,21 @@ void LobbyPage::testPartyServer()
     connect(reply, &QNetworkReply::finished, this, [this, reply] {
         reply->deleteLater();
         const auto obj = QJsonDocument::fromJson(reply->readAll()).object();
-        if (reply->error() != QNetworkReply::NoError || !obj.contains("providers")) {
+        if (reply->error() != QNetworkReply::NoError || obj.value("service").toString() != "brthrhd-party") {
             m_partyTest->setText(tr("✗ Not a party server, or unreachable: %1").arg(reply->errorString()));
+            return;
+        }
+        if (obj.value("version").toInt() < 2) {
+            m_partyTest->setText(tr("✗ This party server is too old for this launcher. Update it from party-server/ in the source."));
             return;
         }
         QStringList providers;
         for (const auto& p : obj.value("providers").toArray())
             providers << p.toObject().value("name").toString();
-        if (obj.value("allowOffline").toBool())
+        if (obj.value("allow_offline").toBool())
             providers << tr("offline accounts");
-        const bool relay = obj.value("relay").toObject().value("enabled").toBool();
-        m_partyTest->setText(tr("✓ %1 — accepts %2. World sharing is %3.")
-                                 .arg(obj.value("name").toString(), providers.join(", "), relay ? tr("on") : tr("off")));
+        m_partyTest->setText(tr("✓ %1 — accepts %2. Parties of up to %3.")
+                                 .arg(obj.value("name").toString(), providers.join(", "))
+                                 .arg(obj.value("max_party_size").toInt()));
     });
 }

@@ -1028,15 +1028,19 @@ void LobbyWidget::onPartyNotice(const QString& text, const QString& kind, const 
     if (kind == "party_invite") {
         const auto inviteId = data.value("inviteId").toString();
         key = "invite:" + inviteId;
-        actions.append({ tr("Join party"), [this, inviteId] { m_party->acceptInvite(inviteId); } });
+        actions.append({ tr("Join"), [this, inviteId] { m_partyPanel->acceptInvite(inviteId); } });
         actions.append({ tr("Decline"), [this, inviteId] { m_party->declineInvite(inviteId); } });
     } else if (kind == "friend_request" && from.isValid()) {
         const auto id = from.id;
         key = "friend:" + id;
         actions.append({ tr("Accept"), [this, id] { m_party->acceptFriend(id); } });
         actions.append({ tr("Ignore"), [this, id] { m_party->declineFriend(id); } });
+    } else if (kind == "party_created") {
+        actions.append({ tr("Invite players"), [this] { m_partyPanel->showInviteDialog(); } });
     }
-    m_toasts->showToast(text, actions, icon, key);
+    const auto body = data.value("body").toString();
+    const auto shown = body.isEmpty() ? text.toHtmlEscaped() : QString("<b>%1</b><br>%2").arg(text.toHtmlEscaped(), body.toHtmlEscaped());
+    m_toasts->showToast(shown, actions, icon, key);
 }
 
 void LobbyWidget::onPartyChanged()

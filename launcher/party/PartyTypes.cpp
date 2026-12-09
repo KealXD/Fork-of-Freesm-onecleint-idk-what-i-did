@@ -59,7 +59,7 @@ QString PartyInstanceInfo::describe() const
 
 QJsonObject PartyInstanceInfo::toJson() const
 {
-    return QJsonObject{ { "name", name }, { "mcVersion", mcVersion }, { "loader", loader } };
+    return QJsonObject{ { "name", name }, { "mc_version", mcVersion }, { "loader", loader } };
 }
 
 PartyInstanceInfo PartyInstanceInfo::fromJson(const QJsonValue& value)
@@ -67,7 +67,7 @@ PartyInstanceInfo PartyInstanceInfo::fromJson(const QJsonValue& value)
     PartyInstanceInfo info;
     auto obj = value.toObject();
     info.name = obj.value("name").toString();
-    info.mcVersion = obj.value("mcVersion").toString();
+    info.mcVersion = obj.value("mc_version").toString();
     info.loader = obj.value("loader").toString();
     return info;
 }
@@ -142,18 +142,22 @@ QString PartyStatus::describe() const
     if (!online)
         return tr("Offline");
     QString text;
-    if (state == "playing" || state == "launching") {
-        auto what = instance.isEmpty() ? tr("Minecraft") : instance.describe();
-        text = state == "launching" ? tr("Starting %1").arg(what) : tr("Playing %1").arg(what);
-        if (!server.isEmpty())
-            text += " · " + server;
-    } else if (state == "away") {
-        text = tr("Away");
+    if (kind == "server") {
+        const auto where = !display.isEmpty() ? display : server;
+        text = where.isEmpty() ? tr("Playing on a server") : tr("Playing on %1").arg(where);
+    } else if (kind == "hosted_world") {
+        text = worldName.isEmpty() ? tr("Hosting a world") : tr("Hosting \"%1\"").arg(worldName);
+    } else if (kind == "singleplayer") {
+        text = tr("Playing singleplayer");
+    } else if (kind == "launching") {
+        text = tr("Starting the game");
+    } else if (kind == "menu") {
+        text = tr("In the menus");
     } else {
-        text = tr("In the lobby");
+        return tr("Online");
     }
-    if (!worldName.isEmpty())
-        text += " · " + tr("hosting \"%1\"").arg(worldName);
+    if (!instance.isEmpty())
+        text += " · " + instance.describe();
     return text;
 }
 
@@ -161,14 +165,15 @@ PartyStatus PartyStatus::fromJson(bool isOnline, const QJsonValue& value)
 {
     PartyStatus status;
     status.online = isOnline;
-    if (!value.isObject())
+    if (!isOnline || !value.isObject())
         return status;
-    auto obj = value.toObject();
-    status.state = obj.value("state").toString();
+    const auto obj = value.toObject();
+    const auto location = obj.value("location").toObject();
+    status.kind = location.value("kind").toString();
+    status.display = location.value("display").toString();
+    status.server = location.value("server").toString();
     status.instance = PartyInstanceInfo::fromJson(obj.value("instance"));
-    status.server = obj.value("server").toString();
     status.worldName = obj.value("world").toObject().value("name").toString();
-    status.since = static_cast<qint64>(obj.value("since").toDouble());
     return status;
 }
 
@@ -186,18 +191,34 @@ QString PartyPerson::providerLabel() const
 PartyPerson PartyPerson::fromJson(const QJsonValue& value)
 {
     PartyPerson p;
-    auto obj = value.toObject();
+    const auto obj = value.toObject();
     p.id = obj.value("id").toString();
     p.provider = obj.value("provider").toString();
     p.uuid = obj.value("uuid").toString();
     p.name = obj.value("name").toString();
-    p.skinUrl = obj.value("skinUrl").toString();
-    p.slim = obj.value("skinModel").toString() == "slim";
+    p.skinUrl = obj.value("skin_url").toString();
+    p.slim = obj.value("slim").toBool();
     p.verified = obj.value("verified").toBool();
-    p.leader = obj.value("leader").toBool();
-    p.ready = obj.value("ready").toBool();
-    p.status = PartyStatus::fromJson(obj.value("online").toBool(), obj.value("status"));
+    p.status = PartyStatus::fromJson(obj.value("online").toBool(), obj.value("state"));
     return p;
+}
+
+PartyPerson PartyPerson::fromMemberJson(const QJsonValue& value)
+{
+    const auto obj = value.toObject();
+    auto person = obj;
+    person.insert("id", obj.value("player"));
+    auto p = fromJson(person);
+    p.joinedAt = QDateTime::fromString(obj.value("joined_at").toString(), Qt::ISODateWithMs);
+    return p;
+}
+
+int PartyInfo::onlineCount() const
+{
+    int n = 0;
+    for (const auto& m : members)
+        n += m.status.online ? 1 : 0;
+    return n;
 }
 
 const PartyPerson* PartyInfo::member(const QString& personId) const
@@ -214,28 +235,32 @@ PartyInfo PartyInfo::fromJson(const QJsonValue& value)
     PartyInfo info;
     if (!value.isObject())
         return info;
-    auto obj = value.toObject();
+    const auto obj = value.toObject();
     info.id = obj.value("id").toString();
-    info.code = obj.value("code").toString();
-    info.leaderId = obj.value("leaderId").toString();
-    info.open = obj.value("open").toBool();
-    info.maxSize = obj.value("maxSize").toInt(8);
-    auto target = obj.value("target").toObject();
-    info.targetInstance = PartyInstanceInfo::fromJson(target.value("instance"));
-    info.targetServer = target.value("server").toString();
+    info.leaderId = obj.value("leader").toString();
+    info.invitePolicy = obj.value("settings").toObject().value("invite_policy").toString("members");
+    info.maxSize = obj.value("max_size").toInt(8);
     for (const auto& m : obj.value("members").toArray())
-        info.members.append(PartyPerson::fromJson(m));
+        info.members.append(PartyPerson::fromMemberJson(m));
     return info;
 }
 
 PartyInvite PartyInvite::fromJson(const QJsonValue& value)
 {
     PartyInvite inv;
-    auto obj = value.toObject();
+    const auto obj = value.toObject();
     inv.id = obj.value("id").toString();
-    inv.from = PartyPerson::fromJson(obj.value("from"));
-    inv.code = obj.value("code").toString();
-    inv.members = obj.value("members").toInt();
-    inv.timestamp = static_cast<qint64>(obj.value("ts").toDouble());
+    inv.partyId = obj.value("party_id").toString();
+    inv.sender = PartyPerson::fromJson(obj.value("sender_player"));
+    if (inv.sender.id.isEmpty())
+        inv.sender.id = obj.value("sender").toString();
+    inv.recipient = PartyPerson::fromJson(obj.value("recipient_player"));
+    if (inv.recipient.id.isEmpty())
+        inv.recipient.id = obj.value("recipient").toString();
+    inv.status = obj.value("status").toString();
+    inv.created = QDateTime::fromString(obj.value("created_at").toString(), Qt::ISODateWithMs);
+    inv.expires = QDateTime::fromString(obj.value("expires_at").toString(), Qt::ISODateWithMs);
+    inv.partySize = obj.value("party_size").toInt();
+    inv.maxSize = obj.value("max_size").toInt(8);
     return inv;
 }
