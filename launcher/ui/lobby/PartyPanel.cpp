@@ -495,11 +495,22 @@ QWidget* PartyPanel::inviteSlot()
 {
     auto slot = new QPushButton(QStringLiteral("＋  ") + tr("Invite a player"));
     slot->setCursor(Qt::PointingHandCursor);
-    slot->setFlat(true);
     slot->setMinimumHeight(38);
-    slot->setStyleSheet(QString("QPushButton { border: 1px dashed %1; border-radius: 8px; color: %1; text-align: left; padding-left: 12px; }"
-                                "QPushButton:hover { border-color: %2; color: %2; }")
-                            .arg(m_style.mutedText().name(), m_style.accent.name()));
+    // solid, not see-through: an opaque card colour with a plain border
+    auto over = [](QColor base, const QColor& top) {
+        base.setAlpha(255);
+        const qreal a = top.alphaF();
+        return QColor::fromRgbF(base.redF() * (1 - a) + top.redF() * a, base.greenF() * (1 - a) + top.greenF() * a,
+                                base.blueF() * (1 - a) + top.blueF() * a);
+    };
+    const QColor fill = over(m_style.panel(), m_style.hover());
+    const QColor fillHover = over(fill, m_style.hover());
+    const QColor edge = over(fill, m_style.border());
+    slot->setStyleSheet(QString("QPushButton { background: %1; border: 1px solid %2; border-radius: 8px; color: %3; text-align: left; "
+                                "padding-left: 12px; }"
+                                "QPushButton:hover { background: %4; border-color: %5; color: %6; }")
+                            .arg(fill.name(), edge.name(), m_style.mutedText().name(), fillHover.name(), m_style.accent.name(),
+                                 m_style.text().name()));
     connect(slot, &QPushButton::clicked, this, &PartyPanel::showInviteDialog);
     return slot;
 }

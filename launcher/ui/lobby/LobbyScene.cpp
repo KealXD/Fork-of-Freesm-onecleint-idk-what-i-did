@@ -951,59 +951,12 @@ void LobbyScene::paintEvent(QPaintEvent*)
     painter.setRenderHint(QPainter::SmoothPixmapTransform, false);
 
     const QMatrix4x4 view = viewMatrix();
-    auto toScreen = [&](const QVector3D& world) { return project(view.map(world)); };
-    // a soft blob on the floor: a radial gradient squashed to the floor's perspective
-    auto groundBlob = [&](const QVector3D& c, float rx, float rz, const QColor& color) {
-        const QPointF o = toScreen(c);
-        const QPointF px = toScreen(c + QVector3D(rx, 0, 0)) - o;
-        const QPointF pz = toScreen(c + QVector3D(0, 0, rz)) - o;
-        const qreal a = qSqrt(px.x() * px.x() + px.y() * px.y());
-        const qreal b = qMax<qreal>(1.0, qAbs(pz.y()) + qAbs(pz.x()) * 0.3);
-        if (a < 1)
-            return;
-        QRadialGradient g(QPointF(0, 0), 1.0);
-        g.setColorAt(0, color);
-        QColor mid = color;
-        mid.setAlphaF(color.alphaF() * 0.55);
-        g.setColorAt(0.55, mid);
-        g.setColorAt(1, QColor(color.red(), color.green(), color.blue(), 0));
-        painter.save();
-        painter.translate(o);
-        painter.rotate(qRadiansToDegrees(qAtan2(px.y(), px.x())));
-        painter.scale(a, b);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(g);
-        painter.drawEllipse(QPointF(0, 0), 1.0, 1.0);
-        painter.restore();
-    };
-
     int onStage = 0;
-    float minX = 0, maxX = 0, minZ = 0, maxZ = 0;
-    for (const auto& a : m_actors) {
-        if (a->mode == Actor::Mode::Leave)
-            continue;
-        onStage++;
-        minX = qMin(minX, a->slot.x());
-        maxX = qMax(maxX, a->slot.x());
-        minZ = qMin(minZ, a->slot.z());
-        maxZ = qMax(maxZ, a->slot.z());
-    }
+    for (const auto& a : m_actors)
+        onStage += a->mode != Actor::Mode::Leave;
     const bool group = onStage > 1;
+    // (no floor shadows or stage glow: the characters stand straight on the background)
 
-    // ---- the stage: a soft pool of light under the group
-    if (group) {
-        QColor glow = QColor::fromHslF(m_accent.hslHueF() < 0 ? 0 : m_accent.hslHueF(), m_accent.hslSaturationF() * 0.6, 0.7);
-        glow.setAlpha(40);
-        groundBlob(QVector3D((minX + maxX) / 2, 0, (minZ + maxZ) / 2), (maxX - minX) / 2 + 24, (maxZ - minZ) / 2 + 16, glow);
-    }
-    // ---- shadows, smaller and fainter the higher someone is
-    for (const auto& a : m_actors) {
-        const float lift = qMax(0.0f, a->pos.y());
-        const float k = 1.0f / (1.0f + lift / 40.0f);
-        QColor c = m_shadow;
-        c.setAlphaF(qMin(1.0, m_shadow.alphaF() * 1.6 * a->alpha * k));
-        groundBlob(QVector3D(a->pos.x(), 0, a->pos.z()), 10.0f * k, 6.5f * k, c);
-    }
     painter.setRenderHint(QPainter::Antialiasing, false);
 
     // ---- the characters, back to front
