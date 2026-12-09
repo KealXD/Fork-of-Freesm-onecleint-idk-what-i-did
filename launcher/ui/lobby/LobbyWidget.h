@@ -18,6 +18,8 @@
 
 #pragma once
 
+#include <QImage>
+
 #include <QJsonObject>
 #include <QList>
 #include <QPair>
@@ -35,7 +37,8 @@ class LobbySidebar;
 class LobbyToasts;
 class PartyClient;
 class PartyPanel;
-class PlayerModelWidget;
+class LobbyScene;
+class QHBoxLayout;
 class PlatinumPage;
 class LibraryPage;
 class QStackedWidget;
@@ -121,6 +124,8 @@ class LobbyWidget : public QWidget {
     void onPartyLaunch(const PartyLaunchRequest& request);
     void onPartyNotice(const QString& text, const QString& kind, const QJsonObject& data);
     void onPartyChanged();
+    /** Puts you, and your party when you are in one, on the lobby stage. */
+    void refreshScene();
     void toast(const QString& text);
 
     LobbyActions m_actions;
@@ -157,7 +162,10 @@ class LobbyWidget : public QWidget {
     // center
     QLabel* m_greeting = nullptr;
     QLabel* m_subtitle = nullptr;
-    PlayerModelWidget* m_player = nullptr;
+    LobbyScene* m_player = nullptr;
+    QHBoxLayout* m_hero = nullptr;
+    QImage m_mySkin;
+    bool m_mySlim = false;
     QWidget* m_instanceCard = nullptr;
     QLabel* m_instanceIcon = nullptr;
     QLabel* m_instanceName = nullptr;

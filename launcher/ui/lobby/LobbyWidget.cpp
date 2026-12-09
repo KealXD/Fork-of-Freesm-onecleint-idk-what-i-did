@@ -55,7 +55,7 @@
 #include "ui/lobby/LobbyToasts.h"
 #include "ui/lobby/LobbyUtils.h"
 #include "ui/lobby/PartyPanel.h"
-#include "ui/lobby/PlayerModelWidget.h"
+#include "ui/lobby/LobbyScene.h"
 #include "ui/lobby/PlatinumPage.h"
 #include "ui/lobby/LibraryPage.h"
 #include "brthrhd/Platinum.h"
@@ -132,6 +132,11 @@ LobbyWidget::LobbyWidget(const LobbyActions& actions, QWidget* parent) : QWidget
     connect(m_party, &PartyClient::notice, this, &LobbyWidget::onPartyNotice);
     connect(m_party, &PartyClient::commandFailed, this, &LobbyWidget::toast);
     connect(m_party, &PartyClient::partyChanged, this, &LobbyWidget::onPartyChanged);
+    connect(m_party, &PartyClient::stateChanged, this, &LobbyWidget::refreshScene);
+    connect(PlayerSkins::instance(), &PlayerSkins::skinReady, this, [this] {
+        if (m_party->inParty())
+            refreshScene();
+    });
     connect(m_party, &PartyClient::friendsChanged, this, &LobbyWidget::refreshGreeting);
     connect(m_party, &PartyClient::stateChanged, this, &LobbyWidget::refreshGreeting);
     connect(m_party, &PartyClient::hostedWorldChanged, this, &LobbyWidget::refreshGreeting);
@@ -336,8 +341,9 @@ void LobbyWidget::buildCenter()
 
     // hero: player + selected instance
     auto hero = new QHBoxLayout();
+    m_hero = hero;
     hero->setSpacing(18);
-    m_player = new PlayerModelWidget(m_center);
+    m_player = new LobbyScene(m_center);
     m_player->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
     hero->addWidget(m_player, 2);
 
@@ -464,6 +470,7 @@ void LobbyWidget::reloadStyle()
     m_libraryPage->setLobbyStyle(m_style);
     refreshBranding();
     m_player->setShadowColor(m_style.dark ? QColor(0, 0, 0, 110) : QColor(0, 0, 0, 60));
+    m_player->setAccent(m_style.accent);
     applyLayoutSettings();
     refreshLaunchButton();
     refreshAccount();
@@ -495,6 +502,7 @@ void LobbyWidget::applyLayoutSettings()
 
     m_player->setVisible(settings->get("LobbyShowPlayerModel").toBool());
     m_player->setAnimated(settings->get("LobbyAnimatePlayerModel").toBool());
+    refreshScene();
     m_quickPlayBox->setVisible(settings->get("LobbyShowQuickPlay").toBool());
     m_newsButton->setVisible(settings->get("LobbyShowNews").toBool() && !m_newsButton->text().isEmpty());
     const bool greeting = settings->get("LobbyShowGreeting").toBool();
@@ -646,7 +654,9 @@ void LobbyWidget::refreshAccount()
     }
     if (skin.isNull())
         skin = PlayerSkins::defaultSkin(m_style.accent);
-    m_player->setSkin(skin, slim);
+    m_mySkin = skin;
+    m_mySlim = slim;
+    refreshScene();
     refreshGreeting();
 }
 
@@ -1059,7 +1069,63 @@ void LobbyWidget::onPartyChanged()
         }
     }
     m_hostingMembers = hosting;
+    refreshScene();
     refreshGreeting();
+}
+
+void LobbyWidget::refreshScene()
+{
+    auto account = APPLICATION->accounts()->defaultAccount();
+    LobbyScene::Member me;
+    me.me = true;
+    me.name = account ? account->profileName() : QString();
+    me.skin = m_mySkin;
+    me.slim = m_mySlim;
+    me.status = tr("You");
+    QList<LobbyScene::Member> stage;
+    const bool showParty =
+        APPLICATION->settings()->get("LobbyShowPartyInScene").toBool() && m_party->isConnected() && m_party->inParty();
+    if (showParty) {
+        const auto& party = m_party->party();
+        me.id = m_party->me().id;
+        me.leader = party.leaderId == me.id;
+        if (!m_party->me().name.isEmpty())
+            me.name = m_party->me().name;
+        stage << me;
+        QList<LobbyScene::Member> others;
+        for (const auto& m : party.members) {
+            if (m.id == me.id)
+                continue;
+            LobbyScene::Member x;
+            x.id = m.id;
+            x.name = m.name;
+            x.slim = m.slim;
+            x.leader = m.id == party.leaderId;
+            x.online = m.status.online;
+            x.status = m.status.describe();
+            x.skin = PlayerSkins::instance()->skin(m.name, m.provider, m.skinUrl);
+            if (x.skin.isNull()) {
+                // until their skin has downloaded: a plain one in a colour of their own
+                static QHash<QString, QImage> placeholders;
+                auto it = placeholders.find(m.id);
+                if (it == placeholders.end())
+                    it = placeholders.insert(m.id, PlayerSkins::defaultSkin(QColor::fromHsv(int(qHash(m.id) % 360), 140, 200)));
+                x.skin = *it;
+            }
+            others << x;
+        }
+        // the leader stands closest to you
+        std::stable_sort(others.begin(), others.end(), [](const auto& a, const auto& b) { return a.leader && !b.leader; });
+        stage << others;
+    } else {
+        stage << me;
+    }
+    m_player->setMembers(stage);
+    // give a group more of the width
+    if (m_hero) {
+        m_hero->setStretch(0, stage.size() > 1 ? 4 : 2);
+        m_hero->setStretch(1, stage.size() > 1 ? 3 : 3);
+    }
 }
 
 void LobbyWidget::toast(const QString& text)

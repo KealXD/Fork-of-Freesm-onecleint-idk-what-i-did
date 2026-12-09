@@ -943,6 +943,10 @@ SET(LAUNCHER_SOURCES
     ui/lobby/PartyPanel.cpp
     ui/lobby/PlayerModelWidget.h
     ui/lobby/PlayerModelWidget.cpp
+    ui/lobby/LobbyScene.h
+    ui/lobby/LobbyScene.cpp
+    ui/lobby/LobbyScenery.h
+    ui/lobby/LobbyScenery.cpp
     ui/lobby/InstancePickerDialog.h
     ui/lobby/InstancePickerDialog.cpp
     ui/pages/global/LobbyPage.h

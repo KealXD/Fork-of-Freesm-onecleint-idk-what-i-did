@@ -49,6 +49,7 @@
 
 #include "Application.h"
 #include "BuildConfig.h"
+#include "ui/lobby/LobbyScenery.h"
 #include "brthrhd/AutoUpdater.h"
 #include "FileSystem.h"
 #include "settings/SettingsObject.h"
@@ -280,12 +281,21 @@ QWidget* LobbyPage::buildAppearance()
     // background
     auto bg = new QGroupBox(tr("Background"), w);
     auto bf = new QFormLayout(bg);
-    bf->addRow(tr("Background:"), combo({ { tr("Blocky landscape (tinted with the accent)"), "procedural" },
-                                          { tr("Image file"), "image" },
-                                          { tr("Latest screenshot of the selected instance"), "instance" },
-                                          { tr("Current cat pack"), "cat" },
-                                          { tr("Solid colour"), "solid" } },
-                                        "LobbyBackgroundMode"));
+    QList<QPair<QString, QString>> backgrounds{ { tr("Blocky landscape (tinted with the accent)"), "procedural" } };
+    for (const auto& id : LobbyScenery::ids())
+        backgrounds.append({ tr("Scenery: %1").arg(LobbyScenery::title(id)), id });
+    backgrounds.append({ { tr("Image file"), "image" },
+                         { tr("Latest screenshot of the selected instance"), "instance" },
+                         { tr("Current cat pack"), "cat" },
+                         { tr("Solid colour"), "solid" } });
+    auto backgroundBox = combo(backgrounds, "LobbyBackgroundMode");
+    backgroundBox->setIconSize(QSize(48, 27));
+    for (int i = 0; i < backgroundBox->count(); i++) {
+        const auto id = backgroundBox->itemData(i).toString();
+        if (LobbyScenery::isScenery(id))
+            backgroundBox->setItemIcon(i, LobbyScenery::thumbnail(id, QSize(96, 54)));
+    }
+    bf->addRow(tr("Background:"), backgroundBox);
     auto imageRow = new QHBoxLayout();
     m_image = new QLineEdit(bg);
     m_image->setPlaceholderText(tr("Path to a PNG or JPG"));
@@ -482,6 +492,7 @@ QWidget* LobbyPage::buildLayout()
     auto sl = new QVBoxLayout(show);
     sl->addWidget(check(tr("3D player model"), "LobbyShowPlayerModel"));
     sl->addWidget(check(tr("Animate the player model"), "LobbyAnimatePlayerModel"));
+    sl->addWidget(check(tr("Show my party standing next to me"), "LobbyShowPartyInScene"));
     sl->addWidget(check(tr("Greeting"), "LobbyShowGreeting"));
     sl->addWidget(check(tr("Selected instance details"), "LobbyShowInstanceDetails"));
     sl->addWidget(check(tr("Quick play servers"), "LobbyShowQuickPlay"));

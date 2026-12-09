@@ -17,6 +17,7 @@
  */
 
 #include "LobbyBackground.h"
+#include "LobbyScenery.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -89,6 +90,9 @@ QPixmap LobbyBackground::render(const QSize& size)
     bool drewImage = false;
     if (m_style.backgroundMode == "solid") {
         p.fillRect(rect, m_style.solidColor);
+        drewImage = true;
+    } else if (LobbyScenery::isScenery(m_style.backgroundMode)) {
+        LobbyScenery::paint(p, rect, m_style.backgroundMode);
         drewImage = true;
     } else if (m_style.backgroundMode != "procedural") {
         auto image = sourceImage();

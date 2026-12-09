@@ -51,7 +51,8 @@ everything back.
 - **Theme presets**: Midnight, Ely green, Nether, Ocean, Glass, Daylight, Minimal — plus **Import / Export**
   of your own theme as a small JSON file to share with friends.
 - **Colours**: any accent colour, dark or light scheme, gradient / filled / outline Play button.
-- **Background**: a blocky landscape tinted with your accent, any image (fill, fit, stretch, tile, centre),
+- **Background**: a blocky landscape tinted with your accent, one of the painted sceneries (Sunset hills, Starry night,
+  Cherry grove, Nether, The End), any image (fill, fit, stretch, tile, centre),
   the latest screenshot of the selected instance, the current cat pack, or a solid colour — with adjustable
   darkening and blur.
 - **Panels & text**: panel opacity (glass look), corner roundness, text size, font.
@@ -81,6 +82,12 @@ party server never sees your password or tokens, and nobody can pretend to be yo
 
 The party works like OneClient's:
 
+- **Your party on stage**: in the lobby you stand in front and everyone in your party stands around you, with
+  name tags (the leader wears a crown). People who join walk in and wave; people who leave walk off. Heads follow
+  your mouse. Click someone to make them hop and wave, or drag them to pick them up: they kick and swing, and
+  when you let go (or throw them) they land and walk back to their spot. Drag the empty stage to turn the camera.
+  Turn it off with *Show my party standing next to me*.
+
 - **Friends**: add by username, accept requests (also right from the pop-up), see who's online and what
   they're doing (in the launcher, in the menus, singleplayer, on a server, hosting a world).
 - **Parties**: up to 8 players. Invite friends from *Invite players*; invites expire after 10 minutes. The leader
@@ -100,7 +107,7 @@ The party works like OneClient's:
 
 | Path | What |
 | --- | --- |
-| `launcher/ui/lobby/` | Lobby widget, side menu, 3D player model (software renderer), instance picker, party panel, toasts, backgrounds, settings & presets |
+| `launcher/ui/lobby/` | Lobby widget, side menu, 3D party stage and player model (software renderer), painted sceneries, instance picker, party panel, toasts, backgrounds, settings & presets |
 | `launcher/ui/pages/global/LobbyPage.*` | *Settings → Lobby & Party* |
 | `launcher/party/` | Party client (REST + WebSocket), world tunnels, game log watcher, skin cache |
 | `party-server/` | Party server for Cloudflare Workers (Durable Objects) with integration tests |

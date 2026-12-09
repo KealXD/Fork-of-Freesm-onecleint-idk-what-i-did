@@ -55,6 +55,7 @@ const QList<Key>& keys()
         { "LobbyPartyPanelPosition", "right", false },
         { "LobbyShowPlayerModel", true, false },
         { "LobbyAnimatePlayerModel", true, false },
+        { "LobbyShowPartyInScene", true, false },
         { "LobbyShowQuickPlay", true, false },
         { "LobbyShowNews", false, false },
         { "LobbyShowGreeting", true, false },
