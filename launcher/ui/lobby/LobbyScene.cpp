@@ -18,6 +18,7 @@
 
 #include "LobbyScene.h"
 
+#include <QEvent>
 #include <QGuiApplication>
 #include <QMouseEvent>
 #include <QPainter>
@@ -254,6 +255,7 @@ struct LobbyScene::Actor {
 
     // filled in while painting
     QRectF screenRect;
+    bool thrown = false;  // picked up and let go, until back in their spot
     QPointF tagPos;
     float tagScale = 1;
     float depth = 0;
@@ -281,7 +283,84 @@ LobbyScene::LobbyScene(QWidget* parent) : QWidget(parent)
     connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState) { updateTimer(); });
 }
 
-LobbyScene::~LobbyScene() = default;
+namespace {
+/** Transparent, click-through layer over the whole window that the scene paints carried characters on. */
+class StageOverlay : public QWidget {
+   public:
+    StageOverlay(LobbyScene* scene, QWidget* window) : QWidget(window), m_scene(scene)
+    {
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        setAttribute(Qt::WA_NoSystemBackground);
+        setFocusPolicy(Qt::NoFocus);
+        setGeometry(window->rect());
+        window->installEventFilter(this);
+    }
+
+   protected:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (watched == parentWidget()) {
+            if (event->type() == QEvent::Resize)
+                setGeometry(parentWidget()->rect());
+            else if (event->type() == QEvent::ChildAdded && isVisible())
+                QMetaObject::invokeMethod(this, &QWidget::raise, Qt::QueuedConnection);
+        }
+        return false;
+    }
+    void paintEvent(QPaintEvent*) override
+    {
+        if (!m_scene)
+            return;
+        QPainter painter(this);
+        m_scene->paintOverlay(painter, m_scene->mapTo(parentWidget(), QPoint(0, 0)));
+    }
+
+   private:
+    QPointer<LobbyScene> m_scene;
+};
+}  // namespace
+
+LobbyScene::~LobbyScene()
+{
+    delete m_overlay;
+}
+
+void LobbyScene::syncOverlay()
+{
+    QWidget* win = window();
+    if (m_overlayFaces.isEmpty() || win == this || !isVisible()) {
+        if (m_overlay && m_overlay->isVisible())
+            m_overlay->hide();
+        return;
+    }
+    if (m_overlay && m_overlay->parentWidget() != win) {
+        delete m_overlay;
+        m_overlay = nullptr;
+    }
+    if (!m_overlay)
+        m_overlay = new StageOverlay(this, win);
+    if (!m_overlay->isVisible()) {
+        m_overlay->setGeometry(win->rect());
+        m_overlay->show();
+        m_overlay->raise();
+    }
+    m_overlay->update();
+}
+
+void LobbyScene::paintOverlay(QPainter& painter, const QPoint& offset) const
+{
+    for (const auto& f : m_overlayFaces) {
+        QPolygonF source;
+        source << QPointF(0, 0) << QPointF(f.image.width(), 0) << QPointF(f.image.width(), f.image.height())
+               << QPointF(0, f.image.height());
+        QTransform transform;
+        if (!QTransform::quadToQuad(source, f.poly.translated(offset), transform))
+            continue;
+        painter.setOpacity(f.opacity);
+        painter.setTransform(transform);
+        painter.drawImage(QPointF(0, 0), f.image);
+    }
+}
 
 void LobbyScene::setAnimated(bool animated)
 {
@@ -372,6 +451,7 @@ void LobbyScene::setMembers(const QList<Member>& members)
                 if (!m_timer.isActive()) {
                     a->pos = a->slot;
                     a->mode = Actor::Mode::Stand;
+                    a->thrown = false;
                     a->waveOnArrival = false;
                 }
                 if (a->mode == Actor::Mode::Stand) {
@@ -428,6 +508,7 @@ void LobbyScene::layoutSlots(bool snap)
         if (snap) {
             a->pos = a->slot;
             a->mode = Actor::Mode::Stand;
+            a->thrown = false;
             a->exit = QVector3D();
         } else if (a->waveOnArrival && a->exit == QVector3D(1, 0, 0)) {
             // newcomers walk in from the nearer edge of the stage
@@ -480,6 +561,8 @@ void LobbyScene::hideEvent(QHideEvent* event)
 {
     QWidget::hideEvent(event);
     m_timer.stop();
+    m_overlayFaces.clear();
+    syncOverlay();
 }
 
 void LobbyScene::changeEvent(QEvent* event)
@@ -651,6 +734,7 @@ void LobbyScene::step(float dt)
                     a.pos = a.slot;
                     a.vel = QVector3D();
                     a.mode = Actor::Mode::Stand;
+                    a.thrown = false;
                     if (a.waveOnArrival) {
                         a.waveOnArrival = false;
                         a.wave = 2.2f;
@@ -708,7 +792,7 @@ void LobbyScene::step(float dt)
                         a.vel.setZ(a.vel.z() * 0.5f);
                     } else {
                         a.vel = QVector3D();
-                        a.mode = Actor::Mode::Stand;
+                        a.mode = Actor::Mode::Stand;  // stays "thrown" until back in their spot
                     }
                     a.squash.v += impact * 0.012f;
                     for (auto s : { &a.armRz, &a.armLz, &a.armRx, &a.armLx, &a.legRx, &a.legLx })
@@ -857,8 +941,11 @@ LobbyScene::Actor* LobbyScene::actorAt(const QPointF& pos) const
 
 void LobbyScene::paintEvent(QPaintEvent*)
 {
-    if (m_actors.empty())
+    m_overlayFaces.clear();
+    if (m_actors.empty()) {
+        syncOverlay();
         return;
+    }
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, false);
     painter.setRenderHint(QPainter::SmoothPixmapTransform, false);
@@ -1035,9 +1122,21 @@ void LobbyScene::paintEvent(QPaintEvent*)
     }
     std::sort(draws.begin(), draws.end(), [](const DrawActor& x, const DrawActor& y) { return x.depth > y.depth; });
 
+    // someone being carried, or thrown past our edge, goes on the overlay so nothing clips them
+    const QRectF inside = QRectF(rect()).adjusted(2, 2, -2, -2);
+    auto lifted = [&](const Actor& a) {
+        return m_held == &a || (a.thrown && a.mode != Actor::Mode::Leave && !inside.contains(a.screenRect));
+    };
     for (const auto& da : draws) {
         const Actor& a = *da.actor;
-        painter.setOpacity(a.alpha * (a.member.online ? 1.0 : 0.55));
+        const qreal opacity = a.alpha * (a.member.online ? 1.0 : 0.55);
+        if (lifted(a)) {
+            for (const auto& dp : da.parts)
+                for (const auto& df : dp.faces)
+                    m_overlayFaces.append({ df.poly, *df.image, opacity });
+            continue;
+        }
+        painter.setOpacity(opacity);
         for (const auto& dp : da.parts) {
             for (const auto& df : dp.faces) {
                 const QImage& tex = *df.image;
@@ -1053,6 +1152,7 @@ void LobbyScene::paintEvent(QPaintEvent*)
         painter.resetTransform();
     }
     painter.setOpacity(1);
+    syncOverlay();
 
     // ---- name tags (only with company: alone, the lobby already greets you)
     if (!group)
@@ -1060,7 +1160,7 @@ void LobbyScene::paintEvent(QPaintEvent*)
     painter.setRenderHint(QPainter::Antialiasing, true);
     for (const auto& da : draws) {
         const Actor& a = *da.actor;
-        if (a.alpha < 0.05f)
+        if (a.alpha < 0.05f || lifted(a))
             continue;
         QFont font = this->font();
         font.setBold(true);
@@ -1191,6 +1291,7 @@ void LobbyScene::mouseReleaseEvent(QMouseEvent* event)
             v = v.normalized() * kMaxThrow;
         m_held->vel = v;
         m_held->mode = Actor::Mode::Air;
+        m_held->thrown = true;
     }
     m_drag = Drag::None;
     m_held = nullptr;
