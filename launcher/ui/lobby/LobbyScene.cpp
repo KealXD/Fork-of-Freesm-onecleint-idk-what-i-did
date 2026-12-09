@@ -23,6 +23,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPicture>
 #include <QPolygonF>
 #include <QRandomGenerator>
 #include <QSet>
@@ -30,6 +31,7 @@
 #include <QtMath>
 
 #include <algorithm>
+#include <optional>
 
 namespace {
 // Model units: a player is 32 tall (2 per pixel of skin height), feet at y = 0, facing +z.
@@ -40,6 +42,7 @@ constexpr float kGravity = 460.0f;
 constexpr float kWalkSpeed = 32.0f;
 constexpr float kMaxThrow = 420.0f;
 constexpr float kTagHeight = 35.0f;
+constexpr float kFlopLie = 2.6f;  // seconds a right-clicked character lies on the floor before getting up
 const QVector3D kLight = QVector3D(-0.35f, 0.85f, 0.45f).normalized();
 
 struct Spring {
@@ -249,6 +252,12 @@ struct LobbyScene::Actor {
     float walkPhase = 0;
     float bob = 0;
     float wave = 0;
+    // right-click emote: go limp, topple over sideways, lie there, get back up
+    float flopTime = -1;  // seconds since it started; < 0 when not flopping
+    float topple = 0;     // degrees the body is tipped over, 90 = lying flat
+    float toppleVel = 0;
+    float toppleDir = 1;  // which side they fall to
+    bool flopLanded = false;
     float lookYaw = 0, lookPitch = 0, lookTimer = 0;
     float alpha = 1;
     float personal = 0;  // offsets this actor's idle rhythm from the others
@@ -328,7 +337,7 @@ LobbyScene::~LobbyScene()
 void LobbyScene::syncOverlay()
 {
     QWidget* win = window();
-    if (m_overlayFaces.isEmpty() || win == this || !isVisible()) {
+    if (!m_overlayActive || win == this || !isVisible()) {
         if (m_overlay && m_overlay->isVisible())
             m_overlay->hide();
         return;
@@ -349,17 +358,8 @@ void LobbyScene::syncOverlay()
 
 void LobbyScene::paintOverlay(QPainter& painter, const QPoint& offset) const
 {
-    for (const auto& f : m_overlayFaces) {
-        QPolygonF source;
-        source << QPointF(0, 0) << QPointF(f.image.width(), 0) << QPointF(f.image.width(), f.image.height())
-               << QPointF(0, f.image.height());
-        QTransform transform;
-        if (!QTransform::quadToQuad(source, f.poly.translated(offset), transform))
-            continue;
-        painter.setOpacity(f.opacity);
-        painter.setTransform(transform);
-        painter.drawImage(QPointF(0, 0), f.image);
-    }
+    if (m_overlayActive)
+        painter.drawPicture(offset, m_overlayPicture);
 }
 
 void LobbyScene::setAnimated(bool animated)
@@ -526,7 +526,7 @@ bool LobbyScene::settled() const
     if (qAbs(m_distanceVel) > 0.3f || qAbs(m_orbitVel) > 0.3f || m_centerVel.length() > 0.3f)
         return false;
     for (const auto& a : m_actors) {
-        if (a->mode != Actor::Mode::Stand || a->wave > 0)
+        if (a->mode != Actor::Mode::Stand || a->wave > 0 || a->flopTime >= 0 || a->topple != 0)
             return false;
         if ((a->pos - a->slot).length() > 0.5f)
             return false;
@@ -561,7 +561,7 @@ void LobbyScene::hideEvent(QHideEvent* event)
 {
     QWidget::hideEvent(event);
     m_timer.stop();
-    m_overlayFaces.clear();
+    m_overlayActive = false;
     syncOverlay();
 }
 
@@ -720,7 +720,7 @@ void LobbyScene::step(float dt)
             case Actor::Mode::Stand: {
                 a.vel = QVector3D();
                 a.bob = 0;
-                if ((a.slot - a.pos).length() > 1.0f)
+                if ((a.slot - a.pos).length() > 1.0f && a.flopTime < 0)
                     a.mode = Actor::Mode::Walk;
                 break;
             }
@@ -802,6 +802,51 @@ void LobbyScene::step(float dt)
                 break;
             }
         }
+        // ---- the right-click flop: tip over like a falling plank, bounce, lie still, then get up
+        if (a.flopTime >= 0 && a.mode != Actor::Mode::Stand)
+            a.flopTime = -1;  // picked up (or sent walking): the emote is over
+        if (a.flopTime >= 0) {
+            a.flopTime += dt;
+            if (a.flopTime < kFlopLie) {
+                // gravity pulls harder the further over they are
+                a.toppleVel += (900.0f * qSin(qDegreesToRadians(a.topple)) + 140.0f) * dt;
+                a.topple += a.toppleVel * dt;
+                if (a.topple >= 90) {
+                    const float impact = a.toppleVel;
+                    a.topple = 90;
+                    a.toppleVel = -impact * 0.22f;
+                    if (impact > 120) {
+                        // thud: everything flops
+                        a.squash.v += impact * 0.004f;
+                        for (auto sp : { &a.armRz, &a.armLz, &a.armRx, &a.armLx, &a.legRx, &a.legLx, &a.legRz, &a.legLz })
+                            sp->v += rnd(-1, 1) * impact * 2.2f;
+                        a.headPitch.v += rnd(-1, 1) * impact * 1.2f;
+                        a.headYaw.v += a.toppleDir * impact * 1.5f;
+                        a.flopLanded = true;
+                    }
+                }
+            } else {
+                // back on their feet with a little spring
+                const float acc = 70.0f * (0 - a.topple) - 11.0f * a.toppleVel;
+                a.toppleVel += acc * dt;
+                a.topple += a.toppleVel * dt;
+                if (a.flopTime > kFlopLie + 1.4f && qAbs(a.topple) < 0.5f && qAbs(a.toppleVel) < 5) {
+                    a.flopTime = -1;
+                    a.topple = 0;
+                    a.toppleVel = 0;
+                }
+            }
+        } else if (a.topple != 0 || a.toppleVel != 0) {
+            const float acc = 120.0f * (0 - a.topple) - 16.0f * a.toppleVel;
+            a.toppleVel += acc * dt;
+            a.topple += a.toppleVel * dt;
+            if (qAbs(a.topple) < 0.2f && qAbs(a.toppleVel) < 2) {
+                a.topple = 0;
+                a.toppleVel = 0;
+            }
+        }
+        const bool lying = a.flopTime >= 0 && a.flopTime < kFlopLie;
+
         QVector3D accel = dt > 0 ? (a.vel - oldVel) / dt : QVector3D();
         if (accel.length() > 5000)
             accel = accel.normalized() * 5000;
@@ -860,6 +905,19 @@ void LobbyScene::step(float dt)
             armRz = -2;
             armLz = 2;
         }
+        if (lying) {
+            // limp: arms and legs loose, nothing holding them up
+            armRz = -30 * a.toppleDir - 18;
+            armLz = -30 * a.toppleDir + 18;
+            armRx = -18;
+            armLx = 12;
+            legRz = -9;
+            legLz = 9;
+            legRx = 8;
+            legLx = -6;
+            lean = 0;
+            a.wave = 0;
+        }
         if (a.wave > 0) {
             a.wave -= dt;
             armRz = -150 + 22 * qSin(t * 13);
@@ -889,7 +947,10 @@ void LobbyScene::step(float dt)
 
         // ---- where the head looks: the mouse, otherwise around now and then
         float lookYaw = 0, lookPitch = 0;
-        if (!online) {
+        if (lying) {
+            lookYaw = a.toppleDir * 25;
+            lookPitch = -6;
+        } else if (!online) {
             lookPitch = 24;  // dozing
         } else if (held || a.mode == Actor::Mode::Air) {
             lookPitch = 18;
@@ -941,7 +1002,6 @@ LobbyScene::Actor* LobbyScene::actorAt(const QPointF& pos) const
 
 void LobbyScene::paintEvent(QPaintEvent*)
 {
-    m_overlayFaces.clear();
     if (m_actors.empty()) {
         syncOverlay();
         return;
@@ -987,6 +1047,11 @@ void LobbyScene::paintEvent(QPaintEvent*)
             model.translate(0, -a.hang, 0);
         }
         model.rotate(a.yaw, 0, 1, 0);
+        if (a.topple != 0) {
+            // lift by half the body's depth as it goes over, so they lie on the floor rather than in it
+            model.translate(0, 2.2f * qAbs(qSin(qDegreesToRadians(a.topple))), 0);
+            model.rotate(a.topple * a.toppleDir, 0, 0, 1);
+        }
         const float sq = a.squash.x;
         model.scale(1 + sq * 0.18f, 1 - sq * 0.28f, 1 + sq * 0.18f);
         a.model = model;
@@ -1075,21 +1140,25 @@ void LobbyScene::paintEvent(QPaintEvent*)
     }
     std::sort(draws.begin(), draws.end(), [](const DrawActor& x, const DrawActor& y) { return x.depth > y.depth; });
 
-    // someone being carried, or thrown past our edge, goes on the overlay so nothing clips them
+    // Someone being carried, thrown or knocked over past our edge would be clipped by it. Then the whole
+    // group (characters and name tags) is drawn on the window-wide overlay instead, in the same back-to-front
+    // order, so they pass in front of the cards and panels and still overlap each other correctly.
     const QRectF inside = QRectF(rect()).adjusted(2, 2, -2, -2);
-    auto lifted = [&](const Actor& a) {
-        return m_held == &a || (a.thrown && a.mode != Actor::Mode::Leave && !inside.contains(a.screenRect));
-    };
+    bool lift = false;
     for (const auto& da : draws) {
         const Actor& a = *da.actor;
-        const qreal opacity = a.alpha * (a.member.online ? 1.0 : 0.55);
-        if (lifted(a)) {
-            for (const auto& dp : da.parts)
-                for (const auto& df : dp.faces)
-                    m_overlayFaces.append({ df.poly, *df.image, opacity });
-            continue;
-        }
-        painter.setOpacity(opacity);
+        lift |= m_held == &a || ((a.thrown || a.topple != 0) && a.mode != Actor::Mode::Leave && !inside.contains(a.screenRect));
+    }
+    std::optional<QPainter> overlayPainter;
+    if (lift) {
+        m_overlayPicture = QPicture();
+        overlayPainter.emplace(&m_overlayPicture);
+        overlayPainter->setRenderHint(QPainter::SmoothPixmapTransform, false);
+    }
+    QPainter& out = lift ? *overlayPainter : painter;
+    for (const auto& da : draws) {
+        const Actor& a = *da.actor;
+        out.setOpacity(a.alpha * (a.member.online ? 1.0 : 0.55));
         for (const auto& dp : da.parts) {
             for (const auto& df : dp.faces) {
                 const QImage& tex = *df.image;
@@ -1098,22 +1167,29 @@ void LobbyScene::paintEvent(QPaintEvent*)
                 QTransform transform;
                 if (!QTransform::quadToQuad(source, df.poly, transform))
                     continue;
-                painter.setTransform(transform);
-                painter.drawImage(QPointF(0, 0), tex);
+                out.setTransform(transform);
+                out.drawImage(QPointF(0, 0), tex);
             }
         }
-        painter.resetTransform();
+        out.resetTransform();
     }
-    painter.setOpacity(1);
-    syncOverlay();
+    out.setOpacity(1);
 
     // ---- name tags (only with company: alone, the lobby already greets you)
-    if (!group)
-        return;
+    if (group)
+        paintTags(out);
+    if (overlayPainter)
+        overlayPainter->end();
+    m_overlayActive = lift;
+    syncOverlay();
+}
+
+void LobbyScene::paintTags(QPainter& painter)
+{
     painter.setRenderHint(QPainter::Antialiasing, true);
-    for (const auto& da : draws) {
-        const Actor& a = *da.actor;
-        if (a.alpha < 0.05f || lifted(a))
+    for (const auto& ap : m_actors) {
+        const Actor& a = *ap;
+        if (a.alpha < 0.05f)
             continue;
         QFont font = this->font();
         font.setBold(true);
@@ -1165,6 +1241,22 @@ void LobbyScene::paintEvent(QPaintEvent*)
 
 void LobbyScene::mousePressEvent(QMouseEvent* event)
 {
+    if (event->button() == Qt::RightButton) {
+        // right-click someone: they go limp and fall over
+        Actor* a = m_drag == Drag::None ? actorAt(event->position()) : nullptr;
+        if (a && a->mode == Actor::Mode::Stand && a->flopTime < 0 && a->topple == 0) {
+            a->flopTime = 0;
+            a->topple = 2;
+            a->toppleVel = 30;
+            a->toppleDir = QRandomGenerator::global()->bounded(2) ? 1.0f : -1.0f;
+            a->flopLanded = false;
+            a->wave = 0;
+            QToolTip::hideText();
+            updateTimer();
+        }
+        event->accept();
+        return;
+    }
     if (event->button() != Qt::LeftButton)
         return;
     m_pressPos = m_lastMouse = event->position();
@@ -1214,7 +1306,7 @@ void LobbyScene::mouseMoveEvent(QMouseEvent* event)
                 QString tip = a->member.name;
                 if (!a->member.status.isEmpty())
                     tip += " — " + a->member.status;
-                tip += "\n" + tr("Click to wave · drag to pick up");
+                tip += "\n" + tr("Click to wave · right-click to fall over · drag to pick up");
                 QToolTip::showText(event->globalPosition().toPoint(), tip, this);
             } else {
                 QToolTip::showText(event->globalPosition().toPoint(), tr("Drag to turn the camera"), this);

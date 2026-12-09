@@ -84,8 +84,9 @@ The party works like OneClient's:
 
 - **Your party on stage**: in the lobby you stand in front and everyone in your party stands around you, with
   name tags (the leader wears a crown). People who join walk in and wave; people who leave walk off. Heads follow
-  your mouse. Click someone to make them hop and wave, or drag them to pick them up: they kick and swing, and
-  when you let go (or throw them) they land and walk back to their spot. Drag the empty stage to turn the camera.
+  your mouse. Click someone to make them hop and wave, right-click them to make them go limp and fall over (they
+  get back up after a moment), or drag them to pick them up: they kick and swing, and when you let go (or throw
+  them) they land and walk back to their spot. Drag the empty stage to turn the camera.
   Turn it off with *Show my party standing next to me*.
 
 - **Friends**: add by username, accept requests (also right from the pop-up), see who's online and what

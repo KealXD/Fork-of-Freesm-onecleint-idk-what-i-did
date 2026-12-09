@@ -22,7 +22,7 @@
 #include <QImage>
 #include <QMatrix4x4>
 #include <QPointer>
-#include <QPolygonF>
+#include <QPicture>
 #include <QTimer>
 #include <QVector3D>
 #include <QWidget>
@@ -92,23 +92,19 @@ class LobbyScene : public QWidget {
     /** Where the mouse ray meets the vertical plane through `through` that faces the camera. */
     QVector3D unproject(const QPointF& screen, const QVector3D& through) const;
     Actor* actorAt(const QPointF& pos) const;
-    /** Keeps the window-wide overlay that carried characters are drawn on in sync with what's queued. */
+    /** Shows the window-wide overlay while the group is drawn on it (see paintEvent), hides it otherwise. */
     void syncOverlay();
+    void paintTags(QPainter& painter);
 
    public:
-    /** One textured face of a character that's drawn on the overlay, in this widget's coordinates. */
-    struct OverlayFace {
-        QPolygonF poly;
-        QImage image;
-        qreal opacity;
-    };
     void paintOverlay(QPainter& painter, const QPoint& offset) const;
 
    private:
     // Whoever you're carrying (or who's flying off the stage) is drawn on a transparent widget over the
     // whole window, so they pass in front of the cards and panels instead of being clipped at our edge.
     QPointer<QWidget> m_overlay;
-    QList<OverlayFace> m_overlayFaces;
+    QPicture m_overlayPicture;
+    bool m_overlayActive = false;
 
     std::vector<std::unique_ptr<Actor>> m_actors;
     bool m_animated = true;
