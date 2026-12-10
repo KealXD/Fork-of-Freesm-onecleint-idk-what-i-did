@@ -1874,6 +1874,7 @@ void MainWindow::setupLobby()
     m_lobby = new LobbyWidget(actions, this);
     connect(m_lobby, &LobbyWidget::selectInstanceRequested, this, [this](const QString& id) { setSelectedInstanceById(id); });
     connect(m_lobby, &LobbyWidget::showLibraryRequested, this, [this] { setLobbyMode(false); });
+    connect(m_lobby, &LobbyWidget::instanceTaskRequested, this, &MainWindow::instanceFromInstanceTask);
     updateNewsLabel();
     // nothing selected yet: the lobby picks the most recently played instance unless a saved selection is restored next
     ui->actionKillInstance->setEnabled(false);

@@ -947,6 +947,8 @@ SET(LAUNCHER_SOURCES
     ui/lobby/LobbyScene.cpp
     ui/lobby/LobbyScenery.h
     ui/lobby/LobbyScenery.cpp
+    ui/lobby/BrowsePage.h
+    ui/lobby/BrowsePage.cpp
     ui/lobby/InstancePickerDialog.h
     ui/lobby/InstancePickerDialog.cpp
     ui/pages/global/LobbyPage.h

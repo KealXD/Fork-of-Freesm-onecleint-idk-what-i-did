@@ -49,6 +49,8 @@ class QPushButton;
 class QScrollArea;
 class QToolButton;
 class QVBoxLayout;
+class BrowsePage;
+class InstanceTask;
 
 /** Launcher actions the lobby exposes (owned by the main window). */
 struct LobbyActions {
@@ -83,6 +85,8 @@ class LobbyWidget : public QWidget {
    signals:
     void selectInstanceRequested(const QString& id);
     void showLibraryRequested();
+    /** Run an instance creation task (a modpack installed from Browse). */
+    void instanceTaskRequested(InstanceTask* task);
 
    public slots:
     void launchPressed();
@@ -105,7 +109,7 @@ class LobbyWidget : public QWidget {
     void showLaunchMenu();
     void openInstancePage(const QString& page);
     void refreshBranding();
-    enum class Tab { Lobby, Library, Platinum };
+    enum class Tab { Lobby, Library, Browse, Platinum };
     void showTab(Tab tab);
 
     /** Opens the picker. Returns false when cancelled. */
@@ -148,6 +152,7 @@ class LobbyWidget : public QWidget {
     QPushButton* m_navLobby = nullptr;
     QPushButton* m_navLibrary = nullptr;
     QPushButton* m_navBrowse = nullptr;
+    BrowsePage* m_browsePage = nullptr;
     QPushButton* m_partyPill = nullptr;
     QToolButton* m_accountButton = nullptr;
     QPushButton* m_newsButton = nullptr;

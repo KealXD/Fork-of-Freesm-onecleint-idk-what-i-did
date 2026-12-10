@@ -57,6 +57,7 @@
 #include "ui/lobby/PartyPanel.h"
 #include "ui/lobby/LobbyScene.h"
 #include "ui/lobby/PlatinumPage.h"
+#include "ui/lobby/BrowsePage.h"
 #include "ui/lobby/LibraryPage.h"
 #include "brthrhd/Platinum.h"
 #include "brthrhd/SkinStudioDialog.h"
@@ -99,6 +100,11 @@ LobbyWidget::LobbyWidget(const LobbyActions& actions, QWidget* parent) : QWidget
     m_centerStack->addWidget(m_platinumPage);
     m_libraryPage = new LibraryPage(m_centerStack);
     m_centerStack->addWidget(m_libraryPage);
+    m_browsePage = new BrowsePage(m_centerStack);
+    m_centerStack->addWidget(m_browsePage);
+    m_browsePage->setMoreSourcesAction(m_actions.browseModpacks);
+    connect(m_browsePage, &BrowsePage::toast, this, &LobbyWidget::toast);
+    connect(m_browsePage, &BrowsePage::instanceTaskRequested, this, &LobbyWidget::instanceTaskRequested);
     {
         QList<QAction*> instanceActions;
         for (const auto& [section, action] : m_actions.sidebar)
@@ -110,7 +116,11 @@ LobbyWidget::LobbyWidget(const LobbyActions& actions, QWidget* parent) : QWidget
         connect(optimise, &QAction::triggered, this, &LobbyWidget::openOptimise);
         instanceActions.prepend(optimise);
         m_libraryPage->setInstanceActions(instanceActions);
-        m_libraryPage->setHeaderActions(m_actions.addInstance, m_actions.importInstance, m_actions.browseModpacks, m_actions.classicView);
+        // the Library's "Browse" button opens the Browse tab rather than the classic new-instance window
+        auto browse = new QAction(tr("Browse"), this);
+        browse->setToolTip(tr("Find modpacks, mods, resource packs and shaders"));
+        connect(browse, &QAction::triggered, this, [this] { showTab(Tab::Browse); });
+        m_libraryPage->setHeaderActions(m_actions.addInstance, m_actions.importInstance, browse, m_actions.classicView);
     }
     connect(m_libraryPage, &LibraryPage::selectInstanceRequested, this, &LobbyWidget::selectInstanceRequested);
     connect(m_libraryPage, &LibraryPage::launchRequested, this, [this](const QString& id) {
@@ -215,7 +225,8 @@ void LobbyWidget::buildTopBar(QVBoxLayout* root)
     m_navLibrary->setToolTip(tr("All your instances"));
     m_navLibrary->setCheckable(true);
     m_navBrowse = LobbyUtils::button(tr("Browse"), this, "lobbyNav");
-    m_navBrowse->setToolTip(tr("Find modpacks on Modrinth, CurseForge and more"));
+    m_navBrowse->setToolTip(tr("Find modpacks, mods, resource packs and shaders on Modrinth"));
+    m_navBrowse->setCheckable(true);
     bar->addWidget(m_navLobby);
     bar->addWidget(m_navLibrary);
     bar->addWidget(m_navBrowse);
@@ -228,11 +239,7 @@ void LobbyWidget::buildTopBar(QVBoxLayout* root)
     connect(m_navMods, &QPushButton::clicked, this, [this] { m_platinumPage->openModConfig(); });
     connect(m_navLobby, &QPushButton::clicked, this, [this] { showTab(Tab::Lobby); });
     connect(m_navLibrary, &QPushButton::clicked, this, [this] { showTab(Tab::Library); });
-    connect(m_navBrowse, &QPushButton::clicked, this, [this] {
-        if (m_actions.browseModpacks)
-            m_actions.browseModpacks->trigger();
-    });
-    m_navBrowse->setVisible(m_actions.browseModpacks != nullptr);
+    connect(m_navBrowse, &QPushButton::clicked, this, [this] { showTab(Tab::Browse); });
     bar->addWidget(m_navSkins);
     bar->addWidget(m_navMods);
 
@@ -468,6 +475,7 @@ void LobbyWidget::reloadStyle()
     m_partyPanel->setLobbyStyle(m_style);
     m_platinumPage->setLobbyStyle(m_style);
     m_libraryPage->setLobbyStyle(m_style);
+    m_browsePage->setLobbyStyle(m_style);
     refreshBranding();
     m_player->setShadowColor(m_style.dark ? QColor(0, 0, 0, 110) : QColor(0, 0, 0, 60));
     m_player->setAccent(m_style.accent);
@@ -551,12 +559,17 @@ void LobbyWidget::showTab(Tab tab)
         page = m_platinumPage;
     else if (tab == Tab::Library)
         page = m_libraryPage;
+    else if (tab == Tab::Browse)
+        page = m_browsePage;
     m_centerStack->setCurrentWidget(page);
     m_navLobby->setChecked(tab == Tab::Lobby);
     m_navLibrary->setChecked(tab == Tab::Library);
+    m_navBrowse->setChecked(tab == Tab::Browse);
     m_navPlatinum->setChecked(tab == Tab::Platinum);
     if (tab == Tab::Platinum)
         m_platinumPage->refresh();
+    if (tab == Tab::Browse)
+        m_browsePage->activate();
 }
 
 void LobbyWidget::setCurrentInstance(BaseInstance* instance)
@@ -581,6 +594,7 @@ void LobbyWidget::setCurrentInstance(BaseInstance* instance)
     m_instance = instance;
     m_platinumPage->setInstance(instance);
     m_libraryPage->setCurrentInstance(instance ? instance->id() : QString());
+    m_browsePage->setInstance(instance);
     m_background.setInstanceImage(instance ? LobbyBackground::latestScreenshot(instance->gameRoot()) : QString());
     for (auto a : m_contentActions)
         a->setEnabled(instance != nullptr);

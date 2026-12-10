@@ -20,6 +20,11 @@ world sharing** that work with Ely.by accounts.
 - **Quick Play**: your favourite servers (★) and the servers you joined recently. Click to play, right-click
   to add to favourites or forget.
 - **Account switcher** (top right), **news headline**, launcher settings and lobby customisation buttons.
+- **Browse** (top bar) searches Modrinth without leaving the lobby. *Modpacks* install as a new instance in
+  one click. *Mods*, *Resource packs* and *Shaders* only show what works with the selected instance (its
+  Minecraft version and loader) and *Add* puts them straight into it, together with any libraries a mod needs
+  (like Fabric API). Things the instance already has are recognised and not downloaded again.
+  *More sources…* opens the classic window with CurseForge, FTB, ATLauncher and Technic.
 - **Library** (top left) switches to the classic instance grid with every Prism tool; the **Lobby** button
   in its toolbar (or <kbd>Ctrl</kbd>+<kbd>L</kbd>) brings you back.
 
