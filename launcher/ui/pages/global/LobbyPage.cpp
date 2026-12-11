@@ -392,7 +392,7 @@ QWidget* LobbyPage::buildAppearance()
     perfLayout->addWidget(check(tr("Give the game priority over background programs"), "BrthrhdGamePriority"));
     if (APPLICATION->capabilities() & Application::SupportsGameMode)
         perfLayout->addWidget(check(tr("Use Feral GameMode while playing (Linux)"), "EnableFeralGamemode"));
-    perfLayout->addWidget(check(tr("Close the launcher while the game is running"), "CloseAfterLaunch"));
+    perfLayout->addWidget(check(tr("Close the launcher while the game is running (it always stays open while you're in a party)"), "CloseAfterLaunch"));
     auto gpuLabel = new QLabel(tr("Graphics card in use: %1").arg(GpuCheck::summary()), perf);
     gpuLabel->setWordWrap(true);
     gpuLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);

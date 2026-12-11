@@ -41,6 +41,7 @@
 #include "Application.h"
 #include "Commandline.h"
 #include "FileSystem.h"
+#include "party/PartyClient.h"
 #include "launch/LaunchTask.h"
 #include "minecraft/MinecraftInstance.h"
 
@@ -88,7 +89,9 @@ LauncherPartLaunch::LauncherPartLaunch(LaunchTask* parent)
             connect(&m_process, &LoggedProcess::log, this, [connection](const QStringList& lines, [[maybe_unused]] MessageLevel level) {
                 qDebug() << lines;
                 if (lines.filter(s_settingUser).length() != 0) {
-                    APPLICATION->closeAllWindows();
+                    // in a party the launcher stays open: closing it would drop you from the party and its chat
+                    if (!APPLICATION->party()->inParty())
+                        APPLICATION->closeAllWindows();
                     disconnect(*connection);
                 }
             });
