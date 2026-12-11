@@ -192,8 +192,10 @@ class LobbyPartyTest : public QObject {
             << "[12:00:00] [Render thread/INFO]: [CHAT] <Bob> [Server thread/INFO]: Started serving on 1234" << int(E::None) << "" << 0;
         QTest::newRow("chat spoof: join") << "[12:00:00] [Render thread/INFO]: [System] [CHAT] <Bob> Connecting to evil.example, 25565"
                                           << int(E::None) << "" << 0;
-        QTest::newRow("client thread is not the lan server")
-            << "[12:00:00] [Render thread/INFO]: Started serving on 1234" << int(E::None) << "" << 0;
+        QTest::newRow("1.20 lan, render thread") << "[12:00:00] [Render thread/INFO]: Started serving on 1234" << int(E::LanOpened) << "" << 1234;
+        QTest::newRow("1.8.9 lan, client thread") << "[12:00:00] [Client thread/INFO]: Started on 4321" << int(E::LanOpened) << "" << 4321;
+        QTest::newRow("other threads are not the game")
+            << "[12:00:00] [Worker-Main-3/INFO]: Started serving on 1234" << int(E::None) << "" << 0;
         QTest::newRow("noise") << "[12:00:00] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.5" << int(E::None) << "" << 0;
     }
 

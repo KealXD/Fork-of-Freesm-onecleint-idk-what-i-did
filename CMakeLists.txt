@@ -210,8 +210,8 @@ set(Launcher_DISCORD_CLIENT_ID "1378362128125263882" CACHE STRING "Discord appli
 set(Launcher_PARTY_SERVER_URL "https://brthrhd-party.brthrhd-party-server.workers.dev" CACHE STRING "Default party server URL for the lobby party features (empty = user configures it)")
 
 # BRTHRHD Client auto-updates: every published build gets a higher number (see packaging/release.sh)
-set(Launcher_BRTHRHD_VERSION "alpha1.6.0.1" CACHE STRING "BRTHRHD Client version shown to players: <stage><major>.<minor>.<medium>.<patch>")
-set(Launcher_BRTHRHD_BUILD "24" CACHE STRING "BRTHRHD Client build number, compared with the update feed")
+set(Launcher_BRTHRHD_VERSION "alpha1.6.0.2" CACHE STRING "BRTHRHD Client version shown to players: <stage><major>.<minor>.<medium>.<patch>")
+set(Launcher_BRTHRHD_BUILD "25" CACHE STRING "BRTHRHD Client build number, compared with the update feed")
 set(Launcher_BRTHRHD_UPDATE_URL "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/raw/downloads/latest.json" CACHE STRING "BRTHRHD Client update feed (empty = no update checks)")
 
 # Bug tracker URL

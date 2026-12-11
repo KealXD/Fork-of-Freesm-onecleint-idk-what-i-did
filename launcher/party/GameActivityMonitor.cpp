@@ -136,8 +136,11 @@ GameActivityMonitor::LogEvent GameActivityMonitor::parseLogLine(const QString& l
 {
     // "[Render thread/INFO]: Connecting to mc.example.net, 25565" (all versions since ~1.7)
     static const QRegularExpression connectingRe(QStringLiteral("Connecting to ([^\\s,]+), ?(\\d{1,5})\\s*$"));
-    // integrated server opened to LAN, logged by the server thread: 1.13+ "Started serving on 51234", older "Started on 51234"
-    static const QRegularExpression serverLanRe(QStringLiteral("Server thread/INFO\\].*: Started (?:serving )?on (\\d{2,5})\\s*$"));
+    // integrated server opened to LAN: 1.13+ "Started serving on 51234", older "Started on 51234". The game logs this from
+    // the thread that pressed "Open to LAN" (Render thread, "Client thread" before 1.13), some versions from the server
+    // thread. Unlike the chat message below it is never translated, so it also works when the game isn't in English.
+    static const QRegularExpression serverLanRe(
+        QStringLiteral("(?:Server|Render|Client) thread/INFO\\].*: Started (?:serving )?on (\\d{2,5})\\s*$"));
     // ...and the system chat message "Local game hosted on port 51234" (player messages have "<name>" in front)
     static const QRegularExpression chatLanRe(QStringLiteral("\\[CHAT\\] Local game hosted on port (\\d{2,5})"));
     static const QRegularExpression singleplayerRe(QStringLiteral("Starting integrated minecraft server version"));
