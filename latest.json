@@ -1,0 +1,25 @@
+{
+  "build": 32,
+  "version": "alpha1.8.0.3",
+  "date": "2026-12-12",
+  "notes": [
+    "BRTHRHD Client alpha1.8.0.3 (build 32)",
+    "FIXES",
+    "- Capes now show properly in game when you also use WaveyCapes, Capes, Better Capes or 3D Skin Layers. Before, WaveyCapes could hide the BRTHRHD cape or draw it as stray bands of colour on your skin."
+  ],
+  "page": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/tree/downloads",
+  "downloads": {
+    "linux-flatpak": {
+      "url": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/raw/downloads/BRTHRHD-Client.flatpak",
+      "sha256": "f80244a305e15656dbd2e712acdac0bf77a1807b70c24bbf9c6128c34ec5d543"
+    },
+    "windows-installer": {
+      "url": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/raw/downloads/BRTHRHD-Client-Windows-Setup.exe",
+      "sha256": "726d114dc2929a7ccb29ac2e76b88383b7a1304331f5e9d0fc948c2bd354bca0"
+    },
+    "windows-portable": {
+      "url": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/raw/downloads/BRTHRHD-Client-Windows-Portable.zip",
+      "sha256": "8351871db6ea07e93483229a45c796bf1055ac86593a75da5f3d5413becc4bc8"
+    }
+  }
+}
