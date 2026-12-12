@@ -50,6 +50,7 @@ class QScrollArea;
 class QToolButton;
 class QVBoxLayout;
 class BrowsePage;
+class CosmeticsPage;
 class InstanceTask;
 
 /** Launcher actions the lobby exposes (owned by the main window). */
@@ -103,13 +104,14 @@ class LobbyWidget : public QWidget {
     void refreshAccount();
     void refreshInstanceCard();
     void openOptimise();
+    void openExtras();
     void refreshQuickPlay();
     void refreshGreeting();
     void refreshLaunchButton();
     void showLaunchMenu();
     void openInstancePage(const QString& page);
     void refreshBranding();
-    enum class Tab { Lobby, Library, Browse, Platinum };
+    enum class Tab { Lobby, Library, Browse, Cosmetics, Platinum };
     void showTab(Tab tab);
 
     /** Opens the picker. Returns false when cancelled. */
@@ -152,7 +154,9 @@ class LobbyWidget : public QWidget {
     QPushButton* m_navLobby = nullptr;
     QPushButton* m_navLibrary = nullptr;
     QPushButton* m_navBrowse = nullptr;
+    QPushButton* m_navCosmetics = nullptr;
     BrowsePage* m_browsePage = nullptr;
+    CosmeticsPage* m_cosmeticsPage = nullptr;
     QPushButton* m_partyPill = nullptr;
     QToolButton* m_accountButton = nullptr;
     QPushButton* m_newsButton = nullptr;

@@ -25,7 +25,9 @@ class QVBoxLayout;
 class OptimiseDialog : public QDialog {
     Q_OBJECT
    public:
-    OptimiseDialog(BaseInstance* instance, const LobbyStyle& style, QWidget* parent = nullptr);
+    /** Optimise: the performance set plus Java tuning. Extras: emotes and Polyfrost's open-source mods. */
+    enum class Mode { Optimise, Extras };
+    OptimiseDialog(BaseInstance* instance, const LobbyStyle& style, QWidget* parent = nullptr, Mode mode = Mode::Optimise);
 
    protected:
     void reject() override;
@@ -68,6 +70,7 @@ class OptimiseDialog : public QDialog {
 
     BaseInstance* m_instance = nullptr;
     LobbyStyle m_style;
+    Mode m_mode = Mode::Optimise;
     QString m_modsRoot;
     QString m_mcVersion;
     QStringList m_loaders;  // modrinth loader names, best first

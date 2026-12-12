@@ -34,6 +34,7 @@
 #include "BuildConfig.h"
 #include "InstanceList.h"
 #include "minecraft/auth/AccountList.h"
+#include "brthrhd/Cosmetics.h"
 #include "party/GameActivityMonitor.h"
 #include "party/PartySocket.h"
 #include "party/PartyTunnels.h"
@@ -567,6 +568,7 @@ void PartyClient::handlePacket(const QJsonObject& packet)
         m_reconnectAttempts = 0;
         m_lastPresence = {};
         setState(State::Connected);
+        pushCosmetics();
         emit meChanged();
         sendPresenceNow();
     } else if (type == "PartyUpdated") {
@@ -769,6 +771,14 @@ void PartyClient::sendPresenceNow()
         return;
     m_lastPresence = body;
     call("PUT", "/v1/presence", body, true, {});
+}
+
+void PartyClient::pushCosmetics()
+{
+    // in game players are known by their account UUID, which only a verified sign-in proves
+    if (!isConnected() || (!m_me.verified && !m_allowOffline))
+        return;
+    call("PUT", "/v1/cosmetics/me", Cosmetics::current().toJson(), true, [](bool, const QJsonObject&, const QString&) {});
 }
 
 void PartyClient::onLanWorldOpened(const QString& instanceId, int port)

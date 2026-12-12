@@ -1,0 +1,43 @@
+plugins {
+	id 'fabric-loom' version "${loom_version}"
+}
+
+base { archivesName = "brthrhd-cosmetics" }
+version = "${project.version}+mc${project.minecraft_version}"
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+}
+
+sourceSets {
+	main {
+		java { srcDir '../common/java' }
+		resources { srcDir '../common/resources' }
+	}
+}
+
+processResources {
+	def v = project.version
+	inputs.property "version", v
+	filesMatching("fabric.mod.json") { expand "version": v }
+}
+
+tasks.withType(JavaCompile).configureEach { it.options.release = 21 }
+java {
+	sourceCompatibility = JavaVersion.VERSION_21
+	targetCompatibility = JavaVersion.VERSION_21
+}
+
+loom {
+	runs {
+		client {
+			runDir "run/a"
+			programArgs "--username", "Viewer", "--quickPlayMultiplayer", "127.0.0.1:25566"
+		}
+		server {
+			runDir "run/server"
+		}
+	}
+}

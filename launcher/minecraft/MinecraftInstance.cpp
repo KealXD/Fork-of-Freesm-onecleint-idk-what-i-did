@@ -72,6 +72,7 @@
 #include "minecraft/launch/PrintInstanceInfo.h"
 #include "minecraft/launch/ReconstructAssets.h"
 #include "minecraft/launch/ScanModFolders.h"
+#include "brthrhd/Cosmetics.h"
 #include "minecraft/launch/VerifyJavaInstall.h"
 
 #include "minecraft/update/AssetUpdateTask.h"
@@ -1317,6 +1318,11 @@ LaunchTask* MinecraftInstance::createLaunchTask(AuthSessionPtr session, Minecraf
     // if there are any jar mods
     {
         process->appendStep(makeShared<ModMinecraftJar>(pptr));
+    }
+
+    // BRTHRHD Cosmetics: add (or update, or remove) the bundled mod and hand it the picked cosmetics
+    {
+        process->appendStep(makeShared<InstallCosmetics>(pptr, this));
     }
 
     // Scan mods folders for mods

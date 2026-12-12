@@ -74,6 +74,12 @@ const QList<Key>& keys()
         { "PartyDirectWorlds", false, false },
         { "PartyFollowLeader", "ask", false },
         { "PartyShowToasts", true, false },
+        // ---- cosmetics (BRTHRHD Cosmetics mod)
+        { "CosmeticCape", "", false },
+        { "CosmeticHead", "", false },
+        { "CosmeticBack", "", false },
+        { "CosmeticsInGame", true, false },
+        { "CosmeticsShowOthers", true, false },
     };
     return s_keys;
 }

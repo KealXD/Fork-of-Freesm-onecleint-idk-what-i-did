@@ -1,0 +1,60 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+base { archivesName = "brthrhd-cosmetics" }
+version = "${project.version}+mc${project.minecraft_version}"
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+}
+
+processResources {
+	def v = project.version
+	inputs.property "version", v
+	filesMatching("fabric.mod.json") { expand "version": v }
+}
+
+tasks.withType(JavaCompile).configureEach { it.options.release = 25 }
+java {
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+sourceSets {
+	main {
+		java { srcDir '../common/java' }
+		resources { srcDir '../common/resources' }
+	}
+	// helpers for the local test runs only, never part of the jar
+	devtest {
+		compileClasspath += main.compileClasspath
+		runtimeClasspath += main.runtimeClasspath
+	}
+}
+
+// local test runs: ./gradlew runClient / runRemote / runServer (offline mode, localhost)
+loom {
+	mods {
+		brthrhd_cosmetics { sourceSet sourceSets.main }
+		brthrhd_devtest { sourceSet sourceSets.devtest }
+	}
+	runs {
+		client {
+			source sourceSets.devtest
+			runDir "run/a"
+			programArgs "--username", "Viewer", "--quickPlayMultiplayer", "127.0.0.1:25565"
+		}
+		remote {
+			client()
+			source sourceSets.devtest
+			name "Remote client"
+			runDir "run/b"
+			programArgs "--username", "Remote", "--quickPlayMultiplayer", "127.0.0.1:25565"
+		}
+		server {
+			runDir "run/server"
+		}
+	}
+}

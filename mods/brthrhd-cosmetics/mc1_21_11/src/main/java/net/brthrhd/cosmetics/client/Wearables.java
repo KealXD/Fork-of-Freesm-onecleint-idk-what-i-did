@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package net.brthrhd.cosmetics.client;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.brthrhd.cosmetics.BrthrhdCosmeticsCommon;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.core.ClientAsset;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+
+/** Builds the wearable models from assets/brthrhd_cosmetics/wearables.json. */
+public final class Wearables {
+    public record Wearable(WearableModel model, Identifier texture, boolean glow) {}
+
+    private static final Map<String, Wearable> HEAD = new HashMap<>();
+    private static final Map<String, Wearable> BACK = new HashMap<>();
+    private static final Map<String, ClientAsset.Texture> CAPES = new HashMap<>();
+    private static boolean loaded;
+
+    private Wearables() {}
+
+    /** These are called on the render thread, which is also where textures are registered. */
+    public static Wearable head(String id) {
+        load();
+        Wearable w = HEAD.get(id);
+        if (w != null) ModTextures.ensure(w.texture());
+        return w;
+    }
+
+    public static Wearable back(String id) {
+        load();
+        Wearable w = BACK.get(id);
+        if (w != null) ModTextures.ensure(w.texture());
+        return w;
+    }
+
+    public static ClientAsset.Texture cape(String id) {
+        load();
+        ClientAsset.Texture t = CAPES.get(id);
+        if (t != null) ModTextures.ensure(t.texturePath());
+        return t;
+    }
+
+    private static synchronized void load() {
+        if (loaded) return;
+        loaded = true;
+        try (InputStream in = Wearables.class.getResourceAsStream("/assets/brthrhd_cosmetics/wearables.json")) {
+            JsonObject spec = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+            for (String id : spec.getAsJsonObject("capes").keySet()) {
+                CAPES.put(id, new ClientAsset.ResourceTexture(Identifier.fromNamespaceAndPath(BrthrhdCosmeticsCommon.MOD_ID, "cape/" + id)));
+            }
+            build(spec.getAsJsonObject("head"), "head", HEAD);
+            build(spec.getAsJsonObject("back"), "body", BACK);
+        } catch (Exception e) {
+            BrthrhdCosmeticsCommon.LOG.error("BRTHRHD Cosmetics: couldn't load wearables", e);
+        }
+    }
+
+    private static void build(JsonObject group, String attach, Map<String, Wearable> out) {
+        String kind = attach.equals("head") ? "head" : "back";
+        for (Map.Entry<String, JsonElement> e : group.entrySet()) {
+            try {
+                JsonObject w = e.getValue().getAsJsonObject();
+                int size = w.has("texture") ? w.get("texture").getAsInt() : 64;
+                MeshDefinition mesh = PlayerModel.createMesh(CubeDeformation.NONE, false);
+                PartDefinition root = mesh.getRoot().clearRecursively();
+                PartDefinition parent = root.getChild(attach);
+                List<String> anims = new ArrayList<>();
+                JsonArray parts = w.getAsJsonArray("parts");
+                for (int i = 0; i < parts.size(); i++) {
+                    JsonObject p = parts.get(i).getAsJsonObject();
+                    CubeListBuilder cubes = CubeListBuilder.create();
+                    for (JsonElement ce : p.getAsJsonArray("cubes")) {
+                        JsonObject c = ce.getAsJsonObject();
+                        JsonArray uv = c.getAsJsonArray("uv");
+                        JsonArray b = c.getAsJsonArray("box");
+                        float inflate = c.has("inflate") ? c.get("inflate").getAsFloat() : 0f;
+                        cubes.texOffs(uv.get(0).getAsInt(), uv.get(1).getAsInt())
+                            .addBox(f(b, 0), f(b, 1), f(b, 2), f(b, 3), f(b, 4), f(b, 5), new CubeDeformation(inflate));
+                    }
+                    JsonArray pv = p.has("pivot") ? p.getAsJsonArray("pivot") : null;
+                    JsonArray rt = p.has("rot") ? p.getAsJsonArray("rot") : null;
+                    PartPose pose = PartPose.offsetAndRotation(pv == null ? 0 : f(pv, 0), pv == null ? 0 : f(pv, 1), pv == null ? 0 : f(pv, 2),
+                                                               rt == null ? 0 : f(rt, 0) * Mth.DEG_TO_RAD, rt == null ? 0 : f(rt, 1) * Mth.DEG_TO_RAD,
+                                                               rt == null ? 0 : f(rt, 2) * Mth.DEG_TO_RAD);
+                    parent.addOrReplaceChild("brthrhd_" + i, cubes, pose);
+                    anims.add(p.has("anim") ? p.get("anim").getAsString() : "");
+                }
+                ModelPart baked = LayerDefinition.create(mesh, size, size).bakeRoot();
+                WearableModel model = new WearableModel(baked, attach, anims);
+                boolean glow = w.has("glow") && w.get("glow").getAsBoolean();
+                out.put(e.getKey(), new Wearable(model, Identifier.fromNamespaceAndPath(BrthrhdCosmeticsCommon.MOD_ID, "textures/" + kind + "/" + e.getKey() + ".png"), glow));
+            } catch (Exception ex) {
+                BrthrhdCosmeticsCommon.LOG.error("BRTHRHD Cosmetics: bad wearable {}", e.getKey(), ex);
+            }
+        }
+    }
+
+    private static float f(JsonArray a, int i) {
+        return a.get(i).getAsFloat();
+    }
+
+    /** A player model with only the wearable's cubes, so it bends with the head and body. */
+    public static final class WearableModel extends PlayerModel {
+        private final List<ModelPart> parts = new ArrayList<>();
+        private final List<String> anims;
+
+        WearableModel(ModelPart root, String attach, List<String> anims) {
+            super(root, false);
+            this.anims = anims;
+            ModelPart parent = root.getChild(attach);
+            for (int i = 0; i < anims.size(); i++) parts.add(parent.getChild("brthrhd_" + i));
+        }
+
+        @Override
+        public void setupAnim(AvatarRenderState state) {
+            super.setupAnim(state);
+            float t = state.ageInTicks;
+            float moving = Math.min(1f, state.walkAnimationSpeed * 2f);
+            for (int i = 0; i < parts.size(); i++) {
+                ModelPart p = parts.get(i);
+                switch (anims.get(i)) {
+                    case "halo" -> {
+                        p.y += Mth.sin(t * 0.08f) * 0.6f;
+                        p.yRot += t * 0.03f;
+                    }
+                    case "twitch" -> p.zRot += (float) Math.pow(Math.max(0, Mth.sin(t * 0.05f + i)), 24) * 0.25f * (i == 0 ? -1 : 1);
+                    case "flap_right" -> p.yRot -= (0.15f + 0.25f * moving) * (0.5f + 0.5f * Mth.sin(t * (0.12f + 0.2f * moving)));
+                    case "flap_left" -> p.yRot += (0.15f + 0.25f * moving) * (0.5f + 0.5f * Mth.sin(t * (0.12f + 0.2f * moving)));
+                    case "flutter_right" -> p.yRot -= 0.35f * (0.5f + 0.5f * Mth.sin(t * 0.45f));
+                    case "flutter_left" -> p.yRot += 0.35f * (0.5f + 0.5f * Mth.sin(t * 0.45f));
+                    default -> {}
+                }
+            }
+        }
+    }
+}

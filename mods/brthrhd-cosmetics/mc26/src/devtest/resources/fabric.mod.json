@@ -1,0 +1,2 @@
+{ "schemaVersion": 1, "id": "brthrhd_devtest", "version": "1", "name": "BRTHRHD test-run helper", "environment": "client",
+  "mixins": ["brthrhd_devtest.mixins.json"] }

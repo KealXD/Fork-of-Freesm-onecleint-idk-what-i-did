@@ -109,6 +109,32 @@ The party works like OneClient's:
   server's relay otherwise. Everyone needs the same Minecraft version/mods — and accounts from the same
   service (e.g. all Ely.by), because your game checks who joins.
 
+## Cosmetics & Extras
+
+The **Cosmetics** tab picks what you wear in game: a cape, a hat (top hat, crown, halo, cat ears, horns,
+party hat, headphones) and a back item (angel, demon or butterfly wings, a backpack). All the art is
+original to BRTHRHD. The preview shows your own skin, and the Tungsten and Platinum capes come with those
+editions.
+
+- When a **Fabric or Quilt instance on Minecraft 1.21.11 or 26.1–26.4** starts, the launcher puts the
+  BRTHRHD Cosmetics mod (`brthrhd-cosmetics.jar`) in its mods folder and writes
+  `config/brthrhd-cosmetics.json`. Turning off "Wear cosmetics in game" removes the mod again on the
+  next launch, and renaming it to `.disabled` in the mod list keeps it off for that instance.
+- Changes reach a running game within a couple of seconds, with no restart needed.
+- Your picks are sent to the party server, so other players with the mod see them too. That needs a
+  verified Microsoft or Ely.by sign-in, because in game players are known by their account UUID. The
+  mod looks players up with `GET /v1/cosmetics?uuids=…` (public, at most 64 per request).
+- The mod is client-only and needs neither Fabric API nor anything on the server.
+
+**Extras…** (on the Cosmetics tab) adds open-source mods to the selected instance from Modrinth, matched
+to its version and loader: Emotecraft (emote wheel) and Polyfrost's GPL mods (Chatting, VanillaHUD,
+EvergreenHUD, PolyNametag, PolySprint and CrashPatch, plus optional PolyWeather, PolyTime, PolyBlur,
+OverflowParticles and Redaction). Their settings open from OneConfig in game (Right Shift). Mods you
+already have are left alone. OneClient's own cosmetics and branding are not open source and are not used.
+
+The mod's source is in `mods/brthrhd-cosmetics` (`build.sh` repaints the textures from
+`wearables.json`, builds both jars and copies them into `dist/`, which the launcher bundles).
+
 ## For developers
 
 | Path | What |

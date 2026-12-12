@@ -35,8 +35,13 @@ class PlayerModelWidget : public QWidget {
     explicit PlayerModelWidget(QWidget* parent = nullptr);
 
     void setSkin(const QImage& skin, bool slim);
+    /** BRTHRHD Cosmetics shown on the model (catalogue ids, empty for none). */
+    void setCosmetics(const QString& cape, const QString& head, const QString& back);
     void setAnimated(bool animated);
     void setShadowColor(const QColor& color);
+    /** Fixed camera, e.g. for icons: yaw/pitch in degrees; zoom > 1 and a model-space height (0 = feet, 32 = top of
+     *  the head) to centre on frame a close-up. A negative centre keeps the normal full-body framing. */
+    void setView(float yaw, float pitch, float zoom = 1.0f, float centre = -1.0f);
     QSize sizeHint() const override { return { 220, 340 }; }
     QSize minimumSizeHint() const override { return { 120, 200 }; }
 
@@ -62,20 +67,29 @@ class PlayerModelWidget : public QWidget {
         float swing = 0;   // degrees of idle swing (around X)
         float spread = 0;  // degrees outward (around Z)
         float phase = 0;
+        // cosmetics: 1 = wing flap, 2 = butterfly flutter, 3 = halo spin; animSign picks the side
+        int anim = 0;
+        float animSign = 1;
+        QVector3D animPivot;
     };
 
     void rebuild();
     void addBox(Part& part, const QImage& skin, int u, int v, int w, int h, int d, QVector3D min, QVector3D max, bool overlay, bool mirror);
     void updateTimer();
+    void addCosmetics();
+    void addWearable(const QString& kind, const QString& id);
 
     QImage m_skin;
     bool m_slim = false;
+    QString m_cape, m_head, m_back;
     bool m_animated = true;
     QColor m_shadow = QColor(0, 0, 0, 90);
     QList<Part> m_parts;
     float m_yaw = -24;
     float m_pitch = 8;
     float m_userYaw = 0;
+    float m_zoom = 1;
+    float m_centre = -1;
     bool m_dragging = false;
     QPoint m_lastMouse;
     QTimer m_timer;

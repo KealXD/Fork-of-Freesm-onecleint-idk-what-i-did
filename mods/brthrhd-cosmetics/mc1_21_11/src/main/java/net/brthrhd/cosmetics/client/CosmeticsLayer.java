@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package net.brthrhd.cosmetics.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.brthrhd.cosmetics.BrthrhdCosmeticsCommon;
+import net.brthrhd.cosmetics.Selection;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.world.item.Items;
+
+/** Draws the head and back wearables, posed with the player like vanilla's deadmau5 ears. */
+public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
+    public CosmeticsLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent) {
+        super(parent);
+    }
+
+    @Override
+    public void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, AvatarRenderState state, float yRot, float xRot) {
+        try {
+            submitWearables(poseStack, collector, light, state);
+        } catch (Throwable t) {
+            BrthrhdCosmeticsCommon.failedOnce(t);
+        }
+    }
+
+    private static void submitWearables(PoseStack poseStack, SubmitNodeCollector collector, int light, AvatarRenderState state) {
+        if (state.isInvisible) return;
+        Selection sel = ((CosmeticsHolder) state).brthrhd$cosmetics();
+        if (sel.isEmpty()) return;
+        int overlay = LivingEntityRenderer.getOverlayCoords(state, 0.0F);
+        // a helmet or a carved pumpkin hides hats; an elytra hides wings
+        if (!sel.head().isEmpty() && state.headEquipment.isEmpty()) draw(Wearables.head(sel.head()), poseStack, collector, light, overlay, state);
+        if (!sel.back().isEmpty() && !state.chestEquipment.is(Items.ELYTRA)) draw(Wearables.back(sel.back()), poseStack, collector, light, overlay, state);
+    }
+
+    private static void draw(Wearables.Wearable w, PoseStack poseStack, SubmitNodeCollector collector, int light, int overlay, AvatarRenderState state) {
+        if (w == null) return;
+        RenderType type = w.glow() ? RenderTypes.eyes(w.texture()) : RenderTypes.entityCutout(w.texture());
+        collector.submitModel(w.model(), state, poseStack, type, w.glow() ? 0xF000F0 : light, overlay, state.outlineColor, null);
+    }
+}

@@ -76,10 +76,10 @@ bool isGcArg(const QString& arg)
 
 }  // namespace
 
-OptimiseDialog::OptimiseDialog(BaseInstance* instance, const LobbyStyle& style, QWidget* parent)
-    : QDialog(parent), m_instance(instance), m_style(style)
+OptimiseDialog::OptimiseDialog(BaseInstance* instance, const LobbyStyle& style, QWidget* parent, Mode mode)
+    : QDialog(parent), m_instance(instance), m_style(style), m_mode(mode)
 {
-    setWindowTitle(tr("Optimise — %1").arg(instance ? instance->name() : QString()));
+    setWindowTitle((mode == Mode::Extras ? tr("Extras — %1") : tr("Optimise — %1")).arg(instance ? instance->name() : QString()));
     resize(860, 720);
     LobbyUtils::applyStyle(this, style);
     const QString bg = style.platinum ? "#060607" : style.tungsten ? "#0a1430" : (style.dark ? "#14121e" : "#f3f2f8");
@@ -138,46 +138,77 @@ OptimiseDialog::OptimiseDialog(BaseInstance* instance, const LobbyStyle& style, 
         c.defaultOn = on;
         m_candidates << c;
     };
-    const QStringList all{ "fabric", "quilt", "forge", "neoforge" };
-    const QStringList fabricLike{ "fabric", "quilt" };
-    add("sodium", "Sodium", tr("Rendering"), tr("Replaces the chunk renderer. The single biggest FPS gain, often 2–3×."), { "sodium" },
-        { "embeddium", "rubidium", "optifine", "optifabric", "magnesium" }, { "fabric", "quilt", "neoforge" });
-    add("embeddium", "Embeddium", tr("Rendering"), tr("Sodium's renderer for Forge."), { "embeddium" }, { "rubidium", "optifine", "sodium" },
-        { "forge" });
-    add("entityculling", "Entity Culling", tr("Rendering"), tr("Skips drawing mobs and block entities you can't see."), { "entityculling" }, {},
-        all);
-    add("moreculling", "More Culling", tr("Rendering"), tr("Culls more hidden block faces, leaves and item frames."), { "moreculling" }, {},
-        { "fabric", "quilt", "neoforge" });
-    add("immediatelyfast", "ImmediatelyFast", tr("Rendering"), tr("Speeds up text, HUD, map and entity drawing."), { "immediatelyfast" },
-        {}, all);
-    add("asyncparticles", "Async Particles", tr("Rendering"), tr("Ticks particles off the main thread, so explosions and rain don't stall the game."),
-        { "asyncparticles" }, { "particle_core", "particlecore" }, { "fabric", "forge", "neoforge" });
-    add("ebe", "Enhanced Block Entities", tr("Rendering"),
-        tr("Draws chests, signs, beds and shulker boxes like normal blocks. Big FPS gain in bases, villages and storage rooms."),
-        { "enhancedblockentities" }, {}, fabricLike);
-    add("exordium", "Exordium", tr("Rendering"), tr("Redraws the HUD and menus at a lower rate than the world, freeing frame time for the world."),
-        { "exordium" }, {}, { "fabric", "forge", "neoforge" });
-    add("lithium", "Lithium", tr("Game logic"), tr("Optimises physics, mob AI and chunk ticking without changing behaviour."), { "lithium" },
-        { "canary", "radium", "roadrunner" }, { "fabric", "quilt", "neoforge" });
-    add("c2me-fabric", "C2ME", tr("Game logic"), tr("Loads and generates chunks on all CPU cores. Faster exploring and party-world hosting."),
-        { "c2me" }, {}, fabricLike);
-    add("scalablelux", "ScalableLux", tr("Game logic"), tr("Faster, multi-threaded lighting engine: less stutter while chunks load and blocks change."),
-        { "scalablelux" }, { "starlight", "moonrise", "phosphor" }, { "fabric", "neoforge" });
-    add("noisium", "Noisium", tr("Game logic"), tr("Speeds up world generation, so new chunks in singleplayer and party worlds appear sooner."),
-        { "noisium" }, {}, all);
-    add("badoptimizations", "BadOptimizations", tr("Game logic"), tr("Caches lightmap, sky and other per-frame work."), { "badoptimizations" },
-        {}, { "fabric", "quilt", "forge", "neoforge" });
-    add("clumps", "Clumps", tr("Game logic"), tr("Merges XP orbs so farms don't lag the world."), { "clumps" }, {}, { "fabric", "forge", "neoforge" });
-    add("ferrite-core", "FerriteCore", tr("Memory"), tr("Cuts RAM use a lot, which means fewer and shorter garbage-collection freezes."),
-        { "ferritecore" }, {}, all);
-    add("modernfix", "ModernFix", tr("Memory"), tr("Faster start-up and lower memory, especially in modpacks."), { "modernfix" }, {},
-        { "fabric", "quilt", "forge", "neoforge" });
-    add("krypton", "Krypton", tr("Network"), tr("Rewrites parts of the network stack: less CPU per packet and fewer latency spikes."),
-        { "krypton" }, {}, fabricLike);
-    add("dynamic-fps", "Dynamic FPS", tr("Background"), tr("Drops to 1 FPS when the game is in the background or you're AFK."),
-        { "dynamic_fps", "dynamicfps" }, {}, all);
-    add("fastquit", "FastQuit", tr("Background"), tr("Leaves singleplayer worlds instantly; the world keeps saving in the background."),
-        { "fastquit" }, {}, fabricLike, false);
+    if (mode == Mode::Optimise) {
+        const QStringList all{ "fabric", "quilt", "forge", "neoforge" };
+        const QStringList fabricLike{ "fabric", "quilt" };
+        add("sodium", "Sodium", tr("Rendering"), tr("Replaces the chunk renderer. The single biggest FPS gain, often 2–3×."), { "sodium" },
+            { "embeddium", "rubidium", "optifine", "optifabric", "magnesium" }, { "fabric", "quilt", "neoforge" });
+        add("embeddium", "Embeddium", tr("Rendering"), tr("Sodium's renderer for Forge."), { "embeddium" }, { "rubidium", "optifine", "sodium" },
+            { "forge" });
+        add("entityculling", "Entity Culling", tr("Rendering"), tr("Skips drawing mobs and block entities you can't see."), { "entityculling" }, {},
+            all);
+        add("moreculling", "More Culling", tr("Rendering"), tr("Culls more hidden block faces, leaves and item frames."), { "moreculling" }, {},
+            { "fabric", "quilt", "neoforge" });
+        add("immediatelyfast", "ImmediatelyFast", tr("Rendering"), tr("Speeds up text, HUD, map and entity drawing."), { "immediatelyfast" },
+            {}, all);
+        add("asyncparticles", "Async Particles", tr("Rendering"), tr("Ticks particles off the main thread, so explosions and rain don't stall the game."),
+            { "asyncparticles" }, { "particle_core", "particlecore" }, { "fabric", "forge", "neoforge" });
+        add("ebe", "Enhanced Block Entities", tr("Rendering"),
+            tr("Draws chests, signs, beds and shulker boxes like normal blocks. Big FPS gain in bases, villages and storage rooms."),
+            { "enhancedblockentities" }, {}, fabricLike);
+        add("exordium", "Exordium", tr("Rendering"), tr("Redraws the HUD and menus at a lower rate than the world, freeing frame time for the world."),
+            { "exordium" }, {}, { "fabric", "forge", "neoforge" });
+        add("lithium", "Lithium", tr("Game logic"), tr("Optimises physics, mob AI and chunk ticking without changing behaviour."), { "lithium" },
+            { "canary", "radium", "roadrunner" }, { "fabric", "quilt", "neoforge" });
+        add("c2me-fabric", "C2ME", tr("Game logic"), tr("Loads and generates chunks on all CPU cores. Faster exploring and party-world hosting."),
+            { "c2me" }, {}, fabricLike);
+        add("scalablelux", "ScalableLux", tr("Game logic"), tr("Faster, multi-threaded lighting engine: less stutter while chunks load and blocks change."),
+            { "scalablelux" }, { "starlight", "moonrise", "phosphor" }, { "fabric", "neoforge" });
+        add("noisium", "Noisium", tr("Game logic"), tr("Speeds up world generation, so new chunks in singleplayer and party worlds appear sooner."),
+            { "noisium" }, {}, all);
+        add("badoptimizations", "BadOptimizations", tr("Game logic"), tr("Caches lightmap, sky and other per-frame work."), { "badoptimizations" },
+            {}, { "fabric", "quilt", "forge", "neoforge" });
+        add("clumps", "Clumps", tr("Game logic"), tr("Merges XP orbs so farms don't lag the world."), { "clumps" }, {}, { "fabric", "forge", "neoforge" });
+        add("ferrite-core", "FerriteCore", tr("Memory"), tr("Cuts RAM use a lot, which means fewer and shorter garbage-collection freezes."),
+            { "ferritecore" }, {}, all);
+        add("modernfix", "ModernFix", tr("Memory"), tr("Faster start-up and lower memory, especially in modpacks."), { "modernfix" }, {},
+            { "fabric", "quilt", "forge", "neoforge" });
+        add("krypton", "Krypton", tr("Network"), tr("Rewrites parts of the network stack: less CPU per packet and fewer latency spikes."),
+            { "krypton" }, {}, fabricLike);
+        add("dynamic-fps", "Dynamic FPS", tr("Background"), tr("Drops to 1 FPS when the game is in the background or you're AFK."),
+            { "dynamic_fps", "dynamicfps" }, {}, all);
+        add("fastquit", "FastQuit", tr("Background"), tr("Leaves singleplayer worlds instantly; the world keeps saving in the background."),
+            { "fastquit" }, {}, fabricLike, false);
+    } else {
+        const QStringList all{ "fabric", "quilt", "forge", "neoforge" };
+        const QStringList fabricLike{ "fabric", "quilt" };
+        // open-source mods (Emotecraft: GPL-3.0; Polyfrost's: GPL-3.0 / AGPL-3.0, their settings live in OneConfig, which
+        // Modrinth pulls in as a dependency). Whatever has no build for this version is simply shown as unavailable.
+        add("emotecraft", "Emotecraft", tr("Emotes"),
+            tr("An emote wheel with dances and gestures (and your own emotes). Others see them if they have it too, including in "
+               "party worlds when the host has it."),
+            { "emotecraft" }, {}, all);
+        add("chatting", "Chatting", tr("Chat & HUD"), tr("Chat tabs, shortcuts, chat screenshots, message copying and smooth chat animations."),
+            { "chatting" }, {}, fabricLike);
+        add("vanillahud", "VanillaHUD", tr("Chat & HUD"), tr("Restyle the boss bar, action bar, scoreboard, hotbar and titles."), { "vanillahud" },
+            {}, fabricLike);
+        add("evergreenhud", "EvergreenHUD", tr("Chat & HUD"), tr("FPS, CPS, keystrokes, coordinates and other HUD elements."), { "evergreenhud" },
+            {}, fabricLike);
+        add("polynametag", "PolyNametag", tr("Chat & HUD"), tr("Customise how name tags look."), { "polynametag" }, {}, fabricLike);
+        add("polysprint", "PolySprint", tr("Gameplay"), tr("Toggle sprint and toggle sneak."), { "polysprint" }, {}, fabricLike);
+        add("polyweather", "PolyWeather", tr("World & visuals"), tr("Pick the weather you see, on your screen only."), { "polyweather" }, {},
+            fabricLike, false);
+        add("polytime", "PolyTime", tr("World & visuals"), tr("Pick the time of day you see, on your screen only."), { "polytime" }, {}, fabricLike,
+            false);
+        add("polyblur", "PolyBlur", tr("World & visuals"), tr("Motion blur, as subtle or as strong as you like."), { "polyblur" }, {}, fabricLike,
+            false);
+        add("overflowparticles", "OverflowParticles", tr("World & visuals"), tr("Control particle amounts, sizes and colours."),
+            { "overflowparticles" }, {}, fabricLike, false);
+        add("redaction", "Redaction", tr("World & visuals"), tr("Hides vanilla clutter for a cleaner screen."), { "redaction" }, {}, fabricLike,
+            false);
+        add("crashpatch", "CrashPatch", tr("Gameplay"), tr("Shows a crash screen you can recover from instead of closing the game."),
+            { "crashpatch" }, {}, fabricLike);
+    }
 
     // only the ones made for this loader
     for (int i = m_candidates.size() - 1; i >= 0; --i) {
@@ -197,14 +228,18 @@ void OptimiseDialog::buildUi()
     auto root = new QVBoxLayout(this);
     root->setContentsMargins(22, 18, 22, 16);
     root->setSpacing(10);
-    root->addWidget(LobbyUtils::label(tr("OPTIMISE"), "title", this));
+    const bool extras = m_mode == Mode::Extras;
+    root->addWidget(LobbyUtils::label(extras ? tr("EXTRAS") : tr("OPTIMISE"), "title", this));
     const QString what = m_mcVersion.isEmpty() ? tr("not a Minecraft instance")
                                                : m_mcVersion + (m_loaderName.isEmpty() ? tr(" (vanilla)") : " " + m_loaderName);
     root->addWidget(LobbyUtils::label(QString("%1  •  %2").arg(m_instance ? m_instance->name() : QString(), what), "muted", this));
-    auto intro = LobbyUtils::label(tr("Installs a performance mod set matched to this instance from Modrinth, and tunes Java memory. "
-                                      "Mods you already have are left alone. Smoother frames and fewer freezes also keep your ping "
-                                      "steadier, because the game answers the server on time."),
-                                   "hint", this);
+    auto intro = LobbyUtils::label(
+        extras ? tr("Emotes and Polyfrost's open-source mods, matched to this instance from Modrinth. Mods you already have are left alone. "
+                    "Their settings open from OneConfig in game (Right Shift).")
+               : tr("Installs a performance mod set matched to this instance from Modrinth, and tunes Java memory. "
+                    "Mods you already have are left alone. Smoother frames and fewer freezes also keep your ping "
+                    "steadier, because the game answers the server on time."),
+        "hint", this);
     intro->setWordWrap(true);
     root->addWidget(intro);
 
@@ -224,8 +259,9 @@ void OptimiseDialog::buildUi()
         auto l = LobbyUtils::label(
             m_mcVersion.isEmpty()
                 ? tr("This isn't a Minecraft instance.")
-                : tr("This instance has no mod loader, so no performance mods can be added. Create a Fabric instance (Fabric has the "
-                     "best performance mods) or add Fabric under Edit → Version, then come back. Java tuning below still applies."),
+                : extras ? tr("This instance has no mod loader. Create a Fabric instance or add Fabric under Edit → Version, then come back.")
+                         : tr("This instance has no mod loader, so no performance mods can be added. Create a Fabric instance (Fabric has the "
+                              "best performance mods) or add Fabric under Edit → Version, then come back. Java tuning below still applies."),
             "muted", card);
         l->setWordWrap(true);
         cl->addWidget(l);
@@ -244,7 +280,7 @@ void OptimiseDialog::buildUi()
         m_loaderBox = new QCheckBox(tr("Update %1 Loader").arg(m_loaderName), content);
         m_loaderBox->setChecked(true);
         m_loaderBox->setEnabled(false);
-        auto desc = LobbyUtils::label(tr("Current performance mods need a recent loader. The loader works with every Minecraft version, "
+        auto desc = LobbyUtils::label(tr("Current mods need a recent loader. The loader works with every Minecraft version, "
                                          "so updating it is safe."),
                                       "hint", content);
         desc->setWordWrap(true);
@@ -292,7 +328,7 @@ void OptimiseDialog::buildUi()
     }
 
     // Java
-    {
+    if (!extras) {
         auto card = LobbyUtils::card(content);
         auto cl = new QVBoxLayout(card);
         cl->setContentsMargins(16, 12, 16, 12);
@@ -334,7 +370,7 @@ void OptimiseDialog::buildUi()
     auto footer = new QHBoxLayout();
     m_status = LobbyUtils::label(tr("Checking what's available for this version…"), "muted", this);
     m_status->setWordWrap(true);
-    m_go = LobbyUtils::button(tr("Optimise"), this, "lobbyAccent");
+    m_go = LobbyUtils::button(extras ? tr("Add") : tr("Optimise"), this, "lobbyAccent");
     m_go->setEnabled(false);
     auto close = LobbyUtils::button(tr("Close"), this);
     footer->addWidget(m_status, 1);
@@ -416,9 +452,12 @@ void OptimiseDialog::scanDone(const QStringList& sha1s, const QSet<QString>& mod
         rec = qMin(rec, qMax(2048, (total / 2) / 512 * 512));
     m_recommendedMemory = rec;
     const int current = m_instance ? m_instance->settings()->get("MaxMemAlloc").toInt() : 0;
-    m_memoryBox->setText(tr("Set memory to %1 MB (recommended for %n mod(s) on this PC)", "", modCount).arg(rec));
-    m_memoryBox->setChecked(current < rec || current > rec * 2);
-    m_memoryBox->setEnabled(m_instance != nullptr);
+    if (m_memoryBox) {
+        m_memoryBox->setText(modCount == 1 ? tr("Set memory to %1 MB (recommended for 1 mod on this PC)").arg(rec)
+                                           : tr("Set memory to %1 MB (recommended for %2 mods on this PC)").arg(rec).arg(modCount));
+        m_memoryBox->setChecked(current < rec || current > rec * 2);
+        m_memoryBox->setEnabled(m_instance != nullptr);
+    }
 
     if (m_loaders.isEmpty() || m_mcVersion.isEmpty()) {
         maybeReady();
@@ -597,13 +636,16 @@ void OptimiseDialog::maybeReady()
     }
     if (m_loaderBox)
         m_loaderBox->setEnabled(!m_loaderTarget.isEmpty());
+    const bool extras = m_mode == Mode::Extras;
     if (m_loaders.isEmpty())
-        m_status->setText(tr("Only the Java settings can be applied to this instance."));
+        m_status->setText(extras ? tr("Nothing can be added to an instance without a mod loader.")
+                                 : tr("Only the Java settings can be applied to this instance."));
     else if (m_lookupFailed)
-        m_status->setText(tr("Couldn't reach Modrinth, so only the Java settings can be applied right now."));
+        m_status->setText(extras ? tr("Couldn't reach Modrinth. Check your connection and try again.")
+                                 : tr("Couldn't reach Modrinth, so only the Java settings can be applied right now."));
     else
         m_status->setText(tr("%1 of the set already installed, %2 can be added.").arg(installed).arg(available));
-    m_go->setEnabled(m_instance != nullptr);
+    m_go->setEnabled(m_instance != nullptr && (!extras || available > 0 || !m_loaderTarget.isEmpty()));
 }
 
 void OptimiseDialog::startInstall()
@@ -722,6 +764,8 @@ void OptimiseDialog::downloadNext()
 
 void OptimiseDialog::applyJava()
 {
+    if (!m_memoryBox || !m_gcBox)
+        return;  // Extras: no Java changes
     auto s = m_instance->settings();
     if (m_memoryBox->isChecked() && m_recommendedMemory > 0) {
         if (!s->get("OverrideMemory").toBool()) {
@@ -756,13 +800,16 @@ void OptimiseDialog::finishInstall()
     m_progress->setRange(0, 1);
     m_progress->setValue(1);
     QString msg;
-    if (!m_installed.isEmpty())
-        msg = tr("Installed %n mod(s). ", "", m_installed.size());
+    if (m_installed.size() == 1)
+        msg = tr("Installed 1 mod. ");
+    else if (!m_installed.isEmpty())
+        msg = tr("Installed %1 mods. ").arg(m_installed.size());
     else
         msg = tr("No new mods needed. ");
     if (loaderUpdated)
         msg += tr("%1 Loader updated to %2. ").arg(m_loaderName, m_loaderTarget);
-    msg += tr("Java settings applied.");
+    if (m_mode == Mode::Optimise)
+        msg += tr("Java settings applied.");
     if (!m_failed.isEmpty())
         msg += "  " + tr("Not installed: %1").arg(m_failed.join(", "));
     m_status->setText(msg);

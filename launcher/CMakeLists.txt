@@ -907,6 +907,8 @@ SET(LAUNCHER_SOURCES
     brthrhd/ModScanner.cpp
     brthrhd/ModSettingsDialog.h
     brthrhd/ModSettingsDialog.cpp
+    brthrhd/Cosmetics.h
+    brthrhd/Cosmetics.cpp
     brthrhd/OptimiseDialog.h
     brthrhd/OptimiseDialog.cpp
     brthrhd/LaunchSequence.h
@@ -949,6 +951,8 @@ SET(LAUNCHER_SOURCES
     ui/lobby/LobbyScenery.cpp
     ui/lobby/BrowsePage.h
     ui/lobby/BrowsePage.cpp
+    ui/lobby/CosmeticsPage.h
+    ui/lobby/CosmeticsPage.cpp
     ui/lobby/InstancePickerDialog.h
     ui/lobby/InstancePickerDialog.cpp
     ui/pages/global/LobbyPage.h
@@ -1426,6 +1430,7 @@ endif()
 qt_add_resources(LAUNCHER_RESOURCES
     resources/backgrounds/backgrounds.qrc
     resources/brthrhd/brthrhd_art.qrc
+    resources/brthrhd/cosmetics.qrc
     resources/multimc/multimc.qrc
     resources/pe_dark/pe_dark.qrc
     resources/pe_light/pe_light.qrc

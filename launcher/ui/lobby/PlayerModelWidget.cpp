@@ -18,7 +18,11 @@
 
 #include "PlayerModelWidget.h"
 
+#include <QFile>
 #include <QGuiApplication>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 
 #include <QMatrix4x4>
 #include <QMouseEvent>
@@ -71,6 +75,140 @@ void PlayerModelWidget::setSkin(const QImage& skin, bool slim)
     m_slim = slim;
     rebuild();
     update();
+}
+
+void PlayerModelWidget::setView(float yaw, float pitch, float zoom, float centre)
+{
+    m_yaw = yaw;
+    m_pitch = pitch;
+    m_zoom = zoom;
+    m_centre = centre;
+    m_userYaw = 0;
+    update();
+}
+
+void PlayerModelWidget::setCosmetics(const QString& cape, const QString& head, const QString& back)
+{
+    if (cape == m_cape && head == m_head && back == m_back)
+        return;
+    m_cape = cape;
+    m_head = head;
+    m_back = back;
+    rebuild();
+    update();
+}
+
+namespace {
+const QJsonObject& cosmeticsSpec()
+{
+    static const QJsonObject s_spec = [] {
+        QFile f(":/brthrhd/cosmetics/wearables.json");
+        return f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()).object() : QJsonObject();
+    }();
+    return s_spec;
+}
+
+/** Minecraft model space (y down, front is -z, neck at the origin) to ours (y up from the feet, front is +z). */
+QVector3D fromMinecraft(const QVector3D& p)
+{
+    return { p.x(), 24.0f - p.y(), -p.z() };
+}
+}  // namespace
+
+void PlayerModelWidget::addCosmetics()
+{
+    // cape: vanilla layout, hanging from the shoulders a little away from the back
+    if (!m_cape.isEmpty()) {
+        QImage tex(":/brthrhd/cosmetics/textures/cape/" + m_cape + ".png");
+        if (!tex.isNull()) {
+            tex = tex.convertToFormat(QImage::Format_ARGB32);
+            Part cape;
+            addBox(cape, tex, 0, 0, 10, 16, 1, QVector3D(-5, 8, -3.2f), QVector3D(5, 24, -2.2f), false, false);
+            // turn it around (the outer art faces away from the body) and let it hang back a little
+            QMatrix4x4 m;
+            m.translate(0, 24, -2.2f);
+            m.rotate(-9, 1, 0, 0);
+            m.translate(0, -24, 2.2f);
+            m.translate(0, 0, -2.7f);
+            m.rotate(180, 0, 1, 0);
+            m.translate(0, 0, 2.7f);
+            for (auto& f : cape.faces)
+                for (auto& c : f.corners)
+                    c = m.map(c);
+            cape.center = m.map(QVector3D(0, 16, -2.7f));
+            m_parts.append(cape);
+        }
+    }
+    if (!m_head.isEmpty())
+        addWearable("head", m_head);
+    if (!m_back.isEmpty())
+        addWearable("back", m_back);
+}
+
+void PlayerModelWidget::addWearable(const QString& kind, const QString& id)
+{
+    const auto w = cosmeticsSpec().value(kind).toObject().value(id).toObject();
+    if (w.isEmpty())
+        return;
+    QImage tex(":/brthrhd/cosmetics/textures/" + kind + "/" + id + ".png");
+    if (tex.isNull())
+        return;
+    tex = tex.convertToFormat(QImage::Format_ARGB32);
+    auto num = [](const QJsonArray& a, int i) { return static_cast<float>(a.at(i).toDouble()); };
+    for (const auto& pv : w.value("parts").toArray()) {
+        const auto p = pv.toObject();
+        const auto pivot = p.value("pivot").toArray();
+        const auto rot = p.value("rot").toArray();
+        // the part's pose, as Minecraft applies it: translate to the pivot, then rotate Z, Y, X
+        QMatrix4x4 pose;
+        if (pivot.size() == 3)
+            pose.translate(num(pivot, 0), num(pivot, 1), num(pivot, 2));
+        if (rot.size() == 3) {
+            pose.rotate(num(rot, 2), 0, 0, 1);
+            pose.rotate(num(rot, 1), 0, 1, 0);
+            pose.rotate(num(rot, 0), 1, 0, 0);
+        }
+        Part part;
+        for (const auto& cv : p.value("cubes").toArray()) {
+            const auto c = cv.toObject();
+            const auto uv = c.value("uv").toArray();
+            const auto b = c.value("box").toArray();
+            const float inf = static_cast<float>(c.value("inflate").toDouble());
+            const float x = num(b, 0), y = num(b, 1), z = num(b, 2), bw = num(b, 3), bh = num(b, 4), bd = num(b, 5);
+            // build the box with our axes (y and z flipped), then pose it in Minecraft space
+            Part tmp;
+            addBox(tmp, tex, uv.at(0).toInt(), uv.at(1).toInt(), qCeil(bw), qCeil(bh), qCeil(bd), QVector3D(x - inf, -(y + bh) - inf, -(z + bd) - inf),
+                   QVector3D(x + bw + inf, -y + inf, -z + inf), false, false);
+            for (auto& f : tmp.faces) {
+                for (auto& corner : f.corners)
+                    corner = fromMinecraft(pose.map(QVector3D(corner.x(), -corner.y(), -corner.z())));
+                part.faces.append(f);
+            }
+        }
+        if (part.faces.isEmpty())
+            continue;
+        QVector3D sum;
+        int n = 0;
+        for (const auto& f : part.faces)
+            for (const auto& corner : f.corners) {
+                sum += corner;
+                n++;
+            }
+        part.center = sum / static_cast<float>(n);
+        // keep wearables just in front of / behind the body they sit on when sorting
+        if (kind == "back")
+            part.center.setZ(qMin(part.center.z(), -2.5f));
+        const QString anim = p.value("anim").toString();
+        part.animPivot = fromMinecraft(pivot.size() == 3 ? QVector3D(num(pivot, 0), num(pivot, 1), num(pivot, 2)) : QVector3D());
+        if (anim.startsWith("flap_"))
+            part.anim = 1;
+        else if (anim.startsWith("flutter_"))
+            part.anim = 2;
+        else if (anim == "halo")
+            part.anim = 3;
+        part.animSign = anim.endsWith("_left") ? -1.0f : 1.0f;
+        m_parts.append(part);
+    }
 }
 
 void PlayerModelWidget::setAnimated(bool animated)
@@ -264,6 +402,7 @@ void PlayerModelWidget::rebuild()
         leg.center = QVector3D(2, 6, 0);
         m_parts.append(leg);
     }
+    addCosmetics();
 }
 
 void PlayerModelWidget::paintEvent(QPaintEvent*)
@@ -286,9 +425,12 @@ void PlayerModelWidget::paintEvent(QPaintEvent*)
     view.translate(0, -16, 0);  // rotate around the middle of the body
 
     // fit the 32 px tall model (plus some room for the inflated layers) into the widget
-    const float scale = qMin(static_cast<float>(height()) / 40.0f, static_cast<float>(width()) / 24.0f);
+    // a hat needs room above the head, wings beside the body
+    const bool tall = !m_head.isEmpty();
+    const float scale = m_zoom * qMin(static_cast<float>(height()) / (tall ? 44.0f : 40.0f),
+                                      static_cast<float>(width()) / (m_back.isEmpty() ? 24.0f : 30.0f));
     const float camera = 70.0f;
-    const QPointF origin(width() / 2.0, height() / 2.0 + scale * 1.5);
+    const QPointF origin(width() / 2.0, height() / 2.0 + scale * (m_centre >= 0 ? m_centre - 16.0f : (tall ? 3.5f : 1.5f)));
 
     auto project = [&](const QVector3D& v) {
         const float persp = camera / (camera - v.z());
@@ -324,7 +466,19 @@ void PlayerModelWidget::paintEvent(QPaintEvent*)
     QList<PartDraw> parts;
     for (const auto& part : m_parts) {
         QMatrix4x4 local;
-        if (part.swing != 0.0f || part.spread != 0.0f) {
+        if (part.anim != 0) {
+            const float a = m_animated ? t : 0.0f;
+            local.translate(part.animPivot);
+            if (part.anim == 1)
+                local.rotate(part.animSign * (8.0f + 8.0f * qSin(a * 2.4f)), 0, 1, 0);
+            else if (part.anim == 2)
+                local.rotate(part.animSign * (10.0f + 10.0f * qSin(a * 9.0f)), 0, 1, 0);
+            else if (part.anim == 3) {
+                local.translate(0, 0.6f * qSin(a * 1.6f), 0);
+                local.rotate(a * 34.0f, 0, 1, 0);
+            }
+            local.translate(-part.animPivot);
+        } else if (part.swing != 0.0f || part.spread != 0.0f) {
             local.translate(part.pivot);
             local.rotate(part.spread, 0, 0, 1);
             local.rotate(part.swing * breathe * (part.phase > 0 ? -0.5f : 0.5f), 1, 0, 0);

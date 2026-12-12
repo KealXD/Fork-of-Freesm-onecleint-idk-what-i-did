@@ -1,0 +1,31 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+    <qresource prefix="/brthrhd/cosmetics">
+        <file alias="wearables.json">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/wearables.json</file>
+        <file alias="textures/head/cat_ears.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/head/cat_ears.png</file>
+        <file alias="textures/head/crown.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/head/crown.png</file>
+        <file alias="textures/head/halo.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/head/halo.png</file>
+        <file alias="textures/head/headphones.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/head/headphones.png</file>
+        <file alias="textures/head/horns.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/head/horns.png</file>
+        <file alias="textures/head/party_hat.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/head/party_hat.png</file>
+        <file alias="textures/head/tophat.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/head/tophat.png</file>
+        <file alias="textures/back/angel_wings.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/back/angel_wings.png</file>
+        <file alias="textures/back/backpack.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/back/backpack.png</file>
+        <file alias="textures/back/butterfly_wings.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/back/butterfly_wings.png</file>
+        <file alias="textures/back/demon_wings.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/back/demon_wings.png</file>
+        <file alias="textures/cape/aurora.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/aurora.png</file>
+        <file alias="textures/cape/brthrhd.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/brthrhd.png</file>
+        <file alias="textures/cape/checker.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/checker.png</file>
+        <file alias="textures/cape/ember.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/ember.png</file>
+        <file alias="textures/cape/forest.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/forest.png</file>
+        <file alias="textures/cape/galaxy.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/galaxy.png</file>
+        <file alias="textures/cape/ocean.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/ocean.png</file>
+        <file alias="textures/cape/platinum.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/platinum.png</file>
+        <file alias="textures/cape/sakura.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/sakura.png</file>
+        <file alias="textures/cape/sunset.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/sunset.png</file>
+        <file alias="textures/cape/tungsten.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/tungsten.png</file>
+        <file alias="textures/cape/void.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/void.png</file>
+        <file alias="mods/brthrhd-cosmetics-mc26.jar">../../../mods/brthrhd-cosmetics/dist/brthrhd-cosmetics-mc26.jar</file>
+        <file alias="mods/brthrhd-cosmetics-mc1.21.11.jar">../../../mods/brthrhd-cosmetics/dist/brthrhd-cosmetics-mc1.21.11.jar</file>
+    </qresource>
+</RCC>

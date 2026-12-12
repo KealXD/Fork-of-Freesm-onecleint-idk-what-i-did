@@ -119,6 +119,10 @@ class PartyClient : public QObject {
     void announceLaunch(const PartyInstanceInfo& instance, const QString& server);
 
     void requestWorldConnection(const QString& hostId, ConnectCallback callback);
+    /** Saves the picked cosmetics on the party server, so other BRTHRHD players see them in game. */
+    void pushCosmetics();
+    /** Whether cosmetics picked in the launcher reach other players (a verified sign-in is needed). */
+    bool cosmeticsSyncable() const { return isConnected() && (m_me.verified || m_allowOffline); }
 
    signals:
     void stateChanged();

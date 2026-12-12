@@ -21,6 +21,7 @@ import {
     isPlausibleUsername,
     randomHex,
     sha256Hex,
+    normalizeUuid,
 } from './auth.js';
 
 export const MAX_PARTY_SIZE = 8;
@@ -32,6 +33,13 @@ const EMPTY_PARTY_TTL = 30 * 60 * 1000; // a party with nobody online closes aft
 const OFFLINE_MEMBER_TTL = 2 * 3600 * 1000; // members offline this long leave the party
 const SWEEP_EVERY = 60 * 1000;
 const MAX_FRIENDS = 200;
+// BRTHRHD Cosmetics catalogue (the art ships in the cosmetics mod); anything else is refused
+export const COSMETICS = {
+    cape: new Set(['brthrhd', 'tungsten', 'platinum', 'ember', 'aurora', 'galaxy', 'sakura', 'ocean', 'forest', 'void', 'sunset', 'checker']),
+    head: new Set(['tophat', 'crown', 'halo', 'cat_ears', 'horns', 'party_hat', 'headphones']),
+    back: new Set(['angel_wings', 'demon_wings', 'butterfly_wings', 'backpack']),
+};
+const MAX_COSMETIC_LOOKUP = 64;
 const LOCATION_KINDS = new Set(['launcher', 'menu', 'launching', 'singleplayer', 'server', 'hosted_world']);
 
 class ApiError extends Error {
@@ -97,6 +105,7 @@ export class Hub extends DurableObject {
             CREATE TABLE IF NOT EXISTS party_invites(id TEXT PRIMARY KEY, party TEXT NOT NULL, sender TEXT NOT NULL,
                 recipient TEXT NOT NULL, status TEXT NOT NULL, created INTEGER, expires INTEGER);
             CREATE INDEX IF NOT EXISTS party_invites_recipient ON party_invites(recipient);
+            CREATE TABLE IF NOT EXISTS cosmetics(uuid TEXT PRIMARY KEY, player TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER);
         `);
     }
 
@@ -619,6 +628,70 @@ export class Hub extends DurableObject {
 
     // ------------------------------------------------------------------ auth
 
+    // ------------------------------------------------------------------ cosmetics
+
+    cosmeticsOf(me) {
+        const p = this.player(me);
+        const row = p ? this.row('SELECT data FROM cosmetics WHERE uuid = ?', p.uuid) : null;
+        try {
+            return row ? JSON.parse(row.data) : {};
+        } catch {
+            return {};
+        }
+    }
+
+    setCosmetics(me, b) {
+        const p = this.player(me);
+        // in game players are known by their account UUID, which only a verified sign-in proves
+        if (!p || (!p.verified && !this.allowOffline)) {
+            throw new ApiError(403, 'not_verified', 'Sign in with a Microsoft or Ely.by account to wear cosmetics in game.');
+        }
+        const data = {};
+        for (const slot of Object.keys(COSMETICS)) {
+            const v = b[slot];
+            if (v === undefined || v === null || v === '') continue;
+            if (typeof v !== 'string' || !COSMETICS[slot].has(v)) {
+                throw new ApiError(400, 'unknown_cosmetic', `Unknown ${slot} cosmetic.`);
+            }
+            data[slot] = v;
+        }
+        if (Object.keys(data).length === 0) {
+            this.sql.exec('DELETE FROM cosmetics WHERE uuid = ?', p.uuid);
+        } else {
+            this.sql.exec(
+                `INSERT INTO cosmetics(uuid, player, data, updated) VALUES (?, ?, ?, ?)
+                 ON CONFLICT(uuid) DO UPDATE SET player = excluded.player, data = excluded.data, updated = excluded.updated`,
+                p.uuid,
+                me,
+                JSON.stringify(data),
+                Date.now(),
+            );
+        }
+        return data;
+    }
+
+    lookupCosmetics(list) {
+        const ids = [...new Set(list.split(',').map((x) => normalizeUuid(x.trim())).filter(Boolean))];
+        if (ids.length > MAX_COSMETIC_LOOKUP) {
+            throw new ApiError(400, 'too_many', `Ask about at most ${MAX_COSMETIC_LOOKUP} players at once.`);
+        }
+        const out = {};
+        if (ids.length) {
+            const rows = this.rows(`SELECT uuid, data FROM cosmetics WHERE uuid IN (${ids.map(() => '?').join(',')})`, ...ids);
+            for (const r of rows) {
+                try {
+                    out[r.uuid] = JSON.parse(r.data);
+                } catch {
+                    // skip
+                }
+            }
+        }
+        return new Response(JSON.stringify({ cosmetics: out }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=60' },
+        });
+    }
+
     async authenticate(request) {
         const header = request.headers.get('Authorization') || '';
         const url = new URL(request.url);
@@ -751,6 +824,11 @@ export class Hub extends DurableObject {
             return json(200, await this.issueSession('offline', await offlineUuid(name), name, null, false, false));
         }
 
+        // ---- cosmetics lookup: public, the in-game mod asks about the players it can see
+        if (method === 'GET' && path === '/v1/cosmetics') {
+            return this.lookupCosmetics(url.searchParams.get('uuids') || '');
+        }
+
         const me = await this.authenticate(request);
 
         // ---- live events
@@ -798,6 +876,12 @@ export class Hub extends DurableObject {
                 party: party ? this.partyPayload(party.id) : null,
                 invites: { incoming: this.incomingInvites(me), outgoing: this.outgoingInvites(me) },
             });
+        }
+        if (method === 'GET' && path === '/v1/cosmetics/me') {
+            return json(200, { cosmetics: this.cosmeticsOf(me) });
+        }
+        if (method === 'PUT' && path === '/v1/cosmetics/me') {
+            return json(200, { cosmetics: this.setCosmetics(me, b) });
         }
         if (method === 'PUT' && path === '/v1/presence') {
             return json(200, this.setPresence(me, b, ip));

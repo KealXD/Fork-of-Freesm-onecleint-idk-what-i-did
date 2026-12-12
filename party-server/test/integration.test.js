@@ -269,3 +269,36 @@ test('world sharing goes through the relay', async () => {
     guest.ws.close();
     stranger.ws.close();
 });
+
+test('cosmetics: players save their own picks, anyone can look them up by account UUID', async () => {
+    const r = await api(null, 'POST', '/v1/auth/offline', { username: 'Dressy' });
+    const token = r.body.token;
+    const uuid = r.body.player.uuid;
+    assert.match(uuid, /^[0-9a-f]{32}$/);
+
+    let res = await api(token, 'PUT', '/v1/cosmetics/me', { cape: 'ember', head: 'tophat', back: 'angel_wings' });
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.cosmetics, { cape: 'ember', head: 'tophat', back: 'angel_wings' });
+
+    res = await api(token, 'PUT', '/v1/cosmetics/me', { cape: 'not_a_cape' });
+    assert.equal(res.status, 400);
+    res = await api(null, 'PUT', '/v1/cosmetics/me', { cape: 'ember' });
+    assert.equal(res.status, 401);
+
+    const dashed = `${uuid.slice(0, 8)}-${uuid.slice(8, 12)}-${uuid.slice(12, 16)}-${uuid.slice(16, 20)}-${uuid.slice(20)}`;
+    res = await api(null, 'GET', `/v1/cosmetics?uuids=${dashed},00000000000000000000000000000001`);
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.cosmetics, { [uuid]: { cape: 'ember', head: 'tophat', back: 'angel_wings' } });
+
+    res = await api(token, 'GET', '/v1/cosmetics/me');
+    assert.equal(res.body.cosmetics.head, 'tophat');
+
+    // taking everything off removes the entry
+    res = await api(token, 'PUT', '/v1/cosmetics/me', { cape: '', head: null });
+    assert.deepEqual(res.body.cosmetics, {});
+    res = await api(null, 'GET', `/v1/cosmetics?uuids=${uuid}`);
+    assert.deepEqual(res.body.cosmetics, {});
+
+    res = await api(null, 'GET', `/v1/cosmetics?uuids=${Array.from({ length: 65 }, (_, i) => i.toString(16).padStart(32, '0')).join(',')}`);
+    assert.equal(res.status, 400);
+});
