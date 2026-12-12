@@ -109,7 +109,11 @@ void PlayerModelWidget::setCosmetics(const QString& cape, const QString& head, c
 
 void PlayerModelWidget::addCosmetics()
 {
-    for (const auto& piece : CosmeticMesh::build(m_cape, m_capeImage, m_head, m_back)) {
+    m_cosmetics = CosmeticMesh::build(m_cape, m_capeImage, m_head, m_back);
+    for (int i = 0; i < m_cosmetics.size(); i++) {
+        const auto& piece = m_cosmetics[i];
+        if (piece.quads.isEmpty())
+            continue;
         Part part;
         for (const auto& q : piece.quads) {
             Face f;
@@ -119,9 +123,8 @@ void PlayerModelWidget::addCosmetics()
             part.faces.append(f);
         }
         part.center = piece.center;
-        part.anim = piece.anim;
-        part.animSign = piece.animSign;
-        part.animPivot = piece.animPivot;
+        part.cosmetic = i;
+        part.behindBody = piece.behindBody;
         m_parts.append(part);
     }
 }
@@ -221,6 +224,7 @@ void PlayerModelWidget::addBox(Part& part,
 void PlayerModelWidget::rebuild()
 {
     m_parts.clear();
+    m_cosmetics.clear();
     if (m_skin.isNull())
         return;
     const bool modern = m_skin.height() >= 64;
@@ -379,20 +383,11 @@ void PlayerModelWidget::paintEvent(QPaintEvent*)
         QList<Drawable> faces;
     };
     QList<PartDraw> parts;
+    const auto cosmeticPoses = CosmeticMesh::poses(m_cosmetics, m_animated ? t : 0.0f);
     for (const auto& part : m_parts) {
         QMatrix4x4 local;
-        if (part.anim != CosmeticMesh::Anim::None) {
-            const float a = m_animated ? t : 0.0f;
-            const float deg = CosmeticMesh::angle(part.anim, part.animSign, a);
-            local.translate(part.animPivot);
-            if (part.anim == CosmeticMesh::Anim::Cape)
-                local.rotate(deg, 1, 0, 0);
-            else if (part.anim == CosmeticMesh::Anim::Halo) {
-                local.translate(0, 0.6f * qSin(a * 1.6f), 0);
-                local.rotate(deg, 0, 1, 0);
-            } else
-                local.rotate(deg, 0, 1, 0);
-            local.translate(-part.animPivot);
+        if (part.cosmetic >= 0 && part.cosmetic < cosmeticPoses.size()) {
+            local = cosmeticPoses[part.cosmetic];
         } else if (part.swing != 0.0f || part.spread != 0.0f) {
             local.translate(part.pivot);
             local.rotate(part.spread, 0, 0, 1);
@@ -401,7 +396,10 @@ void PlayerModelWidget::paintEvent(QPaintEvent*)
         }
         const QMatrix4x4 m = view * local;
         PartDraw pd;
-        pd.depth = m.map(part.center).z();
+        QVector3D center = local.map(part.center);
+        if (part.behindBody)
+            center.setZ(qMin(center.z(), -2.5f));
+        pd.depth = view.map(center).z();
         for (const auto& face : part.faces) {
             QVector3D c[4];
             for (int i = 0; i < 4; i++)

@@ -21,7 +21,9 @@
 #include <QImage>
 #include <QList>
 #include <QString>
+#include <QMatrix4x4>
 #include <QVector3D>
+#include <QVector>
 
 /**
  * The 3D pieces of BRTHRHD Cosmetics (cape, hat, wings...) in the lobby's model space: y up from the feet
@@ -29,7 +31,8 @@
  */
 namespace CosmeticMesh {
 
-enum class Anim { None, WingFlap, Flutter, Halo, Cape };
+/** How a piece moves; mirrors WearableModel.setupAnim in the mod. */
+enum class Motion { None, Flap, Sway, Spin, Halo, Twitch, LegacyFlapRight, LegacyFlapLeft, FlutterRight, FlutterLeft, Cape };
 
 struct Quad {
     QVector3D c[4];  // TL, TR, BR, BL; the textured side faces where (c3 - c0) x (c1 - c0) points
@@ -37,18 +40,28 @@ struct Quad {
 };
 
 struct Piece {
+    /** In the piece's own frame: Minecraft model units around its pivot for hats and wings; lobby model space for the cape. */
     QList<Quad> quads;
-    QVector3D center;  // for sorting
-    bool onHead = false;  // turns with the head (hats), otherwise with the body
-    Anim anim = Anim::None;
-    float animSign = 1;  // which side, for wings
-    QVector3D animPivot;
+    QVector3D center;  // same frame, for sorting
+    bool onHead = false;      // turns with the head (hats), otherwise with the body
+    bool behindBody = false;  // sorted behind the body it's worn on (wings, backpacks, the cape)
+    int parent = -1;          // jointed pieces hang off an earlier piece
+    QVector3D pivot, rot;     // Minecraft pose: offset and rotation in degrees (Z, then Y, then X)
+    Motion motion = Motion::None;
+    QVector3D amount;  // flap/sway degrees per axis, spin speed in y
+    float lag = 0;
+    float beat = 1.6f;  // seconds per wing beat
+    int index = 0;      // position in its wearable (twitching ears alternate)
 };
 
 /** cape: a catalogue or drawn cape id; capeImage, if not null, is used as the cape texture instead. */
 QList<Piece> build(const QString& cape, const QImage& capeImage, const QString& head, const QString& back);
 
-/** The idle rotation of an animated piece, in degrees around its pivot, at time t seconds. walk (0..1) lifts a cape. */
-float angle(Anim anim, float sign, float t, float walk = 0);
+/**
+ * Where each piece is at time t (seconds): matrices from the piece's frame to the lobby model space.
+ * walk (0..1) deepens wing strokes and lifts a cape; capeTilt is subtracted from the cape's swing
+ * (the body leaning forward), keeping it clear of the back.
+ */
+QVector<QMatrix4x4> poses(const QList<Piece>& pieces, float t, float walk = 0, float capeTilt = 0);
 
 }  // namespace CosmeticMesh

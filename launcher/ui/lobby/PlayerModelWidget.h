@@ -71,10 +71,8 @@ class PlayerModelWidget : public QWidget {
         float swing = 0;   // degrees of idle swing (around X)
         float spread = 0;  // degrees outward (around Z)
         float phase = 0;
-        // cosmetics; animSign picks the side
-        CosmeticMesh::Anim anim = CosmeticMesh::Anim::None;
-        float animSign = 1;
-        QVector3D animPivot;
+        int cosmetic = -1;  // index into m_cosmetics
+        bool behindBody = false;
     };
 
     void rebuild();
@@ -89,6 +87,7 @@ class PlayerModelWidget : public QWidget {
     bool m_animated = true;
     QColor m_shadow = QColor(0, 0, 0, 90);
     QList<Part> m_parts;
+    QList<CosmeticMesh::Piece> m_cosmetics;
     float m_yaw = -24;
     float m_pitch = 8;
     float m_userYaw = 0;

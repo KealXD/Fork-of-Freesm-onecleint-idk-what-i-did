@@ -116,27 +116,28 @@ struct Part {
     QVector3D pivot;
     QVector3D center;
     // cosmetics move on top of the body part they're worn on
-    CosmeticMesh::Anim anim = CosmeticMesh::Anim::None;
-    float animSign = 1;
-    QVector3D animPivot;
+    int cosmetic = -1;  // index into Actor::cosmetics
+    bool behindBody = false;
 };
 
-void addCosmetics(QList<Part>& parts, const LobbyScene::Member& m)
+void addCosmetics(QList<Part>& parts, const QList<CosmeticMesh::Piece>& pieces)
 {
-    for (const auto& piece : CosmeticMesh::build(m.cape, QImage(), m.head, m.back)) {
+    for (int i = 0; i < pieces.size(); i++) {
+        const auto& piece = pieces[i];
+        if (piece.quads.isEmpty())
+            continue;
         Part p{ piece.onHead ? PartKind::Head : PartKind::Body, {}, QVector3D(0, 24, 0), piece.center };
         for (const auto& q : piece.quads) {
             Face f;
-            for (int i = 0; i < 4; i++)
-                f.c[i] = q.c[i];
+            for (int k = 0; k < 4; k++)
+                f.c[k] = q.c[k];
             f.shades.reserve(kShades);
-            for (int i = 0; i < kShades; i++)
-                f.shades.append(shaded(q.texture, kShadeMin + (1.0f - kShadeMin) * i / (kShades - 1)));
+            for (int k = 0; k < kShades; k++)
+                f.shades.append(shaded(q.texture, kShadeMin + (1.0f - kShadeMin) * k / (kShades - 1)));
             p.faces.append(f);
         }
-        p.anim = piece.anim;
-        p.animSign = piece.animSign;
-        p.animPivot = piece.animPivot;
+        p.cosmetic = i;
+        p.behindBody = piece.behindBody;
         parts.append(p);
     }
 }
@@ -264,6 +265,7 @@ struct LobbyScene::Actor {
     QImage skinImage;
     bool slim = false;
     QString cosmeticsKey;
+    QList<CosmeticMesh::Piece> cosmetics;
     QList<Part> parts;
 
     QVector3D pos, vel, slot, exit;
@@ -438,8 +440,8 @@ void LobbyScene::setMembers(const QList<Member>& members)
             actor->slim = m.slim;
             actor->cosmeticsKey = cosmetics;
             actor->parts = buildMesh(m.skin, m.slim);
-            if (!actor->parts.isEmpty())
-                addCosmetics(actor->parts, m);
+            actor->cosmetics = actor->parts.isEmpty() ? QList<CosmeticMesh::Piece>() : CosmeticMesh::build(m.cape, QImage(), m.head, m.back);
+            addCosmetics(actor->parts, actor->cosmetics);
         }
         if (fresh && m_initialised && !m.me) {
             actor->waveOnArrival = true;
@@ -1097,6 +1099,11 @@ void LobbyScene::paintEvent(QPaintEvent*)
             da.depth = -1e6f;  // whoever you're holding is drawn on top
         a.depth = da.depth;
         QRectF bounds;
+        const float walk = a.mode == Actor::Mode::Walk || a.mode == Actor::Mode::Leave
+                               ? qBound(0.0f, QVector2D(a.vel.x(), a.vel.z()).length() / kWalkSpeed, 1.0f)
+                               : 0.0f;
+        // a cape hangs straight down whichever way the body leans
+        const auto cosmeticPoses = CosmeticMesh::poses(a.cosmetics, m_time + a.personal, walk, a.lean.x);
         for (const auto& part : a.parts) {
             QMatrix4x4 local;
             switch (part.kind) {
@@ -1130,26 +1137,14 @@ void LobbyScene::paintEvent(QPaintEvent*)
                     break;
                 }
             }
-            if (part.anim != CosmeticMesh::Anim::None) {
-                const float walk = a.mode == Actor::Mode::Walk || a.mode == Actor::Mode::Leave
-                                       ? qBound(0.0f, QVector2D(a.vel.x(), a.vel.z()).length() / kWalkSpeed, 1.0f)
-                                       : 0.0f;
-                const float deg = CosmeticMesh::angle(part.anim, part.animSign, m_time + a.personal, walk);
-                local.translate(part.animPivot);
-                if (part.anim == CosmeticMesh::Anim::Cape) {
-                    // a cape hangs straight down, whichever way the body is tipped, and lags behind a swing
-                    local.rotate(qMax(3.0f, deg - a.lean.x), 1, 0, 0);
-                } else if (part.anim == CosmeticMesh::Anim::Halo) {
-                    local.translate(0, 0.6f * qSin((m_time + a.personal) * 1.6f), 0);
-                    local.rotate(deg, 0, 1, 0);
-                } else {
-                    local.rotate(deg, 0, 1, 0);
-                }
-                local.translate(-part.animPivot);
-            }
+            if (part.cosmetic >= 0 && part.cosmetic < cosmeticPoses.size())
+                local = local * cosmeticPoses[part.cosmetic];
             const QMatrix4x4 world = model * local;
             const QMatrix4x4 cam = view * world;
-            DrawPart dp{ -cam.map(part.center).z(), {} };
+            QVector3D center = local.map(part.center);
+            if (part.behindBody)
+                center.setZ(qMin(center.z(), -2.5f));  // wings and capes stay behind the back when sorting
+            DrawPart dp{ -(view * model).map(center).z(), {} };
             for (const auto& face : part.faces) {
                 QVector3D c[4];
                 bool behind = false;

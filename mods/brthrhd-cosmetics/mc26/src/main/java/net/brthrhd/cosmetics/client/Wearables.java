@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import net.brthrhd.cosmetics.BrthrhdCosmeticsCommon;
 import net.brthrhd.cosmetics.CustomCapes;
+import net.brthrhd.cosmetics.WingBeat;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
@@ -114,8 +115,10 @@ public final class Wearables {
                 int size = w.has("texture") ? w.get("texture").getAsInt() : 64;
                 MeshDefinition mesh = PlayerModel.createMesh(CubeDeformation.NONE, false);
                 PartDefinition root = mesh.getRoot().clearRecursively();
-                PartDefinition parent = root.getChild(attach);
-                List<String> anims = new ArrayList<>();
+                PartDefinition attachDef = root.getChild(attach);
+                List<PartDefinition> defs = new ArrayList<>();
+                List<Integer> parents = new ArrayList<>();
+                List<Anim> anims = new ArrayList<>();
                 JsonArray parts = w.getAsJsonArray("parts");
                 for (int i = 0; i < parts.size(); i++) {
                     JsonObject p = parts.get(i).getAsJsonObject();
@@ -133,11 +136,17 @@ public final class Wearables {
                     PartPose pose = PartPose.offsetAndRotation(pv == null ? 0 : f(pv, 0), pv == null ? 0 : f(pv, 1), pv == null ? 0 : f(pv, 2),
                                                                rt == null ? 0 : f(rt, 0) * Mth.DEG_TO_RAD, rt == null ? 0 : f(rt, 1) * Mth.DEG_TO_RAD,
                                                                rt == null ? 0 : f(rt, 2) * Mth.DEG_TO_RAD);
-                    parent.addOrReplaceChild("brthrhd_" + i, cubes, pose);
-                    anims.add(p.has("anim") ? p.get("anim").getAsString() : "");
+                    // jointed pieces (a wing's forearm, its tip...) hang off an earlier part and move with it
+                    int parent = p.has("parent") ? p.get("parent").getAsInt() : -1;
+                    if (parent >= i) throw new IllegalArgumentException("part " + i + " must come after its parent");
+                    PartDefinition on = parent < 0 ? attachDef : defs.get(parent);
+                    defs.add(on.addOrReplaceChild("brthrhd_" + i, cubes, pose));
+                    parents.add(parent);
+                    anims.add(Anim.parse(p.get("anim")));
                 }
                 ModelPart baked = LayerDefinition.create(mesh, size, size).bakeRoot();
-                WearableModel model = new WearableModel(baked, attach, anims);
+                float beat = w.has("beat") ? w.get("beat").getAsFloat() : 1.6f;
+                WearableModel model = new WearableModel(baked, attach, parents, anims, beat);
                 boolean glow = w.has("glow") && w.get("glow").getAsBoolean();
                 out.put(e.getKey(), new Wearable(model, Identifier.fromNamespaceAndPath(BrthrhdCosmeticsCommon.MOD_ID, "textures/" + kind + "/" + e.getKey() + ".png"), glow));
             } catch (Exception ex) {
@@ -150,16 +159,37 @@ public final class Wearables {
         return a.get(i).getAsFloat();
     }
 
+    /** How one part moves. Flaps follow the shared {@link WingBeat}; lag delays a part behind its parent. */
+    record Anim(String type, float x, float y, float z, float lag) {
+        static final Anim NONE = new Anim("", 0, 0, 0, 0);
+
+        static Anim parse(JsonElement e) {
+            if (e == null || e.isJsonNull()) return NONE;
+            if (e.isJsonPrimitive()) return new Anim(e.getAsString(), 0, 0, 0, 0);
+            JsonObject o = e.getAsJsonObject();
+            return new Anim(o.has("type") ? o.get("type").getAsString() : "flap", num(o, "x"), num(o, "y"), num(o, "z"), num(o, "lag"));
+        }
+
+        private static float num(JsonObject o, String k) {
+            return o.has(k) ? o.get(k).getAsFloat() : 0f;
+        }
+    }
+
     /** A player model with only the wearable's cubes, so it bends with the head and body. */
     public static final class WearableModel extends PlayerModel {
         private final List<ModelPart> parts = new ArrayList<>();
-        private final List<String> anims;
+        private final List<Anim> anims;
+        private final float beatTicks;
 
-        WearableModel(ModelPart root, String attach, List<String> anims) {
+        WearableModel(ModelPart root, String attach, List<Integer> parents, List<Anim> anims, float beatSeconds) {
             super(root, false);
             this.anims = anims;
-            ModelPart parent = root.getChild(attach);
-            for (int i = 0; i < anims.size(); i++) parts.add(parent.getChild("brthrhd_" + i));
+            this.beatTicks = Math.max(2f, beatSeconds * 20f);
+            ModelPart attachPart = root.getChild(attach);
+            for (int i = 0; i < anims.size(); i++) {
+                int parent = parents.get(i);
+                parts.add((parent < 0 ? attachPart : parts.get(parent)).getChild("brthrhd_" + i));
+            }
         }
 
         @Override
@@ -167,9 +197,25 @@ public final class Wearables {
             super.setupAnim(state);
             float t = state.ageInTicks;
             float moving = Math.min(1f, state.walkAnimationSpeed * 2f);
+            float beat = t / beatTicks;
             for (int i = 0; i < parts.size(); i++) {
                 ModelPart p = parts.get(i);
-                switch (anims.get(i)) {
+                Anim a = anims.get(i);
+                switch (a.type()) {
+                    case "flap" -> {
+                        // the same steady rhythm all the time; the strokes get deeper while moving
+                        float k = WingBeat.wave(beat - a.lag()) * (1f + 0.35f * moving) * Mth.DEG_TO_RAD;
+                        p.xRot += a.x() * k;
+                        p.yRot += a.y() * k;
+                        p.zRot += a.z() * k;
+                    }
+                    case "sway" -> {
+                        float k = Mth.sin((beat - a.lag()) * Mth.TWO_PI) * Mth.DEG_TO_RAD;
+                        p.xRot += a.x() * k;
+                        p.yRot += a.y() * k;
+                        p.zRot += a.z() * k;
+                    }
+                    case "spin" -> p.yRot += t * (a.y() == 0 ? 0.6f : a.y() * Mth.DEG_TO_RAD);
                     case "halo" -> {
                         p.y += Mth.sin(t * 0.08f) * 0.6f;
                         p.yRot += t * 0.03f;

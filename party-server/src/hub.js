@@ -36,8 +36,8 @@ const MAX_FRIENDS = 200;
 // BRTHRHD Cosmetics catalogue (the art ships in the cosmetics mod); anything else is refused
 export const COSMETICS = {
     cape: new Set(['tungsten', 'platinum', 'ember', 'aurora', 'sakura', 'ocean', 'forest', 'void', 'sunset', 'checker']),
-    head: new Set(['tophat', 'crown', 'halo', 'cat_ears', 'horns', 'party_hat', 'headphones']),
-    back: new Set(['angel_wings', 'demon_wings', 'butterfly_wings', 'backpack']),
+    head: new Set(['tophat', 'crown', 'halo', 'cat_ears', 'horns', 'party_hat', 'headphones', 'witch_hat', 'wizard_hat', 'beanie', 'cowboy_hat', 'viking_helmet', 'flower_crown', 'propeller_cap', 'bunny_ears']),
+    back: new Set(['angel_wings', 'demon_wings', 'butterfly_wings', 'backpack', 'dragon_wings', 'phoenix_wings', 'raven_wings', 'retro_wings', 'fairy_wings', 'mech_wings']),
 };
 const MAX_COSMETIC_LOOKUP = 64;
 // capes players draw in the launcher: id = "c_" + the start of the PNG's SHA-256

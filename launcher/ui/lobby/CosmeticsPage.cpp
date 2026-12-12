@@ -403,11 +403,11 @@ void CosmeticsPage::renderIcons()
                 break;
             case Cosmetics::Slot::Head:
                 head = t.id;
-                model.setView(-30, 10, 2.3f, 32.0f);
+                model.setView(-30, 10, 1.7f, 34.0f);
                 break;
             case Cosmetics::Slot::Back:
                 back = t.id;
-                model.setView(205, 8, 1.25f, 19.0f);
+                model.setView(200, 8, 0.78f, 21.0f);
                 break;
         }
         model.setCosmetics(cape, head, back);

@@ -111,8 +111,10 @@ The party works like OneClient's:
 
 ## Cosmetics & Extras
 
-The **Cosmetics** tab picks what you wear in game: a cape, a hat (top hat, crown, halo, cat ears, horns,
-party hat, headphones) and a back item (angel, demon or butterfly wings, a backpack). All the art is
+The **Cosmetics** tab picks what you wear in game: a cape, a hat (top hat, crown, halo, witch and wizard
+hats, beanie, cowboy hat, viking helmet, flower crown, propeller cap, cat or bunny ears, horns, party hat,
+headphones) and a back item (angel, phoenix, raven, pixel, demon, dragon, fairy, butterfly or mech wings,
+a backpack). All the art is
 original to BRTHRHD. The preview shows your own skin, and the Tungsten and Platinum capes come with those
 editions.
 
@@ -125,6 +127,11 @@ editions.
   verified Microsoft or Ely.by sign-in, because in game players are known by their account UUID. The
   mod looks players up with `GET /v1/cosmetics?uuids=…` (public, at most 64 per request).
 - The mod is client-only and needs neither Fabric API nor anything on the server.
+- Wings are jointed (shoulder, forearm, hand or fingers) and flap to one steady beat, a quick downstroke
+  and a slower recovery, with the outer joints trailing behind. Some cosmetics are high-definition (more
+  texture pixels than the model's UV layout); others keep the game's blocky look. The models come from
+  `mods/brthrhd-cosmetics/designs.py` (jointed parts, packed UVs) and `paint.py` (textures); parts can
+  name a `parent` part and an `anim` (`flap`, `sway`, `spin`...), and a wearable's `res` is its texture detail.
 - **Draw a cape**: the "+ Draw a cape" tile opens a pixel editor for the cape's outside and inside
   (pencil, fill, colour picker, undo) with a live preview, or imports a picture. A full cape texture
   (twice as wide as tall, 64–512 px wide) is used as it is; any other picture becomes the outside. Drawn
