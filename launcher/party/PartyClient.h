@@ -18,15 +18,18 @@
 
 #pragma once
 
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QObject>
+#include <QSet>
 #include <QPointer>
 #include <QStringList>
 #include <QTimer>
 #include <QUrl>
 #include <functional>
 
+#include "brthrhd/Cosmetics.h"
 #include "minecraft/auth/MinecraftAccount.h"
 #include "party/PartyTypes.h"
 
@@ -123,6 +126,8 @@ class PartyClient : public QObject {
     void pushCosmetics();
     /** Whether cosmetics picked in the launcher reach other players (a verified sign-in is needed). */
     bool cosmeticsSyncable() const { return isConnected() && (m_me.verified || m_allowOffline); }
+    /** What another player wears, by Minecraft UUID: what is known so far; asks the server now and then. */
+    Cosmetics::Selection memberCosmetics(const QString& uuid);
 
    signals:
     void stateChanged();
@@ -138,6 +143,8 @@ class PartyClient : public QObject {
     void notice(const QString& text, const QString& kind, const QJsonObject& data);
     void partyLaunchRequested(const PartyLaunchRequest& request);
     void hostedWorldChanged();
+    /** New answers for memberCosmetics(). */
+    void memberCosmeticsChanged();
     void commandFailed(const QString& message);
 
    private:
@@ -177,6 +184,11 @@ class PartyClient : public QObject {
     QString m_serverName;
     QJsonArray m_providers;
     bool m_allowOffline = false;
+    QSet<QString> m_uploadedCapes;
+    void fetchMemberCosmetics();
+    QHash<QString, Cosmetics::Selection> m_memberCosmetics;  // by dashless uuid
+    QHash<QString, qint64> m_memberCosmeticsAsked;
+    QStringList m_memberCosmeticsWanted;  // drawn capes the server already has (this session)
 
     MinecraftAccountPtr m_account;
     QString m_providerId;

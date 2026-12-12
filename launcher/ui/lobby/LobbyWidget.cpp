@@ -58,6 +58,7 @@
 #include "ui/lobby/LobbyScene.h"
 #include "ui/lobby/PlatinumPage.h"
 #include "ui/lobby/BrowsePage.h"
+#include "brthrhd/Cosmetics.h"
 #include "ui/lobby/CosmeticsPage.h"
 #include "ui/lobby/LibraryPage.h"
 #include "brthrhd/Platinum.h"
@@ -108,6 +109,7 @@ LobbyWidget::LobbyWidget(const LobbyActions& actions, QWidget* parent) : QWidget
     m_cosmeticsPage = new CosmeticsPage(m_party, m_centerStack);
     m_centerStack->addWidget(m_cosmeticsPage);
     connect(m_cosmeticsPage, &CosmeticsPage::extrasRequested, this, &LobbyWidget::openExtras);
+    connect(m_cosmeticsPage, &CosmeticsPage::selectionChanged, this, &LobbyWidget::refreshScene);
     connect(m_browsePage, &BrowsePage::instanceTaskRequested, this, &LobbyWidget::instanceTaskRequested);
     {
         QList<QAction*> instanceActions;
@@ -146,6 +148,7 @@ LobbyWidget::LobbyWidget(const LobbyActions& actions, QWidget* parent) : QWidget
     connect(m_party, &PartyClient::notice, this, &LobbyWidget::onPartyNotice);
     connect(m_party, &PartyClient::commandFailed, this, &LobbyWidget::toast);
     connect(m_party, &PartyClient::partyChanged, this, &LobbyWidget::onPartyChanged);
+    connect(m_party, &PartyClient::memberCosmeticsChanged, this, &LobbyWidget::refreshScene);
     connect(m_party, &PartyClient::stateChanged, this, &LobbyWidget::refreshScene);
     connect(PlayerSkins::instance(), &PlayerSkins::skinReady, this, [this] {
         if (m_party->inParty())
@@ -1123,6 +1126,10 @@ void LobbyWidget::refreshScene()
     me.skin = m_mySkin;
     me.slim = m_mySlim;
     me.status = tr("You");
+    const auto worn = Cosmetics::current();
+    me.cape = worn.cape;
+    me.head = worn.head;
+    me.back = worn.back;
     QList<LobbyScene::Member> stage;
     const bool showParty =
         APPLICATION->settings()->get("LobbyShowPartyInScene").toBool() && m_party->isConnected() && m_party->inParty();
@@ -1144,6 +1151,12 @@ void LobbyWidget::refreshScene()
             x.leader = m.id == party.leaderId;
             x.online = m.status.online;
             x.status = m.status.describe();
+            if (APPLICATION->settings()->get("CosmeticsShowOthers").toBool()) {
+                const auto theirs = m_party->memberCosmetics(m.uuid);
+                x.cape = theirs.cape;
+                x.head = theirs.head;
+                x.back = theirs.back;
+            }
             x.skin = PlayerSkins::instance()->skin(m.name, m.provider, m.skinUrl);
             if (x.skin.isNull()) {
                 // until their skin has downloaded: a plain one in a colour of their own

@@ -9,9 +9,13 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QBuffer>
+#include <QCryptographicHash>
+#include <QDirIterator>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QRegularExpression>
 #include <QSaveFile>
 
 #include "Application.h"
@@ -162,6 +166,11 @@ Selection current()
     Selection sel;
     for (auto slot : { Slot::Cape, Slot::Head, Slot::Back }) {
         const QString id = s->get(settingFor(slot)).toString();
+        if (slot == Slot::Cape && isCustomCape(id)) {
+            if (QFileInfo::exists(customCapeFile(id)))
+                sel.cape = id;
+            continue;
+        }
         // only known, unlocked items count (an edition can be switched off again)
         for (const auto& item : catalogue())
             if (item.slot == slot && item.id == id && !isLocked(item))
@@ -184,6 +193,100 @@ void setCurrent(const Selection& selection)
 bool inGameEnabled()
 {
     return APPLICATION->settings()->get("CosmeticsInGame").toBool();
+}
+
+bool isCustomCape(const QString& id)
+{
+    static const QRegularExpression re("^c_[0-9a-f]{24}$");
+    return re.match(id).hasMatch();
+}
+
+static QString customCapesDir()
+{
+    return FS::PathCombine(APPLICATION->dataRoot(), "cosmetics", "capes");
+}
+
+QString customCapeFile(const QString& id)
+{
+    return isCustomCape(id) ? FS::PathCombine(customCapesDir(), id + ".png") : QString();
+}
+
+QStringList customCapes()
+{
+    QDir dir(customCapesDir());
+    QStringList out;
+    for (const auto& fi : dir.entryInfoList({ "c_*.png" }, QDir::Files, QDir::Time)) {
+        const QString id = fi.completeBaseName();
+        if (isCustomCape(id))
+            out << id;
+    }
+    return out;
+}
+
+QString saveCustomCape(const QImage& source)
+{
+    if (source.isNull() || source.width() != source.height() * 2 || source.width() < 64 || source.width() > 512)
+        return {};
+    // capes are drawn opaque: transparent pixels show as black in game anyway
+    QImage image = source.convertToFormat(QImage::Format_ARGB32);
+    QByteArray png;
+    QBuffer buffer(&png);
+    buffer.open(QIODevice::WriteOnly);
+    if (!image.save(&buffer, "PNG") || png.size() > 16384)
+        return {};
+    const QString id = "c_" + QString::fromLatin1(QCryptographicHash::hash(png, QCryptographicHash::Sha256).toHex().left(24));
+    QDir().mkpath(customCapesDir());
+    QSaveFile out(customCapeFile(id));
+    if (!out.open(QIODevice::WriteOnly) || out.write(png) != png.size() || !out.commit())
+        return {};
+    return id;
+}
+
+void deleteCustomCape(const QString& id)
+{
+    if (!isCustomCape(id))
+        return;
+    QFile::remove(customCapeFile(id));
+    auto sel = current();
+    if (sel.cape == id) {
+        sel.cape.clear();
+        setCurrent(sel);
+    }
+}
+
+static QString remoteCapeFile(const QString& id)
+{
+    return FS::PathCombine(APPLICATION->dataRoot(), "cosmetics", "others", id + ".png");
+}
+
+QString capeTexturePath(const QString& id)
+{
+    if (!isCustomCape(id))
+        return ":/brthrhd/cosmetics/textures/cape/" + id + ".png";
+    const QString own = customCapeFile(id);
+    return QFileInfo::exists(own) ? own : remoteCapeFile(id);
+}
+
+bool saveRemoteCape(const QString& id, const QByteArray& png)
+{
+    if (!isCustomCape(id) || png.size() > 65536 || !png.startsWith("\x89PNG"))
+        return false;
+    QImage img;
+    if (!img.loadFromData(png, "PNG") || img.width() != img.height() * 2 || img.width() < 64 || img.width() > 1024)
+        return false;
+    QDir().mkpath(QFileInfo(remoteCapeFile(id)).absolutePath());
+    QSaveFile out(remoteCapeFile(id));
+    return out.open(QIODevice::WriteOnly) && out.write(png) == png.size() && out.commit();
+}
+
+QJsonObject lastGameStatus(MinecraftInstance* instance)
+{
+    if (!instance)
+        return {};
+    QFile f(FS::PathCombine(instance->gameRoot(), "config", "brthrhd-cosmetics-status.json"));
+    if (!f.open(QIODevice::ReadOnly))
+        return {};
+    return QJsonDocument::fromJson(f.readAll()).object();
 }
 
 QString modJarFor(const QString& mcVersion)
@@ -210,6 +313,8 @@ static void writeConfig(MinecraftInstance* instance)
         { "server", PartyClient::configuredUrl().toString(QUrl::StripTrailingSlash) },
         { "self", current().toJson() },
     };
+    if (isCustomCape(current().cape))
+        config.insert("self_cape_file", QDir::toNativeSeparators(customCapeFile(current().cape)));
     const QString configDir = FS::PathCombine(instance->gameRoot(), "config");
     QDir().mkpath(configDir);
     QSaveFile cfg(FS::PathCombine(configDir, "brthrhd-cosmetics.json"));
@@ -270,6 +375,8 @@ QString prepareInstance(MinecraftInstance* instance)
     writeConfig(instance);
     const auto sel = current();
     QStringList worn;
+    if (isCustomCape(sel.cape))
+        worn << QObject::tr("your own cape");
     for (auto slot : { Slot::Cape, Slot::Head, Slot::Back })
         for (const auto& item : catalogue())
             if (item.slot == slot && item.id == sel[slot])

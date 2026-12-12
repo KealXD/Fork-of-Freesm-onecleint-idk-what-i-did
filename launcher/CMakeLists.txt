@@ -887,6 +887,8 @@ SET(LAUNCHER_SOURCES
     party/PartyTypes.cpp
     party/PartyClient.h
     party/PartyClient.cpp
+    brthrhd/CapeEditorDialog.h
+    brthrhd/CapeEditorDialog.cpp
     brthrhd/AutoUpdater.h
     brthrhd/AutoUpdater.cpp
     brthrhd/GpuCheck.h
@@ -943,6 +945,8 @@ SET(LAUNCHER_SOURCES
     ui/lobby/LobbyToasts.cpp
     ui/lobby/PartyPanel.h
     ui/lobby/PartyPanel.cpp
+    ui/lobby/CosmeticMesh.h
+    ui/lobby/CosmeticMesh.cpp
     ui/lobby/PlayerModelWidget.h
     ui/lobby/PlayerModelWidget.cpp
     ui/lobby/LobbyScene.h

@@ -21,15 +21,22 @@
 #include <QCheckBox>
 #include <QGridLayout>
 #include <QHBoxLayout>
+#include <QDateTime>
+#include <QJsonObject>
 #include <QLabel>
+#include <QMenu>
+#include <QMessageBox>
 #include <QPainter>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 
 #include "Application.h"
 #include "BaseInstance.h"
+#include "brthrhd/CapeEditorDialog.h"
+#include "minecraft/MinecraftInstance.h"
 #include "party/PartyClient.h"
 #include "party/PartyTypes.h"
 #include "settings/SettingsObject.h"
@@ -40,6 +47,7 @@ namespace {
 
 constexpr int kColumns = 5;
 const QSize kIconSize(84, 100);
+const QString kDrawTile = QStringLiteral("+draw");
 
 QString key(Cosmetics::Slot slot, const QString& id)
 {
@@ -112,6 +120,11 @@ CosmeticsPage::CosmeticsPage(PartyClient* party, QWidget* parent) : QWidget(pare
     m_instanceNote->setWordWrap(true);
     m_instanceNote->setFixedWidth(220);
     left->addWidget(m_instanceNote);
+    m_gameStatus = LobbyUtils::label(QString(), "muted", this);
+    m_gameStatus->setWordWrap(true);
+    m_gameStatus->setFixedWidth(220);
+    m_gameStatus->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    left->addWidget(m_gameStatus);
     body->addLayout(left);
 
     // right: a grid of tiles per slot
@@ -128,26 +141,12 @@ CosmeticsPage::CosmeticsPage(PartyClient* party, QWidget* parent) : QWidget(pare
         hostCol->addWidget(LobbyUtils::label(Cosmetics::slotName(slot), "subtitle", host));
         auto grid = new QGridLayout();
         grid->setSpacing(8);
-        QList<Cosmetics::Item> list{ Cosmetics::Item{ slot, QString(), tr("None") } };
-        list += Cosmetics::items(slot);
-        for (int i = 0; i < list.size(); i++) {
-            const auto& item = list[i];
-            auto b = new QToolButton(host);
-            b->setCheckable(true);
-            b->setAutoExclusive(false);
-            b->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
-            b->setIconSize(kIconSize);
-            b->setFixedSize(kIconSize.width() + 22, kIconSize.height() + 34);
-            b->setCursor(Qt::PointingHandCursor);
-            b->setObjectName("cosmeticTile");
-            b->setText(item.name);
-            connect(b, &QToolButton::clicked, this, [this, slot, id = item.id] { pick(slot, id); });
-            grid->addWidget(b, i / kColumns, i % kColumns, Qt::AlignLeft);
-            m_tiles << Tile{ slot, item.id, b };
-        }
         grid->setColumnStretch(kColumns, 1);
+        m_grids.insert(static_cast<int>(slot), grid);
+        m_tileHost = host;
         hostCol->addLayout(grid);
         hostCol->addSpacing(6);
+        buildGrid(slot);
     }
     hostCol->addStretch(1);
     scroll->setWidget(host);
@@ -161,6 +160,15 @@ CosmeticsPage::CosmeticsPage(PartyClient* party, QWidget* parent) : QWidget(pare
     updateTiles();
     updatePreview();
     updateStatus();
+
+    // the game writes its status file as it goes
+    auto poll = new QTimer(this);
+    poll->setInterval(4000);
+    connect(poll, &QTimer::timeout, this, [this] {
+        if (isVisible())
+            m_gameStatus->setText(gameStatusText());
+    });
+    poll->start();
 }
 
 void CosmeticsPage::setLobbyStyle(const LobbyStyle& style)
@@ -216,16 +224,111 @@ void CosmeticsPage::pick(Cosmetics::Slot slot, const QString& id)
     updateTiles();
     updatePreview();
     updateStatus();
+    emit selectionChanged();
+}
+
+void CosmeticsPage::buildGrid(Cosmetics::Slot slot)
+{
+    auto grid = m_grids.value(static_cast<int>(slot));
+    for (int i = m_tiles.size() - 1; i >= 0; i--)
+        if (m_tiles[i].slot == slot)
+            delete m_tiles.takeAt(i).button;
+
+    struct Entry {
+        QString id;
+        QString name;
+    };
+    QList<Entry> list{ { QString(), tr("None") } };
+    if (slot == Cosmetics::Slot::Cape) {
+        int n = 0;
+        for (const auto& id : Cosmetics::customCapes())
+            list << Entry{ id, tr("Your cape %1").arg(++n) };
+        list << Entry{ kDrawTile, tr("Draw a cape") };
+    }
+    for (const auto& item : Cosmetics::items(slot))
+        list << Entry{ item.id, item.name };
+
+    for (int i = 0; i < list.size(); i++) {
+        const auto& entry = list[i];
+        auto b = new QToolButton(m_tileHost);
+        b->setCheckable(entry.id != kDrawTile);
+        b->setAutoExclusive(false);
+        b->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+        b->setIconSize(kIconSize);
+        b->setFixedSize(kIconSize.width() + 22, kIconSize.height() + 34);
+        b->setCursor(Qt::PointingHandCursor);
+        b->setObjectName("cosmeticTile");
+        b->setText(entry.name);
+        if (entry.id == kDrawTile) {
+            b->setToolTip(tr("Draw your own cape or import a picture"));
+            QPixmap plus(kIconSize);
+            plus.fill(Qt::transparent);
+            QPainter pp(&plus);
+            pp.setRenderHint(QPainter::Antialiasing);
+            QPen pen(palette().color(QPalette::WindowText), 4, Qt::SolidLine, Qt::RoundCap);
+            pp.setPen(pen);
+            const QPoint c(kIconSize.width() / 2, kIconSize.height() / 2);
+            pp.drawLine(c - QPoint(14, 0), c + QPoint(14, 0));
+            pp.drawLine(c - QPoint(0, 14), c + QPoint(0, 14));
+            pp.end();
+            b->setIcon(QIcon(plus));
+            connect(b, &QToolButton::clicked, this, [this] { editCape(QString()); });
+        } else {
+            connect(b, &QToolButton::clicked, this, [this, slot, id = entry.id] { pick(slot, id); });
+        }
+        if (Cosmetics::isCustomCape(entry.id)) {
+            b->setContextMenuPolicy(Qt::CustomContextMenu);
+            connect(b, &QWidget::customContextMenuRequested, this, [this, b, id = entry.id](const QPoint& pos) {
+                QMenu menu(this);
+                menu.addAction(tr("Edit…"), this, [this, id] { editCape(id); });
+                menu.addAction(tr("Delete"), this, [this, id] { deleteCape(id); });
+                menu.exec(b->mapToGlobal(pos));
+            });
+        }
+        grid->addWidget(b, i / kColumns, i % kColumns, Qt::AlignLeft);
+        m_tiles << Tile{ slot, entry.id, b };
+    }
+}
+
+void CosmeticsPage::editCape(const QString& id)
+{
+    CapeEditorDialog dialog(id, m_skin, m_slim, m_style, window());
+    if (dialog.exec() != QDialog::Accepted || dialog.capeId().isEmpty())
+        return;
+    const QString newId = dialog.capeId();
+    if (!id.isEmpty() && id != newId)
+        Cosmetics::deleteCustomCape(id);
+    buildGrid(Cosmetics::Slot::Cape);
+    renderIcons();
+    pick(Cosmetics::Slot::Cape, newId);
+}
+
+void CosmeticsPage::deleteCape(const QString& id)
+{
+    if (QMessageBox::question(window(), tr("Delete cape"), tr("Delete this cape? It can't be brought back.")) != QMessageBox::Yes)
+        return;
+    Cosmetics::deleteCustomCape(id);
+    m_icons.remove(key(Cosmetics::Slot::Cape, id));
+    emit selectionChanged();
+    m_selection = Cosmetics::current();
+    buildGrid(Cosmetics::Slot::Cape);
+    renderIcons();
+    updateTiles();
+    updatePreview();
+    updateStatus();
 }
 
 void CosmeticsPage::updateTiles()
 {
     for (auto& t : m_tiles) {
         Cosmetics::Item item{ t.slot, t.id, t.button->text() };
-        const bool locked = !t.id.isEmpty() && Cosmetics::isLocked(item);
+        const bool locked = !t.id.isEmpty() && t.id != kDrawTile && !Cosmetics::isCustomCape(t.id) && Cosmetics::isLocked(item);
         t.button->setEnabled(!locked);
         t.button->setChecked(m_selection[t.slot] == t.id);
-        t.button->setToolTip(locked ? QString("🔒 ") + Cosmetics::lockReason(item) : QString());
+        if (t.id == kDrawTile)
+            continue;
+        t.button->setToolTip(locked ? QString("🔒 ") + Cosmetics::lockReason(item)
+                                    : Cosmetics::isCustomCape(t.id) ? tr("Right-click to edit or delete") : QString());
         const auto icon = m_icons.value(key(t.slot, t.id));
         if (!icon.isNull())
             t.button->setIcon(QIcon(icon));
@@ -240,6 +343,8 @@ void CosmeticsPage::updatePreview()
         for (const auto& item : Cosmetics::items(slot))
             if (item.id == m_selection[slot])
                 worn << item.name;
+    if (Cosmetics::isCustomCape(m_selection.cape))
+        worn.prepend(tr("Your own cape"));
     m_previewCaption->setText(worn.isEmpty() ? tr("Wearing nothing") : worn.join(" · "));
 }
 
@@ -269,16 +374,18 @@ void CosmeticsPage::updateStatus()
         note = tr("Supported: %1.").arg(Cosmetics::supportedVersionsText());
     }
     m_instanceNote->setText(note);
+    m_gameStatus->setText(gameStatusText());
     m_extras->setEnabled(m_instance != nullptr);
 }
 
 void CosmeticsPage::renderIcons()
 {
-    if (m_skin.isNull() || (m_skin == m_iconSkin && m_slim == m_iconSlim && !m_icons.isEmpty()))
+    if (m_skin.isNull())
         return;
+    if (m_skin != m_iconSkin || m_slim != m_iconSlim)
+        m_icons.clear();
     m_iconSkin = m_skin;
     m_iconSlim = m_slim;
-    m_icons.clear();
     PlayerModelWidget model;
     model.setAttribute(Qt::WA_DontShowOnScreen);
     model.setAnimated(false);
@@ -286,6 +393,8 @@ void CosmeticsPage::renderIcons()
     model.resize(kIconSize);
     model.setSkin(m_skin, m_slim);
     for (const auto& t : m_tiles) {
+        if (t.id == kDrawTile || m_icons.contains(key(t.slot, t.id)))
+            continue;
         QString cape, head, back;
         switch (t.slot) {
             case Cosmetics::Slot::Cape:
@@ -309,4 +418,36 @@ void CosmeticsPage::renderIcons()
         model.render(&pix, QPoint(), QRegion(), QWidget::DrawChildren);
         m_icons.insert(key(t.slot, t.id), pix);
     }
+}
+
+QString CosmeticsPage::gameStatusText() const
+{
+    auto mc = dynamic_cast<MinecraftInstance*>(m_instance.data());
+    if (!mc || !m_inGame->isChecked())
+        return {};
+    const auto info = PartyInstanceInfo::fromInstance(mc);
+    const auto loader = info.loader.toLower();
+    if (!(loader.contains("fabric") || loader.contains("quilt")) || Cosmetics::modJarFor(info.mcVersion).isEmpty())
+        return {};
+    const QJsonObject st = Cosmetics::lastGameStatus(mc);
+    if (st.isEmpty())
+        return tr("Last game: the mod hasn't run in %1 yet.").arg(mc->name());
+    const auto when = [](qint64 ms) { return QDateTime::fromMSecsSinceEpoch(ms).toString(QLocale().dateTimeFormat(QLocale::ShortFormat)); };
+    const QString error = st.value("error").toString();
+    if (!error.isEmpty())
+        return tr("Last game: cosmetics couldn't be drawn. %1").arg(error.left(300));
+    const qint64 drawn = st.value("self_drawn").toInteger();
+    const qint64 started = st.value("started").toInteger();
+    QString text;
+    if (drawn > 0)
+        text = tr("Last game (%1): ✓ the mod drew your cosmetics.").arg(when(drawn));
+    else if (st.value("joined").toInteger() > 0)
+        text = tr("Last game (%1): the mod ran, but you weren't wearing anything it could draw. Press F5 in game to see yourself.")
+                   .arg(when(started));
+    else
+        text = tr("Last game (%1): the mod loaded; join a world to see your cosmetics.").arg(when(started));
+    const QString server = st.value("server_error").toString();
+    if (!server.isEmpty())
+        text += " " + tr("Couldn't reach the cosmetics server: %1").arg(server.left(160));
+    return text;
 }

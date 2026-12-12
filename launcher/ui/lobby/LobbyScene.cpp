@@ -17,6 +17,7 @@
  */
 
 #include "LobbyScene.h"
+#include "CosmeticMesh.h"
 
 #include <QEvent>
 #include <QGuiApplication>
@@ -26,6 +27,7 @@
 #include <QPicture>
 #include <QPolygonF>
 #include <QRandomGenerator>
+#include <QVector2D>
 #include <QSet>
 #include <QToolTip>
 #include <QtMath>
@@ -113,7 +115,31 @@ struct Part {
     QList<Face> faces;
     QVector3D pivot;
     QVector3D center;
+    // cosmetics move on top of the body part they're worn on
+    CosmeticMesh::Anim anim = CosmeticMesh::Anim::None;
+    float animSign = 1;
+    QVector3D animPivot;
 };
+
+void addCosmetics(QList<Part>& parts, const LobbyScene::Member& m)
+{
+    for (const auto& piece : CosmeticMesh::build(m.cape, QImage(), m.head, m.back)) {
+        Part p{ piece.onHead ? PartKind::Head : PartKind::Body, {}, QVector3D(0, 24, 0), piece.center };
+        for (const auto& q : piece.quads) {
+            Face f;
+            for (int i = 0; i < 4; i++)
+                f.c[i] = q.c[i];
+            f.shades.reserve(kShades);
+            for (int i = 0; i < kShades; i++)
+                f.shades.append(shaded(q.texture, kShadeMin + (1.0f - kShadeMin) * i / (kShades - 1)));
+            p.faces.append(f);
+        }
+        p.anim = piece.anim;
+        p.animSign = piece.animSign;
+        p.animPivot = piece.animPivot;
+        parts.append(p);
+    }
+}
 
 void addBox(Part& part, const QImage& skin, int u, int v, int w, int h, int d, QVector3D mn, QVector3D mx, bool overlay, bool mirror)
 {
@@ -237,6 +263,7 @@ struct LobbyScene::Actor {
     qint64 skinKey = 0;
     QImage skinImage;
     bool slim = false;
+    QString cosmeticsKey;
     QList<Part> parts;
 
     QVector3D pos, vel, slot, exit;
@@ -404,11 +431,15 @@ void LobbyScene::setMembers(const QList<Member>& members)
         }
         actor->member = m;
         const qint64 key = m.skin.cacheKey();
-        if (fresh || m.slim != actor->slim || (key != actor->skinKey && m.skin != actor->skinImage)) {
+        const QString cosmetics = m.cape + "|" + m.head + "|" + m.back;
+        if (fresh || m.slim != actor->slim || cosmetics != actor->cosmeticsKey || (key != actor->skinKey && m.skin != actor->skinImage)) {
             actor->skinImage = m.skin;
             actor->skinKey = key;
             actor->slim = m.slim;
+            actor->cosmeticsKey = cosmetics;
             actor->parts = buildMesh(m.skin, m.slim);
+            if (!actor->parts.isEmpty())
+                addCosmetics(actor->parts, m);
         }
         if (fresh && m_initialised && !m.me) {
             actor->waveOnArrival = true;
@@ -1098,6 +1129,23 @@ void LobbyScene::paintEvent(QPaintEvent*)
                     local.translate(-part.pivot);
                     break;
                 }
+            }
+            if (part.anim != CosmeticMesh::Anim::None) {
+                const float walk = a.mode == Actor::Mode::Walk || a.mode == Actor::Mode::Leave
+                                       ? qBound(0.0f, QVector2D(a.vel.x(), a.vel.z()).length() / kWalkSpeed, 1.0f)
+                                       : 0.0f;
+                const float deg = CosmeticMesh::angle(part.anim, part.animSign, m_time + a.personal, walk);
+                local.translate(part.animPivot);
+                if (part.anim == CosmeticMesh::Anim::Cape) {
+                    // a cape hangs straight down, whichever way the body is tipped, and lags behind a swing
+                    local.rotate(qMax(3.0f, deg - a.lean.x), 1, 0, 0);
+                } else if (part.anim == CosmeticMesh::Anim::Halo) {
+                    local.translate(0, 0.6f * qSin((m_time + a.personal) * 1.6f), 0);
+                    local.rotate(deg, 0, 1, 0);
+                } else {
+                    local.rotate(deg, 0, 1, 0);
+                }
+                local.translate(-part.animPivot);
             }
             const QMatrix4x4 world = model * local;
             const QMatrix4x4 cam = view * world;

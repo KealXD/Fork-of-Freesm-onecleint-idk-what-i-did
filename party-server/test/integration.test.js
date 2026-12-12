@@ -302,3 +302,49 @@ test('cosmetics: players save their own picks, anyone can look them up by accoun
     res = await api(null, 'GET', `/v1/cosmetics?uuids=${Array.from({ length: 65 }, (_, i) => i.toString(16).padStart(32, '0')).join(',')}`);
     assert.equal(res.status, 400);
 });
+
+// a minimal valid PNG header of the given size (the server only reads the signature and IHDR)
+function pngHeader(w, h) {
+    const b = Buffer.alloc(64);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
+    b.writeUInt32BE(13, 8);
+    b.write('IHDR', 12, 'latin1');
+    b.writeUInt32BE(w, 16);
+    b.writeUInt32BE(h, 20);
+    b[24] = 8;
+    b[25] = 6;
+    return b;
+}
+
+test('custom capes: upload, wear, anyone can download; bad images are refused', async () => {
+    const r = await api(null, 'POST', '/v1/auth/offline', { username: 'Painter' });
+    const token = r.body.token;
+    const upload = (bytes) =>
+        fetch(`${BASE}/v1/cosmetics/capes`, { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'image/png' }, body: bytes });
+
+    let res = await upload(pngHeader(64, 32));
+    assert.equal(res.status, 200);
+    const { id } = await res.json();
+    assert.match(id, /^c_[0-9a-f]{24}$/);
+    // same picture, same id
+    assert.equal((await (await upload(pngHeader(64, 32))).json()).id, id);
+
+    assert.equal((await upload(pngHeader(64, 64))).status, 400);
+    assert.equal((await upload(Buffer.from('not a png at all, just some text here....'))).status, 400);
+    assert.equal((await upload(Buffer.alloc(20000, 1))).status, 413);
+
+    let w = await api(token, 'PUT', '/v1/cosmetics/me', { cape: id, head: 'crown' });
+    assert.equal(w.status, 200);
+    assert.deepEqual(w.body.cosmetics, { cape: id, head: 'crown' });
+    w = await api(token, 'PUT', '/v1/cosmetics/me', { cape: 'c_000000000000000000000000' });
+    assert.equal(w.status, 400);
+
+    const img = await fetch(`${BASE}/v1/cosmetics/capes/${id}.png`);
+    assert.equal(img.status, 200);
+    assert.equal(img.headers.get('content-type'), 'image/png');
+    assert.deepEqual(Buffer.from(await img.arrayBuffer()), pngHeader(64, 32));
+    assert.equal((await fetch(`${BASE}/v1/cosmetics/capes/c_000000000000000000000000.png`)).status, 404);
+
+    // the removed capes are refused now
+    assert.equal((await api(token, 'PUT', '/v1/cosmetics/me', { cape: 'galaxy' })).status, 400);
+});

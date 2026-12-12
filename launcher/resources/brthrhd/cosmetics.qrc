@@ -14,11 +14,9 @@
         <file alias="textures/back/butterfly_wings.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/back/butterfly_wings.png</file>
         <file alias="textures/back/demon_wings.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/back/demon_wings.png</file>
         <file alias="textures/cape/aurora.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/aurora.png</file>
-        <file alias="textures/cape/brthrhd.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/brthrhd.png</file>
         <file alias="textures/cape/checker.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/checker.png</file>
         <file alias="textures/cape/ember.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/ember.png</file>
         <file alias="textures/cape/forest.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/forest.png</file>
-        <file alias="textures/cape/galaxy.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/galaxy.png</file>
         <file alias="textures/cape/ocean.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/ocean.png</file>
         <file alias="textures/cape/platinum.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/platinum.png</file>
         <file alias="textures/cape/sakura.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/sakura.png</file>

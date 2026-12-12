@@ -35,11 +35,15 @@ const SWEEP_EVERY = 60 * 1000;
 const MAX_FRIENDS = 200;
 // BRTHRHD Cosmetics catalogue (the art ships in the cosmetics mod); anything else is refused
 export const COSMETICS = {
-    cape: new Set(['brthrhd', 'tungsten', 'platinum', 'ember', 'aurora', 'galaxy', 'sakura', 'ocean', 'forest', 'void', 'sunset', 'checker']),
+    cape: new Set(['tungsten', 'platinum', 'ember', 'aurora', 'sakura', 'ocean', 'forest', 'void', 'sunset', 'checker']),
     head: new Set(['tophat', 'crown', 'halo', 'cat_ears', 'horns', 'party_hat', 'headphones']),
     back: new Set(['angel_wings', 'demon_wings', 'butterfly_wings', 'backpack']),
 };
 const MAX_COSMETIC_LOOKUP = 64;
+// capes players draw in the launcher: id = "c_" + the start of the PNG's SHA-256
+const CUSTOM_CAPE_ID = /^c_[0-9a-f]{24}$/;
+const MAX_CAPE_BYTES = 16384;
+const MAX_CAPES_PER_PLAYER = 10;
 const LOCATION_KINDS = new Set(['launcher', 'menu', 'launching', 'singleplayer', 'server', 'hosted_world']);
 
 class ApiError extends Error {
@@ -106,6 +110,8 @@ export class Hub extends DurableObject {
                 recipient TEXT NOT NULL, status TEXT NOT NULL, created INTEGER, expires INTEGER);
             CREATE INDEX IF NOT EXISTS party_invites_recipient ON party_invites(recipient);
             CREATE TABLE IF NOT EXISTS cosmetics(uuid TEXT PRIMARY KEY, player TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER);
+            CREATE TABLE IF NOT EXISTS custom_capes(id TEXT PRIMARY KEY, owner TEXT NOT NULL, png BLOB NOT NULL, created INTEGER);
+            CREATE INDEX IF NOT EXISTS custom_capes_owner ON custom_capes(owner);
         `);
     }
 
@@ -650,7 +656,8 @@ export class Hub extends DurableObject {
         for (const slot of Object.keys(COSMETICS)) {
             const v = b[slot];
             if (v === undefined || v === null || v === '') continue;
-            if (typeof v !== 'string' || !COSMETICS[slot].has(v)) {
+            const custom = slot === 'cape' && typeof v === 'string' && CUSTOM_CAPE_ID.test(v) && this.row('SELECT id FROM custom_capes WHERE id = ?', v);
+            if (!custom && (typeof v !== 'string' || !COSMETICS[slot].has(v))) {
                 throw new ApiError(400, 'unknown_cosmetic', `Unknown ${slot} cosmetic.`);
             }
             data[slot] = v;
@@ -668,6 +675,47 @@ export class Hub extends DurableObject {
             );
         }
         return data;
+    }
+
+    /** A cape drawn in the launcher: PNG, twice as wide as tall (64x32 up to 512x256). */
+    async uploadCape(me, request) {
+        const p = this.player(me);
+        if (!p || (!p.verified && !this.allowOffline)) {
+            throw new ApiError(403, 'not_verified', 'Sign in with a Microsoft or Ely.by account to share your own cape.');
+        }
+        const buf = new Uint8Array(await request.arrayBuffer());
+        if (buf.length > MAX_CAPE_BYTES) throw new ApiError(413, 'too_large', 'That cape image is too big.');
+        const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+        if (buf.length < 33 || png.some((b, i) => buf[i] !== b) || String.fromCharCode(...buf.slice(12, 16)) !== 'IHDR') {
+            throw new ApiError(400, 'bad_image', 'A cape has to be a PNG image.');
+        }
+        const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+        const w = view.getUint32(16);
+        const h = view.getUint32(20);
+        if (w !== h * 2 || w < 64 || w > 512) {
+            throw new ApiError(400, 'bad_size', 'A cape image has to be twice as wide as it is tall (64x32 up to 512x256).');
+        }
+        const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        const id = 'c_' + hash.slice(0, 24);
+        if (!this.row('SELECT id FROM custom_capes WHERE id = ?', id)) {
+            // keep each player's newest few; the one being worn is never dropped
+            const worn = this.cosmeticsOf(me).cape || '';
+            const mine = this.rows('SELECT id FROM custom_capes WHERE owner = ? ORDER BY created DESC', me);
+            for (const r of mine.slice(MAX_CAPES_PER_PLAYER - 1)) {
+                if (r.id !== worn) this.sql.exec('DELETE FROM custom_capes WHERE id = ?', r.id);
+            }
+            this.sql.exec('INSERT INTO custom_capes(id, owner, png, created) VALUES (?, ?, ?, ?)', id, me, buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), Date.now());
+        }
+        return { id };
+    }
+
+    capeImage(id) {
+        const row = CUSTOM_CAPE_ID.test(id) ? this.row('SELECT png FROM custom_capes WHERE id = ?', id) : null;
+        if (!row) return new Response('Not found', { status: 404 });
+        return new Response(row.png, {
+            status: 200,
+            headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=31536000, immutable' },
+        });
     }
 
     lookupCosmetics(list) {
@@ -828,8 +876,17 @@ export class Hub extends DurableObject {
         if (method === 'GET' && path === '/v1/cosmetics') {
             return this.lookupCosmetics(url.searchParams.get('uuids') || '');
         }
+        const capeImage = method === 'GET' && path.match(/^\/v1\/cosmetics\/capes\/([a-z0-9_]+)\.png$/);
+        if (capeImage) {
+            return this.capeImage(capeImage[1]);
+        }
 
         const me = await this.authenticate(request);
+
+        // ---- your own cape image (raw PNG, before the JSON body is read)
+        if (method === 'PUT' && path === '/v1/cosmetics/capes') {
+            return json(200, await this.uploadCape(me, request));
+        }
 
         // ---- live events
         if (path === '/v1/ws') {

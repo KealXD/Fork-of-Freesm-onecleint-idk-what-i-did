@@ -3,6 +3,12 @@
   "minVersion": "0.8",
   "package": "net.brthrhd.cosmetics.client.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["AvatarRendererMixin", "AvatarRenderStateMixin"],
-  "injectors": { "defaultRequire": 1 }
+  "client": [
+    "AvatarRendererMixin",
+    "AvatarRenderStateMixin",
+    "LocalPlayerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

@@ -30,6 +30,7 @@ class BaseInstance;
 class PartyClient;
 class PlayerModelWidget;
 class QCheckBox;
+class QGridLayout;
 class QLabel;
 class QPushButton;
 class QToolButton;
@@ -52,6 +53,8 @@ class CosmeticsPage : public QWidget {
 
    signals:
     void extrasRequested();
+    /** You picked something else to wear. */
+    void selectionChanged();
 
    private:
     void pick(Cosmetics::Slot slot, const QString& id);
@@ -59,6 +62,10 @@ class CosmeticsPage : public QWidget {
     void updatePreview();
     void updateStatus();
     void renderIcons();
+    void buildGrid(Cosmetics::Slot slot);
+    void editCape(const QString& id);
+    void deleteCape(const QString& id);
+    QString gameStatusText() const;
 
     PartyClient* m_party;
     LobbyStyle m_style;
@@ -73,6 +80,9 @@ class CosmeticsPage : public QWidget {
     QCheckBox* m_showOthers = nullptr;
     QLabel* m_sync = nullptr;
     QLabel* m_instanceNote = nullptr;
+    QLabel* m_gameStatus = nullptr;
+    QWidget* m_tileHost = nullptr;
+    QHash<int, QGridLayout*> m_grids;
     QPushButton* m_extras = nullptr;
     struct Tile {
         Cosmetics::Slot slot;

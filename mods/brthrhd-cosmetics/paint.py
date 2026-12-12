@@ -122,16 +122,6 @@ def paint_wearable(kind, key, spec):
 def cape_pixel(key, x, y, rng, W=10, H=16):
     """Colour of the cape's outer face at (x, y), 0..W-1, 0..H-1 (y=0 is the shoulders)."""
     tx, ty = x / (W - 1), y / (H - 1)
-    if key == "brthrhd":
-        base = mix(rgb("#3b1f8a"), rgb("#8a5cff"), ty)
-        if (x + y) % 6 in (0, 1):
-            base = mix(base, rgb("#c7b0ff"), 0.45)
-        # a pixel "B" monogram
-        B = ["111.", "1..1", "111.", "1..1", "111."]
-        bx, by = x - 3, y - 5
-        if 0 <= by < 5 and 0 <= bx < 4 and B[by][bx] == "1":
-            base = (255, 255, 255)
-        return base
     if key == "tungsten":
         base = mix(rgb("#16274f"), rgb("#4d79c7"), 0.5 + 0.5 * math.sin(tx * 3 + ty * 5))
         # a little cube
@@ -156,11 +146,6 @@ def cape_pixel(key, x, y, rng, W=10, H=16):
     if key == "aurora":
         w = 0.5 + 0.5 * math.sin(tx * 4 + ty * 6)
         base = mix(rgb("#0b1530"), mix(rgb("#2fd2a8"), rgb("#9a5cff"), ty), 0.35 + 0.65 * w * (1 - abs(ty - 0.4)))
-        return base
-    if key == "galaxy":
-        base = mix(rgb("#0d0620"), rgb("#3d1a6e"), 0.5 + 0.5 * math.sin(tx * 2.5 - ty * 3.5))
-        if rng.random() < 0.08:
-            base = rgb("#ffffff") if rng.random() < 0.6 else rgb("#9fd3ff")
         return base
     if key == "sakura":
         base = mix(rgb("#ffe3ee"), rgb("#ff9ac8"), ty)

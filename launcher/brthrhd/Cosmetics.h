@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <QImage>
 #include <QJsonObject>
 #include <QList>
 #include <QString>
@@ -55,6 +56,21 @@ void setCurrent(const Selection& selection);
 bool inGameEnabled();
 
 /** The mod jar for this Minecraft version (a resource path), or empty when the version isn't supported. */
+// capes players draw themselves: id "c_" + the start of the PNG's SHA-256, stored in <data>/cosmetics/capes
+bool isCustomCape(const QString& id);
+QStringList customCapes();  // newest first
+QString customCapeFile(const QString& id);
+/** Saves the image as a cape (64x32, or any 2:1 size up to 512x256) and returns its id, or "" on failure. */
+QString saveCustomCape(const QImage& image);
+void deleteCustomCape(const QString& id);
+/** The cape's texture for previews: a resource for catalogue capes, a file for drawn ones. */
+QString capeTexturePath(const QString& id);
+/** Keeps another player's drawn cape (as the server sent it) so the lobby can show it. */
+bool saveRemoteCape(const QString& id, const QByteArray& png);
+
+/** What the mod reported about the last game in this instance (config/brthrhd-cosmetics-status.json), or {}. */
+QJsonObject lastGameStatus(MinecraftInstance* instance);
+
 QString modJarFor(const QString& mcVersion);
 QString supportedVersionsText();
 

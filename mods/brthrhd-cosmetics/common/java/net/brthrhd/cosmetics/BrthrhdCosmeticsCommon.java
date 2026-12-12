@@ -13,16 +13,24 @@ public final class BrthrhdCosmeticsCommon {
     private BrthrhdCosmeticsCommon() {}
 
     public static void init(Path configDir) {
+        Status.init(configDir);
         store = new CosmeticsStore(configDir.resolve("brthrhd-cosmetics.json"));
         LOG.info("BRTHRHD Cosmetics ready");
     }
 
     private static volatile boolean reported;
+    /** Set by the game-version code: shows a line in chat (render thread). */
+    public static volatile java.util.function.Consumer<String> chat = s -> {};
 
     /** Something went wrong while drawing cosmetics: log it once, the game carries on without them for that player. */
     public static void failedOnce(Throwable t) {
         if (reported) return;
         reported = true;
+        Status.error(t);
+        try {
+            chat.accept("[BRTHRHD] Cosmetics couldn't be drawn (" + t.getClass().getSimpleName() + "). Details are in the launcher's Cosmetics tab.");
+        } catch (Throwable ignored) {
+        }
         LOG.error("BRTHRHD Cosmetics hit a problem and skips cosmetics where it happens (reported once)", t);
     }
 

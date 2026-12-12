@@ -35,15 +35,36 @@ final class ModTextures {
                 BrthrhdCosmeticsCommon.LOG.warn("BRTHRHD Cosmetics: missing texture {}", file);
                 return;
             }
-            NativeImage image = NativeImage.read(in);
-            TextureManager manager = Minecraft.getInstance().getTextureManager();
-            if (hasProviders()) {
-                Providers.register(manager, path, image);
-            } else {
-                registerDynamic(manager, path, image);
-            }
+            register(path, NativeImage.read(in));
         } catch (Throwable e) {
             BrthrhdCosmeticsCommon.LOG.warn("BRTHRHD Cosmetics: couldn't load texture {}: {}", file, e.toString());
+        }
+    }
+
+    /** A cape someone drew (PNG bytes). Render thread. False if the image isn't usable as a cape. */
+    static boolean ensureCape(Identifier path, byte[] png) {
+        if (DONE.contains(path)) return true;
+        try {
+            NativeImage image = NativeImage.read(new java.io.ByteArrayInputStream(png));
+            if (image.getWidth() != image.getHeight() * 2 || image.getWidth() < 64 || image.getWidth() > 1024) {
+                image.close();
+                return false;
+            }
+            DONE.add(path);
+            register(path, image);
+            return true;
+        } catch (Throwable e) {
+            BrthrhdCosmeticsCommon.LOG.warn("BRTHRHD Cosmetics: couldn't load cape {}: {}", path, e.toString());
+            return false;
+        }
+    }
+
+    private static void register(Identifier path, NativeImage image) throws Exception {
+        TextureManager manager = Minecraft.getInstance().getTextureManager();
+        if (hasProviders()) {
+            Providers.register(manager, path, image);
+        } else {
+            registerDynamic(manager, path, image);
         }
     }
 

@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.brthrhd.cosmetics.BrthrhdCosmeticsCommon;
+import net.brthrhd.cosmetics.CustomCapes;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
@@ -52,11 +53,37 @@ public final class Wearables {
         return w;
     }
 
+    private static final Map<String, ClientAsset.Texture> CUSTOM = new HashMap<>();
+    private static final Map<String, String> NAMES = new HashMap<>();
+
+    /** "Crown", "Ember cape"... for the in-game notice. */
+    public static String name(String kind, String id) {
+        load();
+        if (kind.equals("cape") && CustomCapes.isCustom(id)) return "your own cape";
+        return NAMES.getOrDefault(kind + ":" + id, id);
+    }
+
     public static ClientAsset.Texture cape(String id) {
         load();
+        if (CustomCapes.isCustom(id)) return customCape(id);
         ClientAsset.Texture t = CAPES.get(id);
         if (t != null) ModTextures.ensure(t.texturePath());
         return t;
+    }
+
+    private static ClientAsset.Texture customCape(String id) {
+        ClientAsset.Texture t = CUSTOM.get(id);
+        if (t != null) return t;
+        CustomCapes capes = BrthrhdCosmeticsCommon.store().capes();
+        byte[] png = capes.get(id);
+        if (png == null) return null;
+        ClientAsset.ResourceTexture tex = new ClientAsset.ResourceTexture(Identifier.fromNamespaceAndPath(BrthrhdCosmeticsCommon.MOD_ID, "cape/" + id));
+        if (!ModTextures.ensureCape(tex.texturePath(), png)) {
+            capes.reject(id);
+            return null;
+        }
+        CUSTOM.put(id, tex);
+        return tex;
     }
 
     private static synchronized void load() {
@@ -65,8 +92,13 @@ public final class Wearables {
         try (InputStream in = Wearables.class.getResourceAsStream("/assets/brthrhd_cosmetics/wearables.json")) {
             JsonObject spec = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
             for (String id : spec.getAsJsonObject("capes").keySet()) {
+                NAMES.put("cape:" + id, spec.getAsJsonObject("capes").get(id).getAsString() + " cape");
                 CAPES.put(id, new ClientAsset.ResourceTexture(Identifier.fromNamespaceAndPath(BrthrhdCosmeticsCommon.MOD_ID, "cape/" + id)));
             }
+            for (String g : new String[] { "head", "back" })
+                for (Map.Entry<String, JsonElement> e : spec.getAsJsonObject(g).entrySet())
+                    if (e.getValue().isJsonObject() && e.getValue().getAsJsonObject().has("name"))
+                        NAMES.put(g + ":" + e.getKey(), e.getValue().getAsJsonObject().get("name").getAsString());
             build(spec.getAsJsonObject("head"), "head", HEAD);
             build(spec.getAsJsonObject("back"), "body", BACK);
         } catch (Exception e) {

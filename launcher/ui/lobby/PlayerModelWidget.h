@@ -24,6 +24,8 @@
 #include <QVector3D>
 #include <QWidget>
 
+#include "ui/lobby/CosmeticMesh.h"
+
 /**
  * A small software 3D renderer for a Minecraft-style player skin.
  * Unlike an OpenGL window it is transparent, so it sits directly on the lobby background.
@@ -37,6 +39,8 @@ class PlayerModelWidget : public QWidget {
     void setSkin(const QImage& skin, bool slim);
     /** BRTHRHD Cosmetics shown on the model (catalogue ids, empty for none). */
     void setCosmetics(const QString& cape, const QString& head, const QString& back);
+    /** Shows this picture as the cape instead (the cape editor's live preview); a null image goes back to normal. */
+    void setCapeImage(const QImage& texture);
     void setAnimated(bool animated);
     void setShadowColor(const QColor& color);
     /** Fixed camera, e.g. for icons: yaw/pitch in degrees; zoom > 1 and a model-space height (0 = feet, 32 = top of
@@ -67,8 +71,8 @@ class PlayerModelWidget : public QWidget {
         float swing = 0;   // degrees of idle swing (around X)
         float spread = 0;  // degrees outward (around Z)
         float phase = 0;
-        // cosmetics: 1 = wing flap, 2 = butterfly flutter, 3 = halo spin; animSign picks the side
-        int anim = 0;
+        // cosmetics; animSign picks the side
+        CosmeticMesh::Anim anim = CosmeticMesh::Anim::None;
         float animSign = 1;
         QVector3D animPivot;
     };
@@ -77,11 +81,11 @@ class PlayerModelWidget : public QWidget {
     void addBox(Part& part, const QImage& skin, int u, int v, int w, int h, int d, QVector3D min, QVector3D max, bool overlay, bool mirror);
     void updateTimer();
     void addCosmetics();
-    void addWearable(const QString& kind, const QString& id);
 
     QImage m_skin;
     bool m_slim = false;
     QString m_cape, m_head, m_back;
+    QImage m_capeImage;
     bool m_animated = true;
     QColor m_shadow = QColor(0, 0, 0, 90);
     QList<Part> m_parts;

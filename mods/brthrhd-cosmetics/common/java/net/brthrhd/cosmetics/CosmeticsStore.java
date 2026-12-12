@@ -34,10 +34,21 @@ public final class CosmeticsStore {
     private final HttpClient http = HttpClient.newBuilder().proxy(java.net.ProxySelector.getDefault()).connectTimeout(Duration.ofSeconds(8)).build();
     private volatile UUID selfId;
     private volatile long backoffUntil;
+    private final CustomCapes capes = new CustomCapes();
+
+    public CustomCapes capes() {
+        return capes;
+    }
+
+    /** Whether you'd see this player's cosmetics at all (for the in-game notice). */
+    public Selection self() {
+        return config.enabled ? config.self : Selection.NONE;
+    }
 
     CosmeticsStore(Path configFile) {
         config = new CosmeticsConfig(configFile);
         config.reload();
+        if (config.selfCapePng != null) capes.putLocal(config.self.cape(), config.selfCapePng);
         Thread t = new Thread(this::run, "BRTHRHD Cosmetics");
         t.setDaemon(true);
         t.setPriority(Thread.MIN_PRIORITY);
@@ -68,8 +79,13 @@ public final class CosmeticsStore {
                 long now = System.currentTimeMillis();
                 if (now - lastConfig > 2000) {
                     lastConfig = now;
-                    if (config.reload()) cache.clear();
+                    if (config.reload()) {
+                        cache.clear();
+                        if (config.selfCapePng != null) capes.putLocal(config.self.cape(), config.selfCapePng);
+                    }
+                    Status.writeIfDirty();
                 }
+                if (config.enabled) capes.fetchWanted(http, config.server);
                 if (wanted.isEmpty() || now < backoffUntil || !config.enabled || !config.showOthers) continue;
                 List<UUID> batch = new ArrayList<>();
                 for (UUID id : wanted) {
@@ -103,6 +119,7 @@ public final class CosmeticsStore {
                                   .build();
             HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
             if (res.statusCode() != 200) throw new IllegalStateException("HTTP " + res.statusCode());
+            Status.server(true, "");
             JsonObject all = JsonParser.parseString(res.body()).getAsJsonObject().getAsJsonObject("cosmetics");
             for (UUID id : batch) {
                 JsonElement el = all == null ? null : all.get(id.toString().replace("-", ""));
@@ -113,6 +130,7 @@ public final class CosmeticsStore {
             // keep whatever we had, try again in a minute
             for (UUID id : batch) cache.compute(id, (k, old) -> new Entry(old == null ? Selection.NONE : old.selection, now - FRESH_MS + RETRY_MS));
             backoffUntil = now + 30_000;
+            Status.server(false, e.toString());
             BrthrhdCosmeticsCommon.LOG.debug("BRTHRHD Cosmetics: lookup failed: {}", e.toString());
         }
     }

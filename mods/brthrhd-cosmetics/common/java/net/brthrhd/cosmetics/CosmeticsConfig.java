@@ -19,6 +19,8 @@ final class CosmeticsConfig {
     volatile boolean showOthers = true;
     volatile String server = DEFAULT_SERVER;
     volatile Selection self = Selection.NONE;
+    /** Your own drawn cape, read from the file the launcher names ("self_cape_file"). */
+    volatile byte[] selfCapePng;
 
     private final Path file;
     private long lastModified = -1;
@@ -41,6 +43,11 @@ final class CosmeticsConfig {
             server = s.startsWith("https://") || s.startsWith("http://127.0.0.1") || s.startsWith("http://localhost") ? s.replaceAll("/+$", "")
                                                                                                                        : DEFAULT_SERVER;
             self = o.has("self") && o.get("self").isJsonObject() ? Selection.fromJson(o.getAsJsonObject("self")) : Selection.NONE;
+            selfCapePng = null;
+            if (CustomCapes.isCustom(self.cape()) && o.has("self_cape_file")) {
+                Path png = Path.of(o.get("self_cape_file").getAsString());
+                if (Files.isRegularFile(png) && Files.size(png) <= CustomCapes.MAX_BYTES) selfCapePng = Files.readAllBytes(png);
+            }
             return true;
         } catch (Exception e) {
             BrthrhdCosmeticsCommon.LOG.warn("BRTHRHD Cosmetics: couldn't read {}: {}", file, e.toString());

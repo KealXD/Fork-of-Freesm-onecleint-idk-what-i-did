@@ -3,6 +3,7 @@ package net.brthrhd.cosmetics.client.mixin;
 
 import net.brthrhd.cosmetics.BrthrhdCosmeticsCommon;
 import net.brthrhd.cosmetics.Selection;
+import net.brthrhd.cosmetics.Status;
 import net.brthrhd.cosmetics.client.CosmeticsHolder;
 import net.brthrhd.cosmetics.client.CosmeticsLayer;
 import net.brthrhd.cosmetics.client.Wearables;
@@ -50,6 +51,7 @@ public abstract class AvatarRendererMixin extends LivingEntityRenderer<Avatar, A
             sel = BrthrhdCosmeticsCommon.store().get(player.getUUID());
         }
         ((CosmeticsHolder) state).brthrhd$setCosmetics(sel);
+        if (entity instanceof LocalPlayer && !sel.isEmpty()) Status.selfDrawn(sel);
         if (!sel.cape().isEmpty()) {
             ClientAsset.Texture cape = Wearables.cape(sel.cape());
             if (cape != null) {

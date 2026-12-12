@@ -125,6 +125,16 @@ editions.
   verified Microsoft or Ely.by sign-in, because in game players are known by their account UUID. The
   mod looks players up with `GET /v1/cosmetics?uuids=…` (public, at most 64 per request).
 - The mod is client-only and needs neither Fabric API nor anything on the server.
+- **Draw a cape**: the "+ Draw a cape" tile opens a pixel editor for the cape's outside and inside
+  (pencil, fill, colour picker, undo) with a live preview, or imports a picture. A full cape texture
+  (twice as wide as tall, 64–512 px wide) is used as it is; any other picture becomes the outside. Drawn
+  capes are kept in `<data>/cosmetics/capes/c_<hash>.png`; right-click one to edit or delete it. While
+  you wear one, the launcher uploads it with `PUT /v1/cosmetics/capes` (raw PNG, at most 16 KB, 2:1,
+  10 per player) and everyone fetches it from `GET /v1/cosmetics/capes/<id>.png`.
+- The lobby stage shows what you and your party members wear.
+- In game the mod says in chat what you're wearing when you join, and writes
+  `config/brthrhd-cosmetics-status.json`. The Cosmetics tab shows it as "Last game: …", including any
+  error, so it's clear whether the mod ran and drew your cosmetics.
 
 **Extras…** (on the Cosmetics tab) adds open-source mods to the selected instance from Modrinth, matched
 to its version and loader: Emotecraft (emote wheel) and Polyfrost's GPL mods (Chatting, VanillaHUD,

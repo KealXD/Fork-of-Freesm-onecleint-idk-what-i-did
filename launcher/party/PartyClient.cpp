@@ -22,6 +22,9 @@
 #include "PartyClient.h"
 
 #include <QJsonArray>
+#include <QFile>
+#include <QFileInfo>
+#include <QDateTime>
 #include <QJsonDocument>
 #include <QNetworkAccessManager>
 #include <QNetworkInterface>
@@ -778,7 +781,84 @@ void PartyClient::pushCosmetics()
     // in game players are known by their account UUID, which only a verified sign-in proves
     if (!isConnected() || (!m_me.verified && !m_allowOffline))
         return;
-    call("PUT", "/v1/cosmetics/me", Cosmetics::current().toJson(), true, [](bool, const QJsonObject&, const QString&) {});
+    const auto sel = Cosmetics::current();
+    auto save = [this, sel] { call("PUT", "/v1/cosmetics/me", sel.toJson(), true, [](bool, const QJsonObject&, const QString&) {}); };
+    if (!Cosmetics::isCustomCape(sel.cape) || m_uploadedCapes.contains(sel.cape)) {
+        save();
+        return;
+    }
+    // a drawn cape: the server needs the picture before anyone can wear it
+    QFile f(Cosmetics::customCapeFile(sel.cape));
+    if (!f.open(QIODevice::ReadOnly))
+        return;
+    auto request = makeRequest("/v1/cosmetics/capes", true);
+    request.setTransferTimeout(20000);
+    request.setHeader(QNetworkRequest::ContentTypeHeader, "image/png");
+    auto reply = APPLICATION->network()->sendCustomRequest(request, "PUT", f.readAll());
+    connect(reply, &QNetworkReply::finished, this, [this, reply, id = sel.cape, save] {
+        reply->deleteLater();
+        const auto obj = QJsonDocument::fromJson(reply->readAll()).object();
+        if (reply->error() != QNetworkReply::NoError || obj.value("id").toString() != id) {
+            qWarning() << "Couldn't upload cape" << id << reply->errorString() << obj.value("message").toString();
+            return;
+        }
+        m_uploadedCapes.insert(id);
+        save();
+    });
+}
+
+Cosmetics::Selection PartyClient::memberCosmetics(const QString& uuidIn)
+{
+    const QString uuid = QString(uuidIn).remove('-').toLower();
+    if (uuid.size() != 32 || m_base.isEmpty())
+        return {};
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (now - m_memberCosmeticsAsked.value(uuid, 0) > 60000 && !m_memberCosmeticsWanted.contains(uuid)) {
+        m_memberCosmeticsAsked.insert(uuid, now);
+        m_memberCosmeticsWanted << uuid;
+        if (m_memberCosmeticsWanted.size() == 1)
+            QTimer::singleShot(200, this, &PartyClient::fetchMemberCosmetics);
+    }
+    return m_memberCosmetics.value(uuid);
+}
+
+void PartyClient::fetchMemberCosmetics()
+{
+    const QStringList uuids = m_memberCosmeticsWanted.mid(0, 50);
+    m_memberCosmeticsWanted.clear();
+    if (uuids.isEmpty())
+        return;
+    auto request = makeRequest("/v1/cosmetics?uuids=" + uuids.join(','), false);
+    request.setTransferTimeout(20000);
+    auto reply = APPLICATION->network()->get(request);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, uuids] {
+        reply->deleteLater();
+        if (reply->error() != QNetworkReply::NoError)
+            return;
+        const auto all = QJsonDocument::fromJson(reply->readAll()).object().value("cosmetics").toObject();
+        bool changed = false;
+        for (const auto& uuid : uuids) {
+            const auto o = all.value(uuid).toObject();
+            Cosmetics::Selection sel{ o.value("cape").toString(), o.value("head").toString(), o.value("back").toString() };
+            // someone's drawn cape: fetch the picture once
+            if (Cosmetics::isCustomCape(sel.cape) && !QFileInfo::exists(Cosmetics::capeTexturePath(sel.cape))) {
+                const QString id = sel.cape;
+                auto get = APPLICATION->network()->get(makeRequest("/v1/cosmetics/capes/" + id + ".png", false));
+                connect(get, &QNetworkReply::finished, this, [this, get, id] {
+                    get->deleteLater();
+                    const QByteArray png = get->readAll();
+                    if (get->error() == QNetworkReply::NoError && Cosmetics::saveRemoteCape(id, png))
+                        emit memberCosmeticsChanged();
+                });
+            }
+            if (!(m_memberCosmetics.value(uuid) == sel)) {
+                m_memberCosmetics.insert(uuid, sel);
+                changed = true;
+            }
+        }
+        if (changed)
+            emit memberCosmeticsChanged();
+    });
 }
 
 void PartyClient::onLanWorldOpened(const QString& instanceId, int port)
