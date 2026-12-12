@@ -1183,14 +1183,17 @@ void LobbyScene::paintEvent(QPaintEvent*)
     }
     std::sort(draws.begin(), draws.end(), [](const DrawActor& x, const DrawActor& y) { return x.depth > y.depth; });
 
-    // Someone being carried, thrown or knocked over past our edge would be clipped by it. Then the whole
+    // Someone being carried, thrown or knocked over past our edge, or wearing wings that reach past it, would be clipped by it. Then the whole
     // group (characters and name tags) is drawn on the window-wide overlay instead, in the same back-to-front
     // order, so they pass in front of the cards and panels and still overlap each other correctly.
     const QRectF inside = QRectF(rect()).adjusted(2, 2, -2, -2);
     bool lift = false;
     for (const auto& da : draws) {
         const Actor& a = *da.actor;
-        lift |= m_held == &a || ((a.thrown || a.topple != 0) && a.mode != Actor::Mode::Leave && !inside.contains(a.screenRect));
+        if (a.mode == Actor::Mode::Leave || inside.contains(a.screenRect))
+            lift |= m_held == &a;
+        else  // wings and hats can reach past the edge while the body is still on stage
+            lift |= m_held == &a || a.thrown || a.topple != 0 || inside.contains(project(view.map(a.model.map(QVector3D(0, 16, 0)))));
     }
     std::optional<QPainter> overlayPainter;
     if (lift) {
