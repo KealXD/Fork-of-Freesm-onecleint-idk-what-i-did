@@ -37,8 +37,8 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
         Selection sel = ((CosmeticsHolder) state).brthrhd$cosmetics();
         if (sel.isEmpty()) return;
         int overlay = LivingEntityRenderer.getOverlayCoords(state, 0.0F);
-        // a helmet or a carved pumpkin hides hats; an elytra hides wings
-        if (!sel.head().isEmpty() && state.headEquipment.isEmpty()) draw(Wearables.head(sel.head()), poseStack, collector, light, overlay, state);
+        // hats always show, even over a helmet; an elytra hides wings
+        if (!sel.head().isEmpty()) draw(Wearables.head(sel.head()), poseStack, collector, light, overlay, state);
         if (!sel.back().isEmpty() && !state.chestEquipment.is(Items.ELYTRA)) draw(Wearables.back(sel.back()), poseStack, collector, light, overlay, state);
     }
 
@@ -48,7 +48,8 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
 
     private static void draw(Wearables.Wearable w, PoseStack poseStack, SubmitNodeCollector collector, int light, int overlay, AvatarRenderState state) {
         if (w == null) return;
-        RenderType type = w.glow() ? RenderTypes.eyes(w.texture()) : RenderTypes.entityCutout(w.texture());
+        // glowing pieces are drawn solid at full brightness: the additive "eyes" type washes out on bright skies and shaders drop it
+        RenderType type = RenderTypes.entityCutout(w.texture());
         int l = w.glow() ? 0xF000F0 : light;
         if (shortSubmit == null) {
             try {
