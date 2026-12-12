@@ -122,14 +122,6 @@ void ProtocolBadge::paintCube(QPainter& p, QRectF area, QColor glow, double t, d
     halo.setColorAt(1, h);
     p.fillRect(area, halo);
 
-    // the seal floats behind the cube once engaged
-    if (engaged || m_state == State::Included) {
-        const auto seal = Platinum::emblem(int(size * 3.4), Platinum::Tier::Tungsten);
-        p.setOpacity(m_state == State::Included ? 0.25 : 0.55);
-        p.drawPixmap(QPointF(c.x() - seal.width() / 2.0, c.y() - seal.height() / 2.0), seal);
-        p.setOpacity(1);
-    }
-
     // rotating tungsten cube (orthographic projection)
     const double spin = (m_state == State::Granted && since < 1500) ? t / 160.0 : t / 1500.0;
     const double tilt = 0.52;
