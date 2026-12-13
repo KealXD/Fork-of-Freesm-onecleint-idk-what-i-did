@@ -1,0 +1,57 @@
+package org.polyfrost.oneconfig.internal.ui.components.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.polyfrost.design.ui.internal.components.Icon
+import org.polyfrost.design.ui.internal.themes.Accent
+import org.polyfrost.design.ui.internal.themes.LocalTheme
+import org.polyfrost.oneconfig.internal.ui.api.settings.InfoOptionData
+import org.polyfrost.oneconfig.internal.ui.components.Text
+
+@Composable
+fun InfoOption(data: InfoOptionData) {
+    val theme = LocalTheme.current
+    val (iconName, iconColor) = when (data.type) {
+        InfoOptionData.Type.Info -> "info" to Accent
+        InfoOptionData.Type.Success -> "check-circle" to theme.success
+        InfoOptionData.Type.Warning -> "alert-circle" to theme.warning
+        InfoOptionData.Type.Error -> "x-circle" to theme.error
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(iconName, color = iconColor, modifier = Modifier.size(24.dp))
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                data.heading,
+                theme.typography.titleSmall,
+                modifier = Modifier.fillMaxWidth(),
+                color = theme.textColor,
+                lineHeight = 19.sp,
+            )
+            data.body?.let {
+                Text(
+                    it,
+                    modifier = Modifier.fillMaxWidth(),
+                    color = theme.textColorSecondary,
+                    fontSize = theme.typography.label.fontSize,
+                    lineHeight = 16.sp,
+                )
+            }
+        }
+    }
+}

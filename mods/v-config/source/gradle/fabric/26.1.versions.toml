@@ -1,0 +1,14 @@
+[versions]
+modmenu = "18.0.0-beta.1"
+yacl = "3.9.0+26.1-fabric"
+
+vulkanmod = "0.6.8+26.1.2"
+
+[libraries]
+modmenu = { module = "com.terraformersmc:modmenu", version.ref = "modmenu"}
+yacl = { module = "dev.isxander:yet-another-config-lib", version.ref = "yacl" }
+
+vulkanmod = { module = "maven.modrinth:vulkanmod", version.ref = "vulkanmod" }
+
+[bundles]
+compat = ["modmenu", "yacl"]

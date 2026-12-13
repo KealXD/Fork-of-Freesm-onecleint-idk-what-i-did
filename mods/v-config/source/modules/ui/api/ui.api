@@ -1,0 +1,839 @@
+public abstract class org/polyfrost/oneconfig/api/ui/v1/ChangelogSource {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun installedVersion ()Ljava/lang/String;
+	public abstract fun load ()Ljava/util/concurrent/CompletableFuture;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/ChangelogSources {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/ChangelogSources;
+	public static final fun active ()Lorg/polyfrost/oneconfig/api/ui/v1/ChangelogSource;
+	public static final fun register (Lorg/polyfrost/oneconfig/api/ui/v1/ChangelogSource;)V
+	public static final fun unregister (Lorg/polyfrost/oneconfig/api/ui/v1/ChangelogSource;)Z
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/ui/v1/ExperimentalOneConfigUiApi : java/lang/annotation/Annotation {
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/HudEditorLauncherButton {
+	public static final field $stable I
+	public fun <init> (Lorg/polyfrost/oneconfig/api/ui/v1/HudEditorLauncherSlot;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public final fun getIcon ()Ljava/lang/String;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getOnClick ()Lkotlin/jvm/functions/Function0;
+	public final fun getSlot ()Lorg/polyfrost/oneconfig/api/ui/v1/HudEditorLauncherSlot;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/HudEditorLauncherButtons {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/HudEditorLauncherButtons;
+	public static final fun all ()Ljava/util/List;
+	public static final fun register (Lorg/polyfrost/oneconfig/api/ui/v1/HudEditorLauncherButton;)V
+	public static final fun unregister (Lorg/polyfrost/oneconfig/api/ui/v1/HudEditorLauncherButton;)Z
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/HudEditorLauncherSlot : java/lang/Enum {
+	public static final field End Lorg/polyfrost/oneconfig/api/ui/v1/HudEditorLauncherSlot;
+	public static final field Start Lorg/polyfrost/oneconfig/api/ui/v1/HudEditorLauncherSlot;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/ui/v1/HudEditorLauncherSlot;
+	public static fun values ()[Lorg/polyfrost/oneconfig/api/ui/v1/HudEditorLauncherSlot;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/IconSpec {
+	public static final field $stable I
+	public static final field Companion Lorg/polyfrost/oneconfig/api/ui/v1/IconSpec$Companion;
+	public fun <init> (Ljava/lang/String;III)V
+	public fun <init> (Ljava/lang/String;IIII)V
+	public fun <init> (Ljava/lang/String;IIIII)V
+	public fun <init> (Ljava/lang/String;IIIIII)V
+	public fun <init> (Ljava/lang/String;IIIIIIZ)V
+	public synthetic fun <init> (Ljava/lang/String;IIIIIIZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHeight ()I
+	public final fun getPath ()Ljava/lang/String;
+	public final fun getPixelated ()Z
+	public final fun getSheetHeight ()I
+	public final fun getSheetWidth ()I
+	public final fun getWidth ()I
+	public final fun getX ()I
+	public final fun getY ()I
+	public static final fun grid (Ljava/lang/String;III)Lorg/polyfrost/oneconfig/api/ui/v1/IconSpec;
+	public static final fun grid (Ljava/lang/String;IIII)Lorg/polyfrost/oneconfig/api/ui/v1/IconSpec;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/IconSpec$Companion {
+	public final fun grid (Ljava/lang/String;III)Lorg/polyfrost/oneconfig/api/ui/v1/IconSpec;
+	public final fun grid (Ljava/lang/String;IIII)Lorg/polyfrost/oneconfig/api/ui/v1/IconSpec;
+	public static synthetic fun grid$default (Lorg/polyfrost/oneconfig/api/ui/v1/IconSpec$Companion;Ljava/lang/String;IIIIILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/ui/v1/IconSpec;
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/ui/v1/InternalOneConfigUiApi : java/lang/annotation/Annotation {
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/ui/v1/ModCardIconProvider {
+	public abstract fun iconFor (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/ModCardIcons {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/ModCardIcons;
+	public static final fun register (Lorg/polyfrost/oneconfig/api/ui/v1/ModCardIconProvider;)V
+	public static final fun resolve (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public static final fun unregister (Lorg/polyfrost/oneconfig/api/ui/v1/ModCardIconProvider;)Z
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/ModCardOrder {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/ModCardOrder;
+	public static final fun current ()Ljava/util/List;
+	public static final fun replace (Ljava/util/List;)V
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/ModCardType {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZ)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;)V
+	public fun <init> (Ljava/lang/String;Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;Ljava/lang/String;I)V
+	public fun <init> (Ljava/lang/String;Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;Ljava/lang/String;IZ)V
+	public synthetic fun <init> (Ljava/lang/String;Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;Ljava/lang/String;IZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCollapsedByDefault ()Z
+	public final fun getIcon ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getPriority ()I
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun getTitleText ()Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/ui/v1/ModCardTypeResolver {
+	public abstract fun typeIdFor (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/ModCardTypes {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/ModCardTypes;
+	public static final fun assign (Ljava/lang/String;Ljava/lang/String;)V
+	public static final fun assignAll (Ljava/lang/String;[Ljava/lang/String;)V
+	public static final fun byId (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/ui/v1/ModCardType;
+	public static final fun getRevision ()I
+	public static final fun register (Lorg/polyfrost/oneconfig/api/ui/v1/ModCardType;)V
+	public static final fun registerResolver (Lorg/polyfrost/oneconfig/api/ui/v1/ModCardTypeResolver;)V
+	public static final fun typeFor (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/ui/v1/ModCardType;
+	public static final fun types ()Ljava/util/List;
+	public static final fun unassign (Ljava/lang/String;)Z
+	public static final fun unregister (Ljava/lang/String;)Z
+	public static final fun unregisterResolver (Lorg/polyfrost/oneconfig/api/ui/v1/ModCardTypeResolver;)Z
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/ModSortMode {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getConfirmLabel ()Ljava/lang/String;
+	public final fun getConfirmLabelText ()Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;
+	public final fun getConfirmation ()Ljava/lang/String;
+	public final fun getConfirmationText ()Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;
+	public final fun getIcon ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getOnSelect ()Lkotlin/jvm/functions/Function0;
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun getTitleText ()Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/ModSortModes {
+	public static final field $stable I
+	public static final field ALPHABETICAL Ljava/lang/String;
+	public static final field CUSTOM Ljava/lang/String;
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/ModSortModes;
+	public static final fun all ()Ljava/util/List;
+	public static final fun currentId ()Ljava/lang/String;
+	public static final fun register (Lorg/polyfrost/oneconfig/api/ui/v1/ModSortMode;)V
+	public static final fun select (Ljava/lang/String;)V
+	public static final fun unregister (Lorg/polyfrost/oneconfig/api/ui/v1/ModSortMode;)Z
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/ui/v1/ModToggle : org/polyfrost/oneconfig/api/toggle/v1/ModToggle {
+	public fun needsSetup ()Z
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/ModToggle$DefaultImpls {
+	public static fun needsSetup (Lorg/polyfrost/oneconfig/api/ui/v1/ModToggle;)Z
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/ModToggles {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/ModToggles;
+	public static final fun addListener (Lorg/polyfrost/oneconfig/api/ui/v1/ModToggles$Listener;)V
+	public static final fun getRevision ()I
+	public static final fun handle (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/toggle/v1/ModToggle;
+	public static final fun isEnabled (Ljava/lang/String;)Z
+	public static final fun manage ([Ljava/lang/String;)V
+	public static final fun register (Ljava/lang/String;Lorg/polyfrost/oneconfig/api/toggle/v1/ModToggle;)V
+	public static final synthetic fun register (Ljava/lang/String;Lorg/polyfrost/oneconfig/api/ui/v1/ModToggle;)V
+	public static final fun registerReadOnly (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public static final fun registerReadOnly (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
+	public static synthetic fun registerReadOnly$default (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static final fun removeListener (Lorg/polyfrost/oneconfig/api/ui/v1/ModToggles$Listener;)V
+	public static final fun setEnabled (Ljava/lang/String;Z)V
+	public static final fun setStore (Lorg/polyfrost/oneconfig/api/ui/v1/ModToggles$Store;)V
+	public static final fun toggleFor (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/toggle/v1/ModToggle;
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/ui/v1/ModToggles$Listener {
+	public abstract fun onToggle (Ljava/lang/String;Z)V
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/ui/v1/ModToggles$Store {
+	public abstract fun load ()Ljava/util/Set;
+	public abstract fun save (Ljava/util/Set;)V
+}
+
+public abstract class org/polyfrost/oneconfig/api/ui/v1/ModsPageDecorator {
+	public static final field $stable I
+	public fun <init> ()V
+	public abstract fun Decorate (Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/ModsPageDecorators {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/ModsPageDecorators;
+	public static final fun all ()Ljava/util/List;
+	public static final fun register (Lorg/polyfrost/oneconfig/api/ui/v1/ModsPageDecorator;)V
+	public static final fun unregister (Lorg/polyfrost/oneconfig/api/ui/v1/ModsPageDecorator;)Z
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/OneConfigPrefs {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/OneConfigPrefs;
+	public static final fun getAnimationsEnabled ()Z
+	public static final fun getBackgroundBlur ()Z
+	public static final fun getGuiOpenAnimation ()Z
+	public static final fun getReduceTransparency ()Z
+	public static final fun getReducedMotion ()Z
+	public static final fun getUiScale ()F
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/OneConfigUI {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/OneConfigUI;
+	public static final fun createScreen ()Ljava/lang/Object;
+	public static final fun createScreen (Ljava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun createScreen$default (Ljava/lang/Object;ILjava/lang/Object;)Ljava/lang/Object;
+	public static final fun ensureInitialized ()V
+	public static final fun getCurrentPageArgument ()Ljava/lang/Object;
+	public static final fun isOneConfigScreen (Ljava/lang/Object;)Z
+	public static final fun open ()V
+	public static final fun open (Ljava/lang/Object;)V
+	public static final fun open (Ljava/lang/String;)V
+	public static final fun open (Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigDestination;)V
+	public static final fun open (Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigPage;)V
+	public static final fun open (Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigPage;Ljava/lang/Object;)V
+	public static synthetic fun open$default (Ljava/lang/Object;ILjava/lang/Object;)V
+	public static synthetic fun open$default (Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigDestination;ILjava/lang/Object;)V
+	public static synthetic fun open$default (Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigPage;Ljava/lang/Object;ILjava/lang/Object;)V
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/ui/v1/OneConfigUIBridge {
+	public abstract fun createScreen (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun ensureInitialized ()V
+	public fun isOneConfigScreen (Ljava/lang/Object;)Z
+	public abstract fun open (Ljava/lang/Object;)V
+	public fun openPage (Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigPage;Ljava/lang/Object;)V
+	public fun takePageArgument ()Ljava/lang/Object;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/OneConfigUIBridge$DefaultImpls {
+	public static fun ensureInitialized (Lorg/polyfrost/oneconfig/api/ui/v1/OneConfigUIBridge;)V
+	public static fun isOneConfigScreen (Lorg/polyfrost/oneconfig/api/ui/v1/OneConfigUIBridge;Ljava/lang/Object;)Z
+	public static fun openPage (Lorg/polyfrost/oneconfig/api/ui/v1/OneConfigUIBridge;Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigPage;Ljava/lang/Object;)V
+	public static fun takePageArgument (Lorg/polyfrost/oneconfig/api/ui/v1/OneConfigUIBridge;)Ljava/lang/Object;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/OptionWidgets {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/OptionWidgets;
+	public static final fun refresh (Lorg/polyfrost/oneconfig/api/config/v1/Property;)V
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/ui/v1/ReadOnlyModToggle : org/polyfrost/oneconfig/api/toggle/v1/ModToggle {
+	public abstract fun getLockedReason ()Ljava/lang/String;
+	public fun setEnabled (Z)V
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/ReadOnlyModToggle$DefaultImpls {
+	public static fun setEnabled (Lorg/polyfrost/oneconfig/api/ui/v1/ReadOnlyModToggle;Z)V
+}
+
+public abstract class org/polyfrost/oneconfig/api/ui/v1/SettingRowDecorator {
+	public static final field $stable I
+	public fun <init> ()V
+	public abstract fun Decorate (Lorg/polyfrost/oneconfig/api/config/v1/Property;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/SettingRowDecorators {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/SettingRowDecorators;
+	public static final fun all ()Ljava/util/List;
+	public static final fun register (Lorg/polyfrost/oneconfig/api/ui/v1/SettingRowDecorator;)V
+	public static final fun unregister (Lorg/polyfrost/oneconfig/api/ui/v1/SettingRowDecorator;)Z
+}
+
+public abstract class org/polyfrost/oneconfig/api/ui/v1/TreeHeaderDecorator {
+	public static final field $stable I
+	public fun <init> ()V
+	public abstract fun Decorate (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/TreeHeaderDecorators {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/TreeHeaderDecorators;
+	public static final fun all ()Ljava/util/List;
+	public static final fun register (Lorg/polyfrost/oneconfig/api/ui/v1/TreeHeaderDecorator;)V
+	public static final fun unregister (Lorg/polyfrost/oneconfig/api/ui/v1/TreeHeaderDecorator;)Z
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/ui/v1/api/NanoSvgApi {
+	public abstract fun delete (J)V
+	public abstract fun parse (Ljava/nio/ByteBuffer;)Lorg/polyfrost/oneconfig/api/ui/v1/api/NanoSvgApi$SVG;
+	public abstract fun rasterize (JFFFLjava/nio/ByteBuffer;III)V
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/api/NanoSvgApi$SVG {
+	public final field address J
+	public final field height F
+	public final field width F
+	public fun <init> (JFF)V
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/ui/v1/api/RendererExt {
+	public abstract fun dumpAtlas ()V
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/ui/v1/api/StbApi {
+	public abstract fun font_CreateFontInfo ()Lorg/polyfrost/oneconfig/api/ui/v1/api/StbApi$StbFontInfo;
+	public abstract fun font_CreatePackContext ()J
+	public abstract fun font_CreatePackRange ()J
+	public abstract fun font_CreatePackedCharArray (I)J
+	public abstract fun font_FindGlyphIndex (Lorg/polyfrost/oneconfig/api/ui/v1/api/StbApi$StbFontInfo;I)I
+	public abstract fun font_GetFontVMetrics (Lorg/polyfrost/oneconfig/api/ui/v1/api/StbApi$StbFontInfo;[I[I[I)V
+	public abstract fun font_GetGlyphBitmap (Lorg/polyfrost/oneconfig/api/ui/v1/api/StbApi$StbFontInfo;FFI[I[I[I[I)Ljava/nio/ByteBuffer;
+	public abstract fun font_GetGlyphHMetrics (Lorg/polyfrost/oneconfig/api/ui/v1/api/StbApi$StbFontInfo;I[I[I)V
+	public abstract fun font_GetGlyphSDF (Lorg/polyfrost/oneconfig/api/ui/v1/api/StbApi$StbFontInfo;FIIBF[I[I[I[I)Ljava/nio/ByteBuffer;
+	public abstract fun font_GetPackedGlyph (JI)J
+	public abstract fun font_InitFont (Lorg/polyfrost/oneconfig/api/ui/v1/api/StbApi$StbFontInfo;Ljava/nio/ByteBuffer;)Z
+	public abstract fun font_PackBegin (JLjava/nio/ByteBuffer;IIIIJ)Z
+	public abstract fun font_PackEnd (J)V
+	public abstract fun font_PackFontRange (JLjava/nio/ByteBuffer;IFIIJ)Z
+	public abstract fun font_RangeSetChardata (JJ)V
+	public abstract fun font_RangeSetFirstUnicodeCodepointInRange (JI)V
+	public abstract fun font_RangeSetFontSize (JF)V
+	public abstract fun font_RangeSetNumChars (JI)V
+	public abstract fun font_ScaleForMappingEmToPixels (Lorg/polyfrost/oneconfig/api/ui/v1/api/StbApi$StbFontInfo;F)F
+	public abstract fun glyph_x0 (J)S
+	public abstract fun glyph_x1 (J)S
+	public abstract fun glyph_xadvance (J)F
+	public abstract fun glyph_xoff (J)F
+	public abstract fun glyph_y0 (J)S
+	public abstract fun glyph_y1 (J)S
+	public abstract fun glyph_yoff (J)F
+	public abstract fun image_failure_reason ()Ljava/lang/String;
+	public abstract fun image_free (Ljava/nio/ByteBuffer;)V
+	public abstract fun image_load_from_memory (Ljava/nio/ByteBuffer;[I[I[II)Ljava/nio/ByteBuffer;
+	public abstract fun image_write_png (Ljava/lang/String;IIILjava/nio/ByteBuffer;I)V
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/ui/v1/api/StbApi$StbFontInfo {
+	public abstract fun address ()J
+	public abstract fun free ()V
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/ui/v1/api/TinyFdApi {
+	public static final field ERROR_ICON Ljava/lang/String;
+	public static final field INFO_ICON Ljava/lang/String;
+	public static final field OK_CANCEL_DIALOG Ljava/lang/String;
+	public static final field OK_DIALOG Ljava/lang/String;
+	public static final field QUESTION_ICON Ljava/lang/String;
+	public static final field WARNING_ICON Ljava/lang/String;
+	public static final field YES_NO_CANCEL_DIALOG Ljava/lang/String;
+	public static final field YES_NO_DIALOG Ljava/lang/String;
+	public static fun getInstance ()Lorg/polyfrost/oneconfig/api/ui/v1/api/TinyFdApi;
+	public abstract fun openFileSelector (Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Ljava/nio/file/Path;
+	public abstract fun openFolderSelector (Ljava/lang/String;Ljava/lang/String;)Ljava/nio/file/Path;
+	public abstract fun openMultiFileSelector (Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)[Ljava/nio/file/Path;
+	public abstract fun openSaveSelector (Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Ljava/nio/file/Path;
+	public abstract fun showMessageBox (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)Z
+	public abstract fun showNotification (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/components/KeybindFieldsKt {
+	public static final fun KeybindField (Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;ZLjava/lang/Boolean;ZLandroidx/compose/foundation/interaction/MutableInteractionSource;Lorg/polyfrost/design/ui/components/ControlSize;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/components/NotificationsCenterPanelKt {
+	public static final fun NotificationsCenterPanel (Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/components/OptionWidthKt {
+	public static final fun getCurrentOptionWidth (Landroidx/compose/runtime/Composer;I)F
+	public static final fun getCurrentOptionWidthOrNull (Landroidx/compose/runtime/Composer;I)Landroidx/compose/ui/unit/Dp;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/components/PlayerHeadKt {
+	public static final fun PlayerHead-AjpBEmI (FLandroidx/compose/ui/Modifier;Landroidx/compose/ui/graphics/Shape;Ljava/lang/String;Landroidx/compose/runtime/Composer;II)V
+	public static final fun PlayerHead-jfnsLPA (Ljava/util/UUID;FLandroidx/compose/ui/Modifier;Ljava/lang/String;Landroidx/compose/ui/graphics/Shape;Ljava/lang/String;ZLandroidx/compose/runtime/Composer;II)V
+	public static final synthetic fun PlayerHead-rAjV9yQ (Ljava/util/UUID;FLandroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;I)V
+	public static final synthetic fun PlayerHead-uFdPcIQ (Ljava/util/UUID;FLandroidx/compose/ui/Modifier;Landroidx/compose/ui/graphics/Shape;Landroidx/compose/runtime/Composer;I)V
+	public static final fun PlayerHeadStack-DzVHIIc (Ljava/util/List;FLandroidx/compose/ui/Modifier;ILandroidx/compose/runtime/Composer;II)V
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/components/PlayerHeads {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/components/PlayerHeads;
+	public static final fun bitmap (Ljava/util/UUID;)Lorg/polyfrost/compose/render/PolyBitmap;
+	public static final fun bitmap (Ljava/util/UUID;Z)Lorg/polyfrost/compose/render/PolyBitmap;
+	public static final fun defaultBitmap (Ljava/util/UUID;)Lorg/polyfrost/compose/render/PolyBitmap;
+	public static final fun defaultFace (Ljava/util/UUID;)Landroidx/compose/ui/graphics/ImageBitmap;
+	public static final fun face (Ljava/util/UUID;)Landroidx/compose/ui/graphics/ImageBitmap;
+	public static final fun face (Ljava/util/UUID;Z)Landroidx/compose/ui/graphics/ImageBitmap;
+	public static final fun localFace ()Landroidx/compose/ui/graphics/ImageBitmap;
+	public static final fun localPlayerId ()Ljava/util/UUID;
+	public static final fun localPlayerName ()Ljava/lang/String;
+	public static final fun skinLayers (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/ui/v1/components/PlayerSkinLayersResult;
+	public static final fun skinLayers (Ljava/util/UUID;)Lorg/polyfrost/oneconfig/api/ui/v1/components/PlayerSkinLayers;
+	public static final fun skinTexture (Ljava/util/UUID;)Ljava/lang/String;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/components/PlayerSkinLayers {
+	public static final field $stable I
+	public final fun getFace ()Lorg/polyfrost/compose/render/PolyBitmap;
+	public final fun getHat ()Lorg/polyfrost/compose/render/PolyBitmap;
+	public final fun getSize ()I
+	public final fun getTexture ()Ljava/lang/String;
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/ui/v1/components/PlayerSkinLayersResult {
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/components/PlayerSkinLayersResult$Loaded : org/polyfrost/oneconfig/api/ui/v1/components/PlayerSkinLayersResult {
+	public static final field $stable I
+	public fun <init> (Lorg/polyfrost/oneconfig/api/ui/v1/components/PlayerSkinLayers;)V
+	public final fun getLayers ()Lorg/polyfrost/oneconfig/api/ui/v1/components/PlayerSkinLayers;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/components/PlayerSkinLayersResult$Pending : org/polyfrost/oneconfig/api/ui/v1/components/PlayerSkinLayersResult {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/components/PlayerSkinLayersResult$Pending;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/components/PlayerSkinLayersResult$Unreadable : org/polyfrost/oneconfig/api/ui/v1/components/PlayerSkinLayersResult {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/components/PlayerSkinLayersResult$Unreadable;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/config/PropertyStates {
+	public static final fun asFlow (Lorg/polyfrost/oneconfig/api/config/v1/Property;)Lkotlinx/coroutines/flow/Flow;
+	public static final fun collectAsState (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)Landroidx/compose/runtime/State;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/keybind/BindNotInScreen : org/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind {
+	public static final field $stable I
+	public fun <init> ([I[IBJLkotlin/jvm/functions/Function1;)V
+	public fun copyWith ([I[IB)Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;
+	public fun test (Ljava/util/Set;Ljava/util/Set;B)Z
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/keybind/ConfigKeybind {
+	public static final field $stable I
+	public final fun getKeybind ()Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;
+	public final fun getModId ()Ljava/lang/String;
+	public final fun getModTitle ()Ljava/lang/String;
+	public final fun getPath ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/keybind/KeyModifiers {
+	public static final field $stable I
+	public static final field ALT B
+	public static final field CTRL B
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeyModifiers;
+	public static final field META B
+	public static final field NONE B
+	public static final field SHIFT B
+	public final fun has (BB)Z
+	public static final fun of (I)B
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/keybind/KeyPressMode : java/lang/Enum {
+	public static final field Held Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeyPressMode;
+	public static final field QuickPress Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeyPressMode;
+	public static final field Toggle Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeyPressMode;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeyPressMode;
+	public static fun values ()[Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeyPressMode;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/keybind/KeyPressState {
+	public static final field $stable I
+	public fun <init> ()V
+	public final fun getActive ()Z
+	public final fun input (ZLorg/polyfrost/oneconfig/api/ui/v1/keybind/KeyPressMode;J)Z
+	public final fun input (ZLorg/polyfrost/oneconfig/api/ui/v1/keybind/KeyPressMode;JJ)Z
+	public static synthetic fun input$default (Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeyPressState;ZLorg/polyfrost/oneconfig/api/ui/v1/keybind/KeyPressMode;JJILjava/lang/Object;)Z
+	public final fun isDown ()Z
+	public final fun reset ()Z
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/keybind/KeybindHelper {
+	public static final field $stable I
+	public static final field Companion Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeybindHelper$Companion;
+	public fun <init> ()V
+	public final fun action (Ljava/lang/Runnable;)Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeybindHelper;
+	public final fun action (Ljava/util/function/Consumer;)Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeybindHelper;
+	public final fun action (Lkotlin/jvm/functions/Function0;)Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeybindHelper;
+	public final fun action (Lkotlin/jvm/functions/Function1;)Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeybindHelper;
+	public final fun alt ()Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeybindHelper;
+	public final fun build ()Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;
+	public static final fun builder ()Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeybindHelper;
+	public final fun category (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeybindHelper;
+	public final fun ctrl ()Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeybindHelper;
+	public final fun duration (J)Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeybindHelper;
+	public final fun firesWhileTyping ()Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeybindHelper;
+	public final fun inScreens ()Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeybindHelper;
+	public final fun key ([I)Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeybindHelper;
+	public final fun meta ()Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeybindHelper;
+	public final fun mirrorToVanilla (Z)Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeybindHelper;
+	public final fun mouse ([I)Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeybindHelper;
+	public final fun name (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeybindHelper;
+	public final fun register ()Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;
+	public final fun shift ()Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeybindHelper;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/keybind/KeybindHelper$Companion {
+	public final fun builder ()Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeybindHelper;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/keybind/KeybindManager {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeybindManager;
+	public static final fun addInputCapture (Ljava/util/function/BooleanSupplier;)V
+	public static final fun addMenuEditListener (Lkotlin/jvm/functions/Function1;)V
+	public static final fun addRebindListener (Lkotlin/jvm/functions/Function2;)V
+	public static final fun builder ()Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeybindHelper;
+	public static final fun configKeybinds ()Ljava/util/List;
+	public static final fun findConflicts (Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;)Ljava/util/List;
+	public static final fun getHeldKeys ()Ljava/util/Set;
+	public static final fun hasTriggeredMouseBind (I)Z
+	public static final fun isInputCaptured ()Z
+	public static final fun isRegistered (Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;)Z
+	public static final fun isTriggeredByMouse (Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;I)Z
+	public static final fun notifyMenuEdit (Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;)V
+	public static final fun rebindFromMinecraft (Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;[I)Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;
+	public static final fun rebindFromMinecraft (Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;[I[I)Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;
+	public static final fun rebindFromMinecraft (Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;[I[IB)Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;
+	public static synthetic fun rebindFromMinecraft$default (Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;[I[IBILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;
+	public static final fun refreshMinecraftBinding (Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;)V
+	public static final fun register (Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;)Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;
+	public static final fun removeInputCapture (Ljava/util/function/BooleanSupplier;)Z
+	public static final fun replace (Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;)Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;
+	public static final fun unregister (Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;)V
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/keybind/KeybindMetadata {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeybindMetadata;
+	public static final field NO_MIRROR Ljava/lang/String;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/keybind/KeybindUtils {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/keybind/KeybindUtils;
+	public static final fun getActionModifier ()B
+	public final fun isActionModifierPressed-5xRPYO0 (I)Z
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/ui/v1/keybind/MinecraftKeybindBridge {
+	public abstract fun register (Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;)V
+	public abstract fun sync (Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;)V
+	public abstract fun unregister (Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;)V
+}
+
+public class org/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind : org/polyfrost/oneconfig/utils/v1/OverwriteMergeable {
+	public static final field $stable I
+	public static final field Companion Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind$Companion;
+	public fun <init> ([I[IBJLkotlin/jvm/functions/Function1;)V
+	public final fun conflictsWith (Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;)Z
+	public fun copyWith ([I[IB)Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;
+	public final fun displayName ()Ljava/lang/String;
+	public final fun getAction ()Lkotlin/jvm/functions/Function1;
+	public final fun getBoundCode ()I
+	public final fun getCategory ()Ljava/lang/String;
+	public final fun getDefaultKeybind ()Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;
+	public final fun getDurationNanos ()J
+	public final fun getFiresWhileTyping ()Z
+	public final fun getHasUnresolvedInputs ()Z
+	public final fun getKeyCodes ()[I
+	public final fun getMirrorToVanilla ()Z
+	public final fun getMods ()B
+	public final fun getMouseBtns ()[I
+	public final fun getName ()Ljava/lang/String;
+	public final fun getUnresolvedKeyInputs ()Ljava/util/List;
+	public final fun getUnresolvedMouseInputs ()Ljava/util/List;
+	public final fun isBound ()Z
+	public final fun isMousePrimary ()Z
+	public static final fun keyName (I)Ljava/lang/String;
+	public fun mergeOverwrite (Ljava/lang/Object;)Ljava/lang/Object;
+	public final fun setCategory (Ljava/lang/String;)V
+	public final fun setDefaultKeybind (Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;)V
+	public final fun setDurationNanos (J)V
+	public final fun setFiresWhileTyping (Z)V
+	public final fun setKeyCodes ([I)V
+	public final fun setMirrorToVanilla (Z)V
+	public final fun setMods (B)V
+	public final fun setMouseBtns ([I)V
+	public final fun setName (Ljava/lang/String;)V
+	public final fun setUnresolvedKeyInputs (Ljava/util/List;)V
+	public final fun setUnresolvedMouseInputs (Ljava/util/List;)V
+	public fun test (Ljava/util/Set;Ljava/util/Set;B)Z
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind$Companion {
+	public final fun keyName (I)Ljava/lang/String;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/keybind/TextInputFocus {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/keybind/TextInputFocus;
+	public static final fun acquire (Ljava/lang/Object;)V
+	public static final fun isTyping ()Z
+	public static final fun release (Ljava/lang/Object;)V
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/keybind/TextInputFocusKt {
+	public static final fun trackTextInputFocus (Landroidx/compose/ui/Modifier;)Landroidx/compose/ui/Modifier;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/menu/ModCardMenuContributors {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/menu/ModCardMenuContributors;
+	public static final fun entriesFor (Ljava/lang/String;)Ljava/util/List;
+	public static final fun register (Lkotlin/jvm/functions/Function1;)V
+	public static final fun unregister (Lkotlin/jvm/functions/Function1;)Z
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/menu/OptionMenuContributors {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/menu/OptionMenuContributors;
+	public static final fun builtInEntries (Lorg/polyfrost/oneconfig/api/config/v1/Property;)Ljava/util/List;
+	public static final fun builtInEntries (Lorg/polyfrost/oneconfig/api/config/v1/Property;Lkotlin/jvm/functions/Function0;)Ljava/util/List;
+	public static synthetic fun builtInEntries$default (Lorg/polyfrost/oneconfig/api/config/v1/Property;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Ljava/util/List;
+	public static final fun entriesFor (Lorg/polyfrost/oneconfig/api/config/v1/Property;)Ljava/util/List;
+	public static final fun register (Lkotlin/jvm/functions/Function1;)V
+	public static final fun unregister (Lkotlin/jvm/functions/Function1;)Z
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/page/ModConfigTarget {
+	public static final field $stable I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCategory ()Ljava/lang/String;
+	public final fun getModId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/ui/v1/page/OneConfigDestination {
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/page/OneConfigDestination$Custom : org/polyfrost/oneconfig/api/ui/v1/page/OneConfigDestination {
+	public static final field $stable I
+	public fun <init> (Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigPage;)V
+	public final fun component1 ()Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigPage;
+	public final fun copy (Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigPage;)Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigDestination$Custom;
+	public static synthetic fun copy$default (Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigDestination$Custom;Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigPage;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigDestination$Custom;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPage ()Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigPage;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/page/OneConfigDestination$ModConfig : org/polyfrost/oneconfig/api/ui/v1/page/OneConfigDestination {
+	public static final field $stable I
+	public fun <init> (Lorg/polyfrost/oneconfig/api/ui/v1/page/ModConfigTarget;)V
+	public final fun component1 ()Lorg/polyfrost/oneconfig/api/ui/v1/page/ModConfigTarget;
+	public final fun copy (Lorg/polyfrost/oneconfig/api/ui/v1/page/ModConfigTarget;)Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigDestination$ModConfig;
+	public static synthetic fun copy$default (Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigDestination$ModConfig;Lorg/polyfrost/oneconfig/api/ui/v1/page/ModConfigTarget;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigDestination$ModConfig;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getTarget ()Lorg/polyfrost/oneconfig/api/ui/v1/page/ModConfigTarget;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/page/OneConfigDestination$Page : org/polyfrost/oneconfig/api/ui/v1/page/OneConfigDestination {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigDestination$Page;
+	public static synthetic fun copy$default (Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigDestination$Page;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigDestination$Page;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract class org/polyfrost/oneconfig/api/ui/v1/page/OneConfigPage {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;Ljava/lang/String;Lorg/polyfrost/oneconfig/api/ui/v1/page/PageGroup;)V
+	public abstract fun Content (Landroidx/compose/runtime/Composer;I)V
+	public final fun getGroup ()Lorg/polyfrost/oneconfig/api/ui/v1/page/PageGroup;
+	public final fun getIcon ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public fun getOrder ()I
+	public fun getSearchPlaceholder ()Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;
+	public fun getShowInSidebar ()Z
+	public final fun getTitle ()Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/page/OneConfigPages {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigPages;
+	public static final fun all ()Ljava/util/List;
+	public static final fun byId (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigPage;
+	public static final fun modConfig (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/ui/v1/page/ModConfigTarget;
+	public static final fun modConfig (Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/ui/v1/page/ModConfigTarget;
+	public static final fun register (Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigPage;)V
+	public static final fun registerIfAbsent (Lorg/polyfrost/oneconfig/api/ui/v1/page/OneConfigPage;)Z
+	public static final fun unregister (Ljava/lang/String;)Z
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/page/PageGroup {
+	public static final field $stable I
+	public static final field Companion Lorg/polyfrost/oneconfig/api/ui/v1/page/PageGroup$Companion;
+	public static final field MODS_AND_OPTIONS Lorg/polyfrost/oneconfig/api/ui/v1/page/PageGroup;
+	public static final field ONECONFIG Lorg/polyfrost/oneconfig/api/ui/v1/page/PageGroup;
+	public static final field PERSONALIZATION Lorg/polyfrost/oneconfig/api/ui/v1/page/PageGroup;
+	public static final fun create (Ljava/lang/String;Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;I)Lorg/polyfrost/oneconfig/api/ui/v1/page/PageGroup;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getOrder ()I
+	public final fun getTitle ()Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/page/PageGroup$Companion {
+	public final fun create (Ljava/lang/String;Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;I)Lorg/polyfrost/oneconfig/api/ui/v1/page/PageGroup;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/page/PageSearchQueryKt {
+	public static final fun getCurrentPageSearchQuery (Landroidx/compose/runtime/Composer;I)Ljava/lang/String;
+	public static final fun getCurrentPageSearchQueryOrNull (Landroidx/compose/runtime/Composer;I)Ljava/lang/String;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/page/PageText {
+	public static final field $stable I
+	public static final field Companion Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText$Companion;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFallback ()Ljava/lang/String;
+	public final fun getKey ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static final fun literal (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;
+	public fun toString ()Ljava/lang/String;
+	public static final fun translatable (Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/page/PageText$Companion {
+	public final fun literal (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;
+	public final fun translatable (Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/page/PageTextKt {
+	public static final fun resolve (Lorg/polyfrost/oneconfig/api/ui/v1/page/PageText;Landroidx/compose/runtime/Composer;I)Ljava/lang/String;
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/ui/v1/screen/BlurScreen {
+	public abstract fun hasBackgroundBlur ()Z
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/search/SearchDocument {
+	public static final field $stable I
+	public final fun getId ()Ljava/lang/String;
+	public final fun getMetadata ()Lorg/polyfrost/oneconfig/api/ui/v1/search/SearchMetadata;
+	public final fun getScopes ()Ljava/util/Set;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/search/SearchMetadata {
+	public static final field $stable I
+	public final fun getCategory ()Ljava/lang/String;
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getDistinctSubcategory ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getModDescription ()Ljava/lang/String;
+	public final fun getModTitle ()Ljava/lang/String;
+	public final fun getPath ()Ljava/lang/String;
+	public final fun getSection ()Ljava/lang/String;
+	public final fun getSubcategory ()Ljava/lang/String;
+	public final fun getTags ()Ljava/util/List;
+	public final fun getTitle ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract class org/polyfrost/oneconfig/api/ui/v1/search/SearchProvider {
+	public static final field $stable I
+	public fun <init> ()V
+	public abstract fun getPriority ()I
+	public abstract fun isAvailable ()Z
+	public fun onCorpusUpdate (Ljava/util/List;Ljava/util/Set;)V
+	public abstract fun search (Ljava/lang/String;Ljava/util/Set;)Ljava/util/List;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/search/SearchProviders {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/ui/v1/search/SearchProviders;
+	public static final fun document (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/ui/v1/search/SearchDocument;
+	public static final fun documentIds ()Ljava/util/Set;
+	public static final fun register (Lorg/polyfrost/oneconfig/api/ui/v1/search/SearchProvider;)V
+	public static final fun unregister (Lorg/polyfrost/oneconfig/api/ui/v1/search/SearchProvider;)Z
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/search/SearchScope {
+	public static final field $stable I
+	public static final field Companion Lorg/polyfrost/oneconfig/api/ui/v1/search/SearchScope$Companion;
+	public static final field HUDS Lorg/polyfrost/oneconfig/api/ui/v1/search/SearchScope;
+	public static final field KEYBINDS Lorg/polyfrost/oneconfig/api/ui/v1/search/SearchScope;
+	public static final field MODS Lorg/polyfrost/oneconfig/api/ui/v1/search/SearchScope;
+	public static final field OPTIONS Lorg/polyfrost/oneconfig/api/ui/v1/search/SearchScope;
+	public static final fun config (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/ui/v1/search/SearchScope;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKey ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/polyfrost/oneconfig/api/ui/v1/search/SearchScope$Companion {
+	public final fun config (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/ui/v1/search/SearchScope;
+}
+

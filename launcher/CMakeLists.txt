@@ -911,6 +911,8 @@ SET(LAUNCHER_SOURCES
     brthrhd/ModSettingsDialog.cpp
     brthrhd/Cosmetics.h
     brthrhd/Cosmetics.cpp
+    brthrhd/VConfig.h
+    brthrhd/VConfig.cpp
     brthrhd/OptimiseDialog.h
     brthrhd/OptimiseDialog.cpp
     brthrhd/SystemNotify.h
@@ -1437,6 +1439,7 @@ qt_add_resources(LAUNCHER_RESOURCES
     resources/backgrounds/backgrounds.qrc
     resources/brthrhd/brthrhd_art.qrc
     resources/brthrhd/cosmetics.qrc
+    resources/brthrhd/vconfig.qrc
     resources/multimc/multimc.qrc
     resources/pe_dark/pe_dark.qrc
     resources/pe_light/pe_light.qrc

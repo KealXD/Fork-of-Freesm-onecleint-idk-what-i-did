@@ -1,0 +1,24 @@
+V Config
+========
+
+V Config is a modified version of OneConfig, the config library made by
+Polyfrost (https://polyfrost.org/oneconfig, https://github.com/Polyfrost/OneConfig).
+Copyright (C) 2021-2026 Polyfrost.
+
+It was modified by the BRTHRHD Client project in December 2026. The changes:
+  * the name and logo players see are "V Config" instead of OneConfig's
+  * the mod metadata, Modrinth user agent and in-game report text point to BRTHRHD Client
+  * downloaded translations get the same name change
+  * the credits page says "based on OneConfig by Polyfrost"
+Mod ids, package names and the API are unchanged, so mods made for OneConfig keep working.
+
+V Config is conveyed under version 3 of the GNU General Public License, as
+version 3 of the GNU Lesser General Public License and Section 5 of the
+"Additional Terms Applicable to OneConfig" (version 1.1) allow. Those Additional
+Terms still apply and are not removed; the full text of the GNU GPL, the GNU LGPL
+and the Additional Terms is in OneConfig-LICENSE.txt next to this file.
+
+"OneConfig" and "Polyfrost" are names of Polyfrost Inc. and are used here only
+to say where this software comes from. V Config is not made or endorsed by Polyfrost.
+
+Source code: https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/tree/main/mods/v-config

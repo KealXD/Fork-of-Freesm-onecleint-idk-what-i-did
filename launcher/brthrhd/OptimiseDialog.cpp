@@ -35,6 +35,7 @@
 #include "Version.h"
 #include "minecraft/PackProfile.h"
 #include "ModScanner.h"
+#include "VConfig.h"
 #include "minecraft/MinecraftInstance.h"
 #include "party/PartyTypes.h"
 #include "settings/SettingsObject.h"
@@ -183,7 +184,7 @@ OptimiseDialog::OptimiseDialog(BaseInstance* instance, const LobbyStyle& style, 
         const QStringList all{ "fabric", "quilt", "forge", "neoforge" };
         const QStringList fabricLike{ "fabric", "quilt" };
         // open-source mods (Emotecraft: GPL-3.0; Polyfrost's: GPL-3.0 / AGPL-3.0, their settings live in OneConfig, which
-        // Modrinth pulls in as a dependency). Whatever has no build for this version is simply shown as unavailable.
+        // Modrinth lists as a dependency; where V Config covers the version it stands in for it). Whatever has no build for this version is simply shown as unavailable.
         add("emotecraft", "Emotecraft", tr("Emotes"),
             tr("An emote wheel with dances and gestures (and your own emotes). Others see them if they have it too, including in "
                "party worlds when the host has it."),
@@ -235,7 +236,7 @@ void OptimiseDialog::buildUi()
     root->addWidget(LobbyUtils::label(QString("%1  •  %2").arg(m_instance ? m_instance->name() : QString(), what), "muted", this));
     auto intro = LobbyUtils::label(
         extras ? tr("Emotes and Polyfrost's open-source mods, matched to this instance from Modrinth. Mods you already have are left alone. "
-                    "Their settings open from OneConfig in game (Right Shift).")
+                    "Their settings open from V Config in game (Right Shift).")
                : tr("Installs a performance mod set matched to this instance from Modrinth, and tunes Java memory. "
                     "Mods you already have are left alone. Smoother frames and fewer freezes also keep your ping "
                     "steadier, because the game answers the server on time."),
@@ -660,6 +661,9 @@ void OptimiseDialog::startInstall()
     m_go->setEnabled(false);
     m_queue.clear();
     m_queuedProjects = m_installedProjects;
+    // V Config comes with the launcher and is OneConfig under our name, so OneConfig itself isn't fetched as a dependency
+    if (VConfig::covers(m_instance))
+        m_queuedProjects.insert(VConfig::kOneConfigProject);
     m_unresolved.clear();
     m_installed.clear();
     m_failed.clear();

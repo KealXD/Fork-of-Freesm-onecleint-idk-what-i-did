@@ -1,0 +1,1551 @@
+public abstract class org/polyfrost/oneconfig/api/config/v1/Config {
+	public final field category Lorg/polyfrost/oneconfig/api/config/v1/Config$Category;
+	public final field iconPath Ljava/lang/String;
+	public final field id Ljava/lang/String;
+	public final field title Ljava/lang/String;
+	protected field tree Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lorg/polyfrost/oneconfig/api/config/v1/Config$Category;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lorg/polyfrost/oneconfig/api/config/v1/Config$Category;)V
+	public final fun addAliases (Ljava/lang/String;[Ljava/lang/String;)V
+	public final fun addAliases ([Ljava/lang/String;)V
+	protected fun addCallback (Ljava/lang/String;Ljava/lang/Runnable;)V
+	protected fun addCallback (Ljava/lang/String;Ljava/util/function/Predicate;)V
+	protected fun addDependency (Ljava/lang/String;Ljava/lang/String;)V
+	protected fun addDependency (Ljava/lang/String;Ljava/lang/String;Ljava/util/function/Supplier;)V
+	protected fun addDependency (Ljava/lang/String;Ljava/lang/String;Z)V
+	protected fun addMigrationEntries ([Ljava/lang/String;)V
+	protected fun addMigrationEntry (Ljava/lang/String;Ljava/lang/String;)V
+	public static fun captureDefaults (Lorg/polyfrost/oneconfig/api/config/v1/Tree;)V
+	protected fun disableAllUnless (Ljava/lang/String;)V
+	protected fun getProperty (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	protected static fun getProperty (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public fun getTree ()Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	protected fun hideIf (Ljava/lang/String;Ljava/lang/String;)V
+	protected fun hideIf (Ljava/lang/String;Ljava/util/function/BooleanSupplier;)V
+	protected fun initialize (Z)V
+	protected fun loadFrom (Ljava/lang/String;)V
+	protected fun loadFrom (Ljava/nio/file/Path;)V
+	protected fun makeTree ()Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	protected fun onInitialized (Lorg/polyfrost/oneconfig/api/config/v1/Tree;)V
+	public fun preload ()V
+	public static fun restoreCapturedDefaults (Lorg/polyfrost/oneconfig/api/config/v1/Tree;)V
+	public static fun restoreCapturedDefaults (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Z)V
+	protected fun restoreDefaults ()V
+	protected fun restoreProperty (Ljava/lang/String;)V
+	public fun save ()V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Config$Category {
+	public static final field COMBAT Lorg/polyfrost/oneconfig/api/config/v1/Config$Category;
+	public static final field HUD Lorg/polyfrost/oneconfig/api/config/v1/Config$Category;
+	public static final field HYPIXEL Lorg/polyfrost/oneconfig/api/config/v1/Config$Category;
+	public static final field OTHER Lorg/polyfrost/oneconfig/api/config/v1/Config$Category;
+	public static final field PERFORMANCE Lorg/polyfrost/oneconfig/api/config/v1/Config$Category;
+	public static final field QOL Lorg/polyfrost/oneconfig/api/config/v1/Config$Category;
+	public static final field UTILITY Lorg/polyfrost/oneconfig/api/config/v1/Config$Category;
+	public static final field VISUALS Lorg/polyfrost/oneconfig/api/config/v1/Config$Category;
+	public fun getId ()B
+	public fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/config/v1/ConfigEntrypoint {
+	public static final field ENTRYPOINT Ljava/lang/String;
+	public abstract fun registerConfigs (Lorg/polyfrost/oneconfig/api/config/v1/ConfigEntrypoint$Context;)V
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/config/v1/ConfigEntrypoint$Context {
+	public abstract fun modId ()Ljava/lang/String;
+	public abstract fun originalScreen (Ljava/lang/Runnable;)V
+	public abstract fun register (Lorg/polyfrost/oneconfig/api/config/v1/Config;)Lorg/polyfrost/oneconfig/api/config/v1/Config;
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/ConfigManager {
+	public static final field PROFILES_DIR Ljava/nio/file/Path;
+	public static final field PROFILE_LOCAL_METADATA Ljava/lang/String;
+	public static fun active ()Lorg/polyfrost/oneconfig/api/config/v1/ConfigManager;
+	public static fun activeProfile ()Ljava/lang/String;
+	public static fun addProfileChangeListener (Lorg/polyfrost/oneconfig/api/config/v1/ConfigManager$ProfileChangeListener;)V
+	public static fun cloneProfile (Ljava/lang/String;Ljava/lang/String;)V
+	public static fun createProfile (Ljava/lang/String;)V
+	public fun delete (Ljava/lang/String;)Z
+	public static fun deleteProfile (Ljava/lang/String;)V
+	public fun exists (Ljava/lang/String;)Z
+	public static fun exportProfile (Ljava/lang/String;Ljava/nio/file/Path;)V
+	public static fun favoriteProfiles ()Ljava/util/List;
+	public fun get (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	public fun getFolder ()Ljava/nio/file/Path;
+	public static fun internal ()Lorg/polyfrost/oneconfig/api/config/v1/ConfigManager;
+	public static fun isFavoriteProfile (Ljava/lang/String;)Z
+	public static fun isFirstRun ()Z
+	public fun load (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	public static fun openProfile (Ljava/lang/String;)V
+	public static fun profileDir (Ljava/lang/String;)Ljava/nio/file/Path;
+	public static fun profileIcon (Ljava/lang/String;)Ljava/lang/String;
+	public static fun profileIcons ()Ljava/util/Map;
+	public static fun profileSpecificControls ()Z
+	public static fun profiles ()Ljava/util/List;
+	public fun register (Ljava/lang/Object;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	public fun register (Lorg/polyfrost/oneconfig/api/config/v1/Tree;)Lorg/polyfrost/oneconfig/api/config/v1/backend/Backend$RegistrationResult;
+	public static fun registerCollector (Lorg/polyfrost/oneconfig/api/config/v1/collect/PropertyCollector;)V
+	public static fun removeProfileChangeListener (Lorg/polyfrost/oneconfig/api/config/v1/ConfigManager$ProfileChangeListener;)V
+	public static fun renameProfile (Ljava/lang/String;Ljava/lang/String;)V
+	public fun save (Ljava/lang/String;)Z
+	public fun save (Lorg/polyfrost/oneconfig/api/config/v1/Tree;)Z
+	public fun saveAll ()V
+	public static fun setFavoriteProfile (Ljava/lang/String;Z)V
+	public static fun setProfileIcon (Ljava/lang/String;Ljava/lang/String;)V
+	public static fun setProfileSpecificControls (Z)V
+	public fun trees ()Ljava/util/Collection;
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/config/v1/ConfigManager$ProfileChangeListener {
+	public abstract fun onProfileChanged (Ljava/lang/String;)V
+	public fun onProfileCreated (Ljava/lang/String;)V
+	public fun onProfileDeleted (Ljava/lang/String;)V
+	public fun onProfileOperationFinished ()V
+	public fun onProfileRenamed (Ljava/lang/String;Ljava/lang/String;)V
+	public fun onProfileSaving (Ljava/lang/String;)V
+	public fun onProfileSpecificControlsChanged (Z)V
+	public fun onProfileUnloading (Ljava/lang/String;)V
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/config/v1/ConfigManager$TreeRegistrationListener {
+	public abstract fun onTreeRegistered (Lorg/polyfrost/oneconfig/api/config/v1/Tree;)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Dependencies {
+	public static final fun addDependency (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;)V
+	public static final fun addDependency (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Z)V
+	public static synthetic fun addDependency$default (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)V
+	public static final fun dependsOn (Lorg/polyfrost/oneconfig/api/config/v1/Property;Lorg/polyfrost/oneconfig/api/config/v1/Property;)V
+	public static final fun dependsOn (Lorg/polyfrost/oneconfig/api/config/v1/Property;Lorg/polyfrost/oneconfig/api/config/v1/Property;Z)V
+	public static final fun dependsOn (Lorg/polyfrost/oneconfig/api/config/v1/Property;Lorg/polyfrost/oneconfig/api/config/v1/Property;ZZ)V
+	public static synthetic fun dependsOn$default (Lorg/polyfrost/oneconfig/api/config/v1/Property;Lorg/polyfrost/oneconfig/api/config/v1/Property;ZZILjava/lang/Object;)V
+	public static final fun disableAllUnless (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;)V
+	public static final fun disabledWhen (Lorg/polyfrost/oneconfig/api/config/v1/Property;[Lorg/polyfrost/oneconfig/api/config/v1/Property;ILkotlin/jvm/functions/Function0;)V
+	public static synthetic fun disabledWhen$default (Lorg/polyfrost/oneconfig/api/config/v1/Property;[Lorg/polyfrost/oneconfig/api/config/v1/Property;ILkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static final fun hiddenWhen (Lorg/polyfrost/oneconfig/api/config/v1/Property;[Lorg/polyfrost/oneconfig/api/config/v1/Property;ILkotlin/jvm/functions/Function0;)V
+	public static synthetic fun hiddenWhen$default (Lorg/polyfrost/oneconfig/api/config/v1/Property;[Lorg/polyfrost/oneconfig/api/config/v1/Property;ILkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public static final fun showWhen (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;[Ljava/lang/String;ZLkotlin/jvm/functions/Function1;)V
+	public static synthetic fun showWhen$default (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;[Ljava/lang/String;ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+}
+
+public class org/polyfrost/oneconfig/api/config/v1/KtConfig : org/polyfrost/oneconfig/api/config/v1/Config {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lorg/polyfrost/oneconfig/api/config/v1/Config$Category;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lorg/polyfrost/oneconfig/api/config/v1/Config$Category;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	protected final synthetic fun accordion (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Group;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Group;
+	public static synthetic fun accordion$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Group;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Group;
+	public final fun addCallback (Lkotlin/reflect/KProperty;Lkotlin/jvm/functions/Function1;)V
+	protected final synthetic fun button (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$DummyProvider;
+	public static synthetic fun button$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$DummyProvider;
+	public final fun callback (Lkotlin/properties/PropertyDelegateProvider;Lkotlin/jvm/functions/Function1;)Lkotlin/properties/PropertyDelegateProvider;
+	protected final synthetic fun checkbox (Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun checkbox$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun color (Ljava/lang/String;Lorg/polyfrost/compose/render/PolyColor;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final fun color (Ljava/lang/String;Lorg/polyfrost/compose/render/PolyColor;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun color (Lorg/polyfrost/compose/render/PolyColor;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun color$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;Lorg/polyfrost/compose/render/PolyColor;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun color$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;Lorg/polyfrost/compose/render/PolyColor;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun color$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Lorg/polyfrost/compose/render/PolyColor;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun colorList (Ljava/lang/String;[ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;Z)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun colorList$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;[ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun draggableList (Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;Z)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun draggableList$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;ZILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final fun dropdown (Ljava/lang/String;Ljava/lang/Object;[Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lkotlin/properties/PropertyDelegateProvider;
+	protected final synthetic fun dropdown ([Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun dropdown$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;Ljava/lang/Object;[Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlin/properties/PropertyDelegateProvider;
+	public static synthetic fun dropdown$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;[Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun effectList (Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun effectList$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun file (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun file$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun fileList (Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun fileList$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public final fun fullWidth (Lkotlin/properties/PropertyDelegateProvider;)Lkotlin/properties/PropertyDelegateProvider;
+	protected final fun getProperty (Lkotlin/reflect/KProperty;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public final fun hideIf (Lkotlin/reflect/KProperty;Lkotlin/jvm/functions/Function0;)V
+	public final fun hideIf (Lkotlin/reflect/KProperty;Lkotlin/reflect/KProperty0;)V
+	protected final synthetic fun info (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$DummyProvider;
+	public static synthetic fun info$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$DummyProvider;
+	public final fun inside (Lkotlin/properties/PropertyDelegateProvider;Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Group;)Lkotlin/properties/PropertyDelegateProvider;
+	protected final synthetic fun itemList (Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun itemList$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun keybind (Ljava/lang/String;Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun keybind$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final fun makeTree ()Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	protected final synthetic fun masterToggle (Z)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun masterToggle$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;ZILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun multiSelectDropdown (Ljava/lang/String;[Ljava/lang/String;[ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun multiSelectDropdown$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;[Ljava/lang/String;[ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun number (Ljava/lang/String;FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;FFLjava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun number (Ljava/lang/String;FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;FFLjava/lang/String;Ljava/lang/String;Lorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun number$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;FFLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun number$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;FFLjava/lang/String;Ljava/lang/String;Lorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun numberList (Ljava/lang/String;[FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;FFF)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun numberList (Ljava/lang/String;[FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;FFFLorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun numberList$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;[FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;FFFILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun numberList$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;[FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;FFFLorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public final fun observable (Lkotlin/properties/PropertyDelegateProvider;Lkotlin/jvm/functions/Function1;)Lkotlin/properties/PropertyDelegateProvider;
+	public final fun primary (Lkotlin/properties/PropertyDelegateProvider;)Lkotlin/properties/PropertyDelegateProvider;
+	protected final fun radiobutton (Ljava/lang/String;Ljava/lang/Object;[Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lkotlin/properties/PropertyDelegateProvider;
+	protected final synthetic fun radiobutton ([Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun radiobutton$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;Ljava/lang/Object;[Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lkotlin/properties/PropertyDelegateProvider;
+	public static synthetic fun radiobutton$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;[Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun rangeNumber (Ljava/lang/String;[FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;FFFLorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun rangeNumber$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;[FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;FFFLorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun rangeNumberList (Ljava/lang/String;[FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;FFFLorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun rangeNumberList$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;[FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;FFFLorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun rangeSlider (Ljava/lang/String;[FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;FFF)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun rangeSlider (Ljava/lang/String;[FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;FFFLorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun rangeSlider$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;[FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;FFFILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun rangeSlider$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;[FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;FFFLorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun rangeSliderList (Ljava/lang/String;[FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;FFFLorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun rangeSliderList$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;[FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;FFFLorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun singleSelectDropdown (Ljava/lang/String;[Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun singleSelectDropdown$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;[Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun slider (FFFLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun slider (Ljava/lang/String;FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;FFF)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun slider (Ljava/lang/String;FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;FFFLorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun slider$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;FFFLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun slider$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;FFFILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun slider$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;FFFLorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun sliderList (Ljava/lang/String;[FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;FFF)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun sliderList (Ljava/lang/String;[FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;FFFLorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun sliderList$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;[FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;FFFILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun sliderList$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;[FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;FFFLorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun submenu (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Group;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Group;
+	public static synthetic fun submenu$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Group;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Group;
+	protected final synthetic fun switch (Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun switch (ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun switch$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun switch$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun text (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun text (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun text (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun text (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun text$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun text$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun text$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun text$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	protected final synthetic fun textList (Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public static synthetic fun textList$default (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/KtConfig$Provider;
+	public final fun transformed (Lkotlin/properties/PropertyDelegateProvider;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lkotlin/properties/PropertyDelegateProvider;
+	public final fun withCallback (Lkotlin/properties/PropertyDelegateProvider;Lkotlin/jvm/functions/Function1;)Lkotlin/properties/PropertyDelegateProvider;
+	public final fun withObservable (Lkotlin/properties/PropertyDelegateProvider;Lkotlin/jvm/functions/Function1;)Lkotlin/properties/PropertyDelegateProvider;
+}
+
+protected final class org/polyfrost/oneconfig/api/config/v1/KtConfig$DummyProvider : kotlin/properties/PropertyDelegateProvider {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lorg/polyfrost/oneconfig/api/config/v1/Visualizer;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun provideDelegate (Ljava/lang/Object;Lkotlin/reflect/KProperty;)Ljava/lang/Object;
+	public fun provideDelegate (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Lkotlin/reflect/KProperty;)Lkotlin/properties/ReadOnlyProperty;
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/KtConfig$Group {
+	public static final field $stable I
+	public final fun getId ()Ljava/lang/String;
+	public final fun getPath ()Ljava/lang/String;
+}
+
+protected final class org/polyfrost/oneconfig/api/config/v1/KtConfig$Provider : kotlin/properties/PropertyDelegateProvider {
+	public fun <init> (Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Class;Lorg/polyfrost/oneconfig/api/config/v1/Visualizer;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Class;Lorg/polyfrost/oneconfig/api/config/v1/Visualizer;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun provideDelegate (Ljava/lang/Object;Lkotlin/reflect/KProperty;)Ljava/lang/Object;
+	public fun provideDelegate (Lorg/polyfrost/oneconfig/api/config/v1/KtConfig;Lkotlin/reflect/KProperty;)Lkotlin/properties/ReadWriteProperty;
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/PolyColorJson {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/config/v1/PolyColorJson;
+	public static final fun decode (Ljava/lang/String;)Lorg/polyfrost/compose/render/PolyColor;
+	public static final fun decodeOrNull (Ljava/lang/String;)Lorg/polyfrost/compose/render/PolyColor;
+	public static final fun encode (Lorg/polyfrost/compose/render/PolyColor;)Ljava/lang/String;
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/PolyColors {
+	public static final fun copy (Lorg/polyfrost/compose/render/PolyColor;)Lorg/polyfrost/compose/render/PolyColor;
+	public static final fun copy (Lorg/polyfrost/compose/render/PolyColor;I)Lorg/polyfrost/compose/render/PolyColor;
+	public static final fun copy (Lorg/polyfrost/compose/render/PolyColor;IZ)Lorg/polyfrost/compose/render/PolyColor;
+	public static final fun copy (Lorg/polyfrost/compose/render/PolyColor;IZF)Lorg/polyfrost/compose/render/PolyColor;
+	public static final fun copy (Lorg/polyfrost/compose/render/PolyColor;IZFZ)Lorg/polyfrost/compose/render/PolyColor;
+	public static final fun copy (Lorg/polyfrost/compose/render/PolyColor;IZFZI)Lorg/polyfrost/compose/render/PolyColor;
+	public static synthetic fun copy$default (Lorg/polyfrost/compose/render/PolyColor;IZFZIILjava/lang/Object;)Lorg/polyfrost/compose/render/PolyColor;
+}
+
+public abstract class org/polyfrost/oneconfig/api/config/v1/ShareCodeResult {
+	public static final field $stable I
+	public final fun isSuccess ()Z
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/ShareCodeResult$Corrupt : org/polyfrost/oneconfig/api/config/v1/ShareCodeResult {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/Throwable;)V
+	public final fun component1 ()Ljava/lang/Throwable;
+	public final fun copy (Ljava/lang/Throwable;)Lorg/polyfrost/oneconfig/api/config/v1/ShareCodeResult$Corrupt;
+	public static synthetic fun copy$default (Lorg/polyfrost/oneconfig/api/config/v1/ShareCodeResult$Corrupt;Ljava/lang/Throwable;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/ShareCodeResult$Corrupt;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCause ()Ljava/lang/Throwable;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/ShareCodeResult$Success : org/polyfrost/oneconfig/api/config/v1/ShareCodeResult {
+	public static final field $stable I
+	public fun <init> (Ljava/util/List;Ljava/util/List;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/util/List;
+	public final fun copy (Ljava/util/List;Ljava/util/List;)Lorg/polyfrost/oneconfig/api/config/v1/ShareCodeResult$Success;
+	public static synthetic fun copy$default (Lorg/polyfrost/oneconfig/api/config/v1/ShareCodeResult$Success;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/ShareCodeResult$Success;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getApplied ()Ljava/util/List;
+	public final fun getSkipped ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/ShareCodeResult$WrongPrefix : org/polyfrost/oneconfig/api/config/v1/ShareCodeResult {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/config/v1/ShareCodeResult$WrongPrefix;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/ShareCodes {
+	public static final fun applyShareCode (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/ShareCodeResult;
+	public static final fun applyShareCode (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lorg/polyfrost/oneconfig/api/config/v1/ShareCodeResult;
+	public static synthetic fun applyShareCode$default (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/ShareCodeResult;
+	public static final fun toShareCode (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;)Ljava/lang/String;
+	public static final fun toShareCode (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/lang/String;
+	public static synthetic fun toShareCode$default (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/lang/String;
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/config/v1/SliderBounds {
+	public fun max (F)F
+	public fun min (F)F
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/TreeBuilders {
+	public static final fun button (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun button (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun button (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun button (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static synthetic fun button$default (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun color (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Lorg/polyfrost/compose/render/PolyColor;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun color (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Lorg/polyfrost/compose/render/PolyColor;Z)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun color (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Lorg/polyfrost/compose/render/PolyColor;ZZ)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun color (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Lorg/polyfrost/compose/render/PolyColor;ZZLjava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun color (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Lorg/polyfrost/compose/render/PolyColor;ZZLjava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun color (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Lorg/polyfrost/compose/render/PolyColor;ZZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static synthetic fun color$default (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Lorg/polyfrost/compose/render/PolyColor;ZZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun dropdown (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;ILjava/util/List;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun dropdown (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;ILjava/util/List;Ljava/util/Map;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun dropdown (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;ILjava/util/List;Ljava/util/Map;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun dropdown (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;ILjava/util/List;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun dropdown (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;ILjava/util/List;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun dropdown (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Enum;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun dropdown (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Enum;Ljava/util/Map;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun dropdown (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Enum;Ljava/util/Map;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun dropdown (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Enum;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun dropdown (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Enum;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static synthetic fun dropdown$default (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;ILjava/util/List;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static synthetic fun dropdown$default (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Enum;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun group (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	public static final fun group (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;ZLkotlin/jvm/functions/Function1;)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	public static final fun group (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;ZZLkotlin/jvm/functions/Function1;)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	public static final fun group (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;ZZZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	public static final fun group (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;ZZZLjava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	public static final fun group (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;ZZZLjava/lang/String;Lkotlin/jvm/functions/Function1;)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	public static final fun group (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;ZZZLkotlin/jvm/functions/Function1;)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	public static synthetic fun group$default (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;ZZZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	public static final fun hidden (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun keybind (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun keybind (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun keybind (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun keybind (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun keybind (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static synthetic fun keybind$default (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun slider (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;FFF)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun slider (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;FFFF)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun slider (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;FFFFLjava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun slider (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;FFFFLjava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun slider (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;FFFFLjava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun slider (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;FFFFLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static synthetic fun slider$default (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;FFFFLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun switch (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Z)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun switch (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun switch (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun switch (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static synthetic fun switch$default (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun text (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun text (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun text (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun text (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun text (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun text (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun text (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun text (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun text (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun text (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZI)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun text (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static synthetic fun text$default (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/TreeList {
+	public static final field $stable I
+	public static final field Companion Lorg/polyfrost/oneconfig/api/config/v1/TreeList$Companion;
+	public static final field ENTRY_TITLE Ljava/lang/String;
+	public static final field ENTRY_TOGGLE Ljava/lang/String;
+	public static final field KEY Ljava/lang/String;
+	public final fun add ()Z
+	public final fun addListener (Ljava/lang/Runnable;)V
+	public final fun entries ()Ljava/util/List;
+	public final fun entryToggle (Lorg/polyfrost/oneconfig/api/config/v1/Tree;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public final fun getCanReset ()Z
+	public final fun getMaxEntries ()I
+	public final fun getMinEntries ()I
+	public final fun getProperty ()Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public final fun getSize ()I
+	public final fun indexOf (Ljava/lang/Object;)I
+	public final fun move (II)Z
+	public final fun newEntry ()Ljava/lang/Object;
+	public static final fun of (Lorg/polyfrost/oneconfig/api/config/v1/Property;)Lorg/polyfrost/oneconfig/api/config/v1/TreeList;
+	public static final fun ofEntry (Lorg/polyfrost/oneconfig/api/config/v1/Tree;)Lorg/polyfrost/oneconfig/api/config/v1/TreeList;
+	public final fun pollChanges ()Z
+	public static final fun property (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/util/function/Supplier;Ljava/util/function/Consumer;Ljava/util/function/Supplier;Ljava/util/function/BiFunction;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static final fun property (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/util/function/Supplier;Ljava/util/function/Consumer;Ljava/util/function/Supplier;Ljava/util/function/BiFunction;Ljava/util/function/Supplier;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public final fun remove (I)Z
+	public final fun removeListener (Ljava/lang/Runnable;)V
+	public final fun replace (Ljava/util/List;)Z
+	public final fun reset ()Z
+	public final fun title (I)Ljava/lang/String;
+	public final fun toggleOf (Ljava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public final fun tree (I)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	public final fun treeOf (Ljava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	public final fun trees ()Ljava/util/List;
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/TreeList$Companion {
+	public final fun of (Lorg/polyfrost/oneconfig/api/config/v1/Property;)Lorg/polyfrost/oneconfig/api/config/v1/TreeList;
+	public final fun ofEntry (Lorg/polyfrost/oneconfig/api/config/v1/Tree;)Lorg/polyfrost/oneconfig/api/config/v1/TreeList;
+	public final fun property (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/util/function/Supplier;Ljava/util/function/Consumer;Ljava/util/function/Supplier;Ljava/util/function/BiFunction;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public final fun property (Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/util/function/Supplier;Ljava/util/function/Consumer;Ljava/util/function/Supplier;Ljava/util/function/BiFunction;Ljava/util/function/Supplier;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public static synthetic fun property$default (Lorg/polyfrost/oneconfig/api/config/v1/TreeList$Companion;Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/util/function/Supplier;Ljava/util/function/Consumer;Ljava/util/function/Supplier;Ljava/util/function/BiFunction;Ljava/util/function/Supplier;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/Property;
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/TreeObjects {
+	public static final fun setOptions (Lorg/polyfrost/oneconfig/api/config/v1/Property;Ljava/util/List;)V
+	public static final fun setOptions (Lorg/polyfrost/oneconfig/api/config/v1/Property;Ljava/util/List;Ljava/util/Map;)V
+	public static synthetic fun setOptions$default (Lorg/polyfrost/oneconfig/api/config/v1/Property;Ljava/util/List;Ljava/util/Map;ILjava/lang/Object;)V
+	public static final synthetic fun treeFromObject (Ljava/lang/Object;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	public static synthetic fun treeFromObject$default (Ljava/lang/Object;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Trees {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/config/v1/Trees;
+	public static final fun fromObject (Ljava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	public static final fun fromObject (Ljava/lang/Object;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	public static synthetic fun fromObject$default (Ljava/lang/Object;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/config/v1/ValueFormatter {
+	public abstract fun format (Ljava/lang/Number;)Ljava/lang/String;
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field Companion Lorg/polyfrost/oneconfig/api/config/v1/Visualizer$Companion;
+	public abstract fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$ButtonVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$CheckboxVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$ColorListVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$ColorVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$Companion {
+	public final fun get (Ljava/lang/Class;)Lorg/polyfrost/oneconfig/api/config/v1/Visualizer;
+	public final fun register (Ljava/lang/Class;Lorg/polyfrost/oneconfig/api/config/v1/Visualizer;)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$DraggableListVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$DropdownVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$EffectListVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$FileListVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$FileVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$InfoVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$InheritableSliderVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$ItemListVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$KeybindVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$MultiSelectDropdownVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$NumberChainVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$NumberListVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$NumberVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$RadioVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$RangeNumberListVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$RangeNumberVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$RangeSliderListVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$RangeSliderVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$SliderListVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$SliderVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$SwitchVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$TextListVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$TextVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/Visualizer$TreeListVisualizer : org/polyfrost/oneconfig/api/config/v1/Visualizer {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun visualize (Lorg/polyfrost/oneconfig/api/config/v1/Property;Landroidx/compose/runtime/Composer;I)V
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/Accordion : java/lang/annotation/Annotation {
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun categoryKey ()Ljava/lang/String;
+	public abstract fun categoryTranslation ()Z
+	public abstract fun collapsed ()Z
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun descriptionKey ()Ljava/lang/String;
+	public abstract fun descriptionTranslation ()Z
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun index ()I
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun subcategoryKey ()Ljava/lang/String;
+	public abstract fun subcategoryTranslation ()Z
+	public abstract fun title ()Ljava/lang/String;
+	public abstract fun titleKey ()Ljava/lang/String;
+	public abstract fun titleTranslation ()Z
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/Button : java/lang/annotation/Annotation {
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun categoryKey ()Ljava/lang/String;
+	public abstract fun categoryTranslation ()Z
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun descriptionKey ()Ljava/lang/String;
+	public abstract fun descriptionTranslation ()Z
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun subcategoryKey ()Ljava/lang/String;
+	public abstract fun subcategoryTranslation ()Z
+	public abstract fun text ()Ljava/lang/String;
+	public abstract fun textKey ()Ljava/lang/String;
+	public abstract fun title ()Ljava/lang/String;
+	public abstract fun titleKey ()Ljava/lang/String;
+	public abstract fun titleTranslation ()Z
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/Checkbox : java/lang/annotation/Annotation {
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun categoryKey ()Ljava/lang/String;
+	public abstract fun categoryTranslation ()Z
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun descriptionKey ()Ljava/lang/String;
+	public abstract fun descriptionTranslation ()Z
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun subcategoryKey ()Ljava/lang/String;
+	public abstract fun subcategoryTranslation ()Z
+	public abstract fun title ()Ljava/lang/String;
+	public abstract fun titleKey ()Ljava/lang/String;
+	public abstract fun titleTranslation ()Z
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/Color : java/lang/annotation/Annotation {
+	public abstract fun alpha ()Z
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun categoryKey ()Ljava/lang/String;
+	public abstract fun categoryTranslation ()Z
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun descriptionKey ()Ljava/lang/String;
+	public abstract fun descriptionTranslation ()Z
+	public abstract fun gradient ()Z
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun subcategoryKey ()Ljava/lang/String;
+	public abstract fun subcategoryTranslation ()Z
+	public abstract fun swatch ()Z
+	public abstract fun title ()Ljava/lang/String;
+	public abstract fun titleKey ()Ljava/lang/String;
+	public abstract fun titleTranslation ()Z
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/ColorList : java/lang/annotation/Annotation {
+	public abstract fun addText ()Ljava/lang/String;
+	public abstract fun addTextTranslation ()Z
+	public abstract fun alpha ()Z
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun categoryTranslation ()Z
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun descriptionTranslation ()Z
+	public abstract fun fullWidth ()Z
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun maxEntries ()I
+	public abstract fun reorderable ()Z
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun subcategoryTranslation ()Z
+	public abstract fun title ()Ljava/lang/String;
+	public abstract fun titleTranslation ()Z
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/DependsOn : java/lang/annotation/Annotation {
+	public abstract fun value ()[Ljava/lang/String;
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/DraggableList : java/lang/annotation/Annotation {
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun categoryKey ()Ljava/lang/String;
+	public abstract fun categoryTranslation ()Z
+	public abstract fun checkable ()Z
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun descriptionKey ()Ljava/lang/String;
+	public abstract fun descriptionTranslation ()Z
+	public abstract fun fullWidth ()Z
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun options ()[Ljava/lang/String;
+	public abstract fun optionsKey ()[Ljava/lang/String;
+	public abstract fun optionsTranslation ()Z
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun subcategoryKey ()Ljava/lang/String;
+	public abstract fun subcategoryTranslation ()Z
+	public abstract fun title ()Ljava/lang/String;
+	public abstract fun titleKey ()Ljava/lang/String;
+	public abstract fun titleTranslation ()Z
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/Dropdown : java/lang/annotation/Annotation {
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun categoryKey ()Ljava/lang/String;
+	public abstract fun categoryTranslation ()Z
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun descriptionKey ()Ljava/lang/String;
+	public abstract fun descriptionTranslation ()Z
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun options ()[Ljava/lang/String;
+	public abstract fun optionsKey ()[Ljava/lang/String;
+	public abstract fun optionsTranslation ()Z
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun subcategoryKey ()Ljava/lang/String;
+	public abstract fun subcategoryTranslation ()Z
+	public abstract fun title ()Ljava/lang/String;
+	public abstract fun titleKey ()Ljava/lang/String;
+	public abstract fun titleTranslation ()Z
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/EffectList : java/lang/annotation/Annotation {
+	public abstract fun addText ()Ljava/lang/String;
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun fullWidth ()Z
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun maxEntries ()I
+	public abstract fun reorderable ()Z
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun title ()Ljava/lang/String;
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/File : java/lang/annotation/Annotation {
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun categoryKey ()Ljava/lang/String;
+	public abstract fun categoryTranslation ()Z
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun descriptionKey ()Ljava/lang/String;
+	public abstract fun descriptionTranslation ()Z
+	public abstract fun directory ()Z
+	public abstract fun filterName ()Ljava/lang/String;
+	public abstract fun fullWidth ()Z
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun placeholder ()Ljava/lang/String;
+	public abstract fun placeholderKey ()Ljava/lang/String;
+	public abstract fun placeholderTranslation ()Z
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun subcategoryKey ()Ljava/lang/String;
+	public abstract fun subcategoryTranslation ()Z
+	public abstract fun title ()Ljava/lang/String;
+	public abstract fun titleKey ()Ljava/lang/String;
+	public abstract fun titleTranslation ()Z
+	public abstract fun types ()[Ljava/lang/String;
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/FileList : java/lang/annotation/Annotation {
+	public abstract fun addText ()Ljava/lang/String;
+	public abstract fun addTextTranslation ()Z
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun categoryTranslation ()Z
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun descriptionTranslation ()Z
+	public abstract fun directory ()Z
+	public abstract fun filterName ()Ljava/lang/String;
+	public abstract fun fullWidth ()Z
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun maxEntries ()I
+	public abstract fun placeholder ()Ljava/lang/String;
+	public abstract fun placeholderTranslation ()Z
+	public abstract fun reorderable ()Z
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun subcategoryTranslation ()Z
+	public abstract fun title ()Ljava/lang/String;
+	public abstract fun titleTranslation ()Z
+	public abstract fun types ()[Ljava/lang/String;
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/Include : java/lang/annotation/Annotation {
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/Info : java/lang/annotation/Annotation {
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun categoryKey ()Ljava/lang/String;
+	public abstract fun categoryTranslation ()Z
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun descriptionKey ()Ljava/lang/String;
+	public abstract fun descriptionTranslation ()Z
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun subcategoryKey ()Ljava/lang/String;
+	public abstract fun subcategoryTranslation ()Z
+	public abstract fun title ()Ljava/lang/String;
+	public abstract fun titleKey ()Ljava/lang/String;
+	public abstract fun titleTranslation ()Z
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/ItemList : java/lang/annotation/Annotation {
+	public abstract fun addText ()Ljava/lang/String;
+	public abstract fun addTextTranslation ()Z
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun categoryTranslation ()Z
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun descriptionTranslation ()Z
+	public abstract fun fullWidth ()Z
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun maxEntries ()I
+	public abstract fun reorderable ()Z
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun subcategoryTranslation ()Z
+	public abstract fun title ()Ljava/lang/String;
+	public abstract fun titleTranslation ()Z
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/Keybind : java/lang/annotation/Annotation {
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun categoryKey ()Ljava/lang/String;
+	public abstract fun categoryTranslation ()Z
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun descriptionKey ()Ljava/lang/String;
+	public abstract fun descriptionTranslation ()Z
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun mirrorToVanilla ()Z
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun subcategoryKey ()Ljava/lang/String;
+	public abstract fun subcategoryTranslation ()Z
+	public abstract fun title ()Ljava/lang/String;
+	public abstract fun titleKey ()Ljava/lang/String;
+	public abstract fun titleTranslation ()Z
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/MasterToggle : java/lang/annotation/Annotation {
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/MultiSelectDropdown : java/lang/annotation/Annotation {
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun categoryKey ()Ljava/lang/String;
+	public abstract fun categoryTranslation ()Z
+	public abstract fun checkable ()Z
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun descriptionKey ()Ljava/lang/String;
+	public abstract fun descriptionTranslation ()Z
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun options ()[Ljava/lang/String;
+	public abstract fun optionsKey ()[Ljava/lang/String;
+	public abstract fun optionsTranslation ()Z
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun subcategoryKey ()Ljava/lang/String;
+	public abstract fun subcategoryTranslation ()Z
+	public abstract fun title ()Ljava/lang/String;
+	public abstract fun titleKey ()Ljava/lang/String;
+	public abstract fun titleTranslation ()Z
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/Number : java/lang/annotation/Annotation {
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun categoryKey ()Ljava/lang/String;
+	public abstract fun categoryTranslation ()Z
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun descriptionKey ()Ljava/lang/String;
+	public abstract fun descriptionTranslation ()Z
+	public abstract fun formatter ()Ljava/lang/Class;
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun max ()F
+	public abstract fun min ()F
+	public abstract fun placeholder ()Ljava/lang/String;
+	public abstract fun placeholderKey ()Ljava/lang/String;
+	public abstract fun placeholderTranslation ()Z
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun subcategoryKey ()Ljava/lang/String;
+	public abstract fun subcategoryTranslation ()Z
+	public abstract fun title ()Ljava/lang/String;
+	public abstract fun titleKey ()Ljava/lang/String;
+	public abstract fun titleTranslation ()Z
+	public abstract fun unit ()Ljava/lang/String;
+	public abstract fun unitKey ()Ljava/lang/String;
+	public abstract fun unitTranslation ()Z
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/NumberList : java/lang/annotation/Annotation {
+	public abstract fun addText ()Ljava/lang/String;
+	public abstract fun addTextTranslation ()Z
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun categoryTranslation ()Z
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun descriptionTranslation ()Z
+	public abstract fun formatter ()Ljava/lang/Class;
+	public abstract fun fullWidth ()Z
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun max ()F
+	public abstract fun maxEntries ()I
+	public abstract fun min ()F
+	public abstract fun reorderable ()Z
+	public abstract fun step ()F
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun subcategoryTranslation ()Z
+	public abstract fun title ()Ljava/lang/String;
+	public abstract fun titleTranslation ()Z
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/Option : java/lang/annotation/Annotation {
+	public abstract fun display ()Ljava/lang/Class;
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/PreviousNames : java/lang/annotation/Annotation {
+	public abstract fun value ()[Ljava/lang/String;
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/Primary : java/lang/annotation/Annotation {
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/RadioButton : java/lang/annotation/Annotation {
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun categoryKey ()Ljava/lang/String;
+	public abstract fun categoryTranslation ()Z
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun descriptionKey ()Ljava/lang/String;
+	public abstract fun descriptionTranslation ()Z
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun options ()[Ljava/lang/String;
+	public abstract fun optionsKey ()[Ljava/lang/String;
+	public abstract fun optionsTranslation ()Z
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun subcategoryKey ()Ljava/lang/String;
+	public abstract fun subcategoryTranslation ()Z
+	public abstract fun title ()Ljava/lang/String;
+	public abstract fun titleKey ()Ljava/lang/String;
+	public abstract fun titleTranslation ()Z
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/RangeNumber : java/lang/annotation/Annotation {
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun formatter ()Ljava/lang/Class;
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun max ()F
+	public abstract fun min ()F
+	public abstract fun step ()F
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun title ()Ljava/lang/String;
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/RangeNumberList : java/lang/annotation/Annotation {
+	public abstract fun addText ()Ljava/lang/String;
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun formatter ()Ljava/lang/Class;
+	public abstract fun fullWidth ()Z
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun max ()F
+	public abstract fun maxEntries ()I
+	public abstract fun min ()F
+	public abstract fun reorderable ()Z
+	public abstract fun step ()F
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun title ()Ljava/lang/String;
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/RangeSlider : java/lang/annotation/Annotation {
+	public abstract fun bounds ()Ljava/lang/Class;
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun formatter ()Ljava/lang/Class;
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun max ()F
+	public abstract fun min ()F
+	public abstract fun step ()F
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun title ()Ljava/lang/String;
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/RangeSliderList : java/lang/annotation/Annotation {
+	public abstract fun addText ()Ljava/lang/String;
+	public abstract fun bounds ()Ljava/lang/Class;
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun formatter ()Ljava/lang/Class;
+	public abstract fun fullWidth ()Z
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun max ()F
+	public abstract fun maxEntries ()I
+	public abstract fun min ()F
+	public abstract fun reorderable ()Z
+	public abstract fun step ()F
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun title ()Ljava/lang/String;
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/Slider : java/lang/annotation/Annotation {
+	public abstract fun bounds ()Ljava/lang/Class;
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun categoryKey ()Ljava/lang/String;
+	public abstract fun categoryTranslation ()Z
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun descriptionKey ()Ljava/lang/String;
+	public abstract fun descriptionTranslation ()Z
+	public abstract fun formatter ()Ljava/lang/Class;
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun max ()F
+	public abstract fun min ()F
+	public abstract fun step ()F
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun subcategoryKey ()Ljava/lang/String;
+	public abstract fun subcategoryTranslation ()Z
+	public abstract fun title ()Ljava/lang/String;
+	public abstract fun titleKey ()Ljava/lang/String;
+	public abstract fun titleTranslation ()Z
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/SliderList : java/lang/annotation/Annotation {
+	public abstract fun addText ()Ljava/lang/String;
+	public abstract fun addTextTranslation ()Z
+	public abstract fun bounds ()Ljava/lang/Class;
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun categoryTranslation ()Z
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun descriptionTranslation ()Z
+	public abstract fun formatter ()Ljava/lang/Class;
+	public abstract fun fullWidth ()Z
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun max ()F
+	public abstract fun maxEntries ()I
+	public abstract fun min ()F
+	public abstract fun reorderable ()Z
+	public abstract fun step ()F
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun subcategoryTranslation ()Z
+	public abstract fun title ()Ljava/lang/String;
+	public abstract fun titleTranslation ()Z
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/Submenu : java/lang/annotation/Annotation {
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun title ()Ljava/lang/String;
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/Switch : java/lang/annotation/Annotation {
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun categoryKey ()Ljava/lang/String;
+	public abstract fun categoryTranslation ()Z
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun descriptionKey ()Ljava/lang/String;
+	public abstract fun descriptionTranslation ()Z
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun subcategoryKey ()Ljava/lang/String;
+	public abstract fun subcategoryTranslation ()Z
+	public abstract fun title ()Ljava/lang/String;
+	public abstract fun titleKey ()Ljava/lang/String;
+	public abstract fun titleTranslation ()Z
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/Text : java/lang/annotation/Annotation {
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun categoryKey ()Ljava/lang/String;
+	public abstract fun categoryTranslation ()Z
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun descriptionKey ()Ljava/lang/String;
+	public abstract fun descriptionTranslation ()Z
+	public abstract fun fullWidth ()Z
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun multiline ()Z
+	public abstract fun placeholder ()Ljava/lang/String;
+	public abstract fun placeholderKey ()Ljava/lang/String;
+	public abstract fun placeholderTranslation ()Z
+	public abstract fun regex ()Ljava/lang/String;
+	public abstract fun secure ()Z
+	public abstract fun secureShowChars ()Ljava/lang/String;
+	public abstract fun secureShowLast ()I
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun subcategoryKey ()Ljava/lang/String;
+	public abstract fun title ()Ljava/lang/String;
+	public abstract fun titleKey ()Ljava/lang/String;
+	public abstract fun titleTranslation ()Z
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/TextList : java/lang/annotation/Annotation {
+	public abstract fun addText ()Ljava/lang/String;
+	public abstract fun addTextTranslation ()Z
+	public abstract fun category ()Ljava/lang/String;
+	public abstract fun categoryTranslation ()Z
+	public abstract fun description ()Ljava/lang/String;
+	public abstract fun descriptionTranslation ()Z
+	public abstract fun fullWidth ()Z
+	public abstract fun icon ()Ljava/lang/String;
+	public abstract fun maxEntries ()I
+	public abstract fun placeholder ()Ljava/lang/String;
+	public abstract fun placeholderTranslation ()Z
+	public abstract fun regex ()Ljava/lang/String;
+	public abstract fun reorderable ()Z
+	public abstract fun subcategory ()Ljava/lang/String;
+	public abstract fun subcategoryTranslation ()Z
+	public abstract fun title ()Ljava/lang/String;
+	public abstract fun titleTranslation ()Z
+}
+
+public abstract interface annotation class org/polyfrost/oneconfig/api/config/v1/annotations/TranslatedDefault : java/lang/annotation/Annotation {
+	public abstract fun value ()Ljava/lang/String;
+}
+
+public class org/polyfrost/oneconfig/api/config/v1/backend/impl/FileBackend : org/polyfrost/oneconfig/api/config/v1/backend/Backend {
+	public final field folder Ljava/nio/file/Path;
+	public fun <init> (Ljava/nio/file/Path;[Lorg/polyfrost/oneconfig/api/config/v1/serialize/impl/FileSerializer;)V
+	public fun addSerializer (Lorg/polyfrost/oneconfig/api/config/v1/serialize/impl/FileSerializer;)V
+	public fun addWatcher ()Lorg/polyfrost/oneconfig/api/config/v1/backend/impl/FileBackend;
+	public fun closeWatcher ()V
+	protected fun corrupt0 (Lorg/polyfrost/oneconfig/api/config/v1/Tree;)Z
+	protected fun delete0 (Lorg/polyfrost/oneconfig/api/config/v1/Tree;)Z
+	public fun dodge (Ljava/lang/String;)V
+	public fun gatherAll ()Ljava/util/Collection;
+	public fun gatherAll (Ljava/lang/String;)Ljava/util/Collection;
+	protected fun getSerializer (Ljava/nio/file/Path;)Lorg/polyfrost/oneconfig/api/config/v1/serialize/impl/FileSerializer;
+	public fun getSerializers ()Ljava/util/Collection;
+	public fun hasWatcher ()Z
+	protected fun load0 (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	public fun load0 (Ljava/nio/file/Path;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	protected static fun mkdirs (Ljava/nio/file/Path;)Ljava/nio/file/Path;
+	protected static fun read (Ljava/nio/file/Path;)Ljava/lang/String;
+	public fun save0 (Lorg/polyfrost/oneconfig/api/config/v1/Tree;)Z
+	protected static fun write (Ljava/nio/file/Path;Ljava/lang/String;)V
+}
+
+public class org/polyfrost/oneconfig/api/config/v1/collect/impl/OneConfigCollector : org/polyfrost/oneconfig/api/config/v1/collect/impl/ReflectiveCollector {
+	public fun <init> ()V
+	public fun collect (Ljava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	protected fun handleField (Ljava/lang/reflect/Field;Ljava/lang/Object;Lorg/polyfrost/oneconfig/api/config/v1/Tree;)V
+	protected fun handleInnerClass (Ljava/lang/Class;Ljava/lang/Object;ILorg/polyfrost/oneconfig/api/config/v1/Tree;)V
+	protected fun handleMetadata (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Lorg/polyfrost/oneconfig/api/config/v1/Property;Ljava/lang/annotation/Annotation;Lorg/polyfrost/oneconfig/api/config/v1/annotations/Option;Ljava/lang/reflect/Field;)V
+	protected fun handleMethod (Ljava/lang/reflect/Method;Ljava/lang/Object;Lorg/polyfrost/oneconfig/api/config/v1/Tree;)V
+}
+
+public abstract class org/polyfrost/oneconfig/api/config/v1/collect/impl/ReflectiveCollector : org/polyfrost/oneconfig/api/config/v1/collect/PropertyCollector {
+	protected static final field LOGGER Lorg/apache/logging/log4j/Logger;
+	protected final field maxDepth I
+	public fun <init> (I)V
+	public fun collect (Ljava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	public fun handle (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/Object;I)V
+	protected abstract fun handleField (Ljava/lang/reflect/Field;Ljava/lang/Object;Lorg/polyfrost/oneconfig/api/config/v1/Tree;)V
+	protected abstract fun handleInnerClass (Ljava/lang/Class;Ljava/lang/Object;ILorg/polyfrost/oneconfig/api/config/v1/Tree;)V
+	protected abstract fun handleMethod (Ljava/lang/reflect/Method;Ljava/lang/Object;Lorg/polyfrost/oneconfig/api/config/v1/Tree;)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL {
+	public static final field $stable I
+	public static final field Companion Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun accordion (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL;
+	public static synthetic fun accordion$default (Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL;
+	public final fun button (Ljava/lang/Runnable;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$RunnableProp;
+	public final fun checkbox (Z)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Prop;
+	public final fun color (Lorg/polyfrost/compose/render/PolyColor;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$ColorProp;
+	public final fun colorList ([I)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$ColorListProp;
+	public static final fun config (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public final fun draggableList ([Ljava/lang/String;[Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$DraggableListProp;
+	public final fun dropdown (I[Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$OptionsProp;
+	public final synthetic fun dropdown (I[Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Prop;
+	public final fun effectList ([Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$ListProp;
+	public final fun file (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$FileProp;
+	public static synthetic fun file$default (Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$FileProp;
+	public final fun fileList ([Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$FileListProp;
+	public final fun getTree ()Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	public final fun info (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Prop;
+	public static synthetic fun info$default (Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Prop;
+	public final fun itemList ([Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$ListProp;
+	public final fun keybind (Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Prop;
+	public final fun multiSelectDropdown ([Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$OptionsProp;
+	public final fun number (F)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$FloatProp;
+	public final fun number (I)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$IntProp;
+	public final fun numberList ([F)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$NumberListProp;
+	public final fun previousNames (Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Prop;[Ljava/lang/String;)V
+	public final fun put (Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Prop;Lorg/polyfrost/oneconfig/api/config/v1/Visualizer;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Prop;
+	public final fun radiobutton (I[Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$OptionsProp;
+	public final synthetic fun radiobutton (I[Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Prop;
+	public final fun rangeNumber (FF)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$RangeProp;
+	public final fun rangeNumberList ([F)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$NumberListProp;
+	public final fun rangeSlider (FF)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$RangeProp;
+	public final fun rangeSliderList ([F)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$NumberListProp;
+	public final fun singleSelectDropdown (I[Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$OptionsProp;
+	public final fun slider (F)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$FloatProp;
+	public final fun slider (I)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$IntProp;
+	public final fun sliderList ([F)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$NumberListProp;
+	public final fun subconfig (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL;
+	public static synthetic fun subconfig$default (Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL;
+	public final fun switch (Z)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Prop;
+	public final fun text (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$TextProp;
+	public final fun textList ([Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$TextListProp;
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$ColorListProp : org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$ListProp {
+	public static final field $stable I
+	public fun <init> ([I)V
+	public final fun getAlpha ()Z
+	public final fun setAlpha (Z)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$ColorProp : org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Prop {
+	public static final field $stable I
+	public fun <init> (Lorg/polyfrost/compose/render/PolyColor;)V
+	public final fun getAlpha ()Z
+	public final fun getSwatch ()Z
+	public final fun setAlpha (Z)V
+	public final fun setSwatch (Z)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Companion {
+	public final fun config (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun config$default (Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Companion;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$DraggableListProp : org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$OptionsProp {
+	public static final field $stable I
+	public fun <init> ([Ljava/lang/String;[Ljava/lang/String;)V
+	public final fun getCheckable ()Z
+	public final fun setCheckable (Z)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$FileListProp : org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$ListProp {
+	public static final field $stable I
+	public fun <init> ([Ljava/lang/String;)V
+	public final fun getDirectory ()Z
+	public final fun getFilterName ()Ljava/lang/String;
+	public final fun getPlaceholder ()Ljava/lang/String;
+	public final fun getPlaceholderKey ()Ljava/lang/String;
+	public final fun getTypes ()[Ljava/lang/String;
+	public final fun setDirectory (Z)V
+	public final fun setFilterName (Ljava/lang/String;)V
+	public final fun setPlaceholder (Ljava/lang/String;)V
+	public final fun setPlaceholderKey (Ljava/lang/String;)V
+	public final fun setTypes ([Ljava/lang/String;)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$FileProp : org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Prop {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;)V
+	public final fun getDirectory ()Z
+	public final fun getFilterName ()Ljava/lang/String;
+	public final fun getPlaceholder ()Ljava/lang/String;
+	public final fun getPlaceholderKey ()Ljava/lang/String;
+	public final fun getTypes ()[Ljava/lang/String;
+	public final fun setDirectory (Z)V
+	public final fun setFilterName (Ljava/lang/String;)V
+	public final fun setPlaceholder (Ljava/lang/String;)V
+	public final fun setPlaceholderKey (Ljava/lang/String;)V
+	public final fun setTypes ([Ljava/lang/String;)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$FloatProp : org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Prop {
+	public static final field $stable I
+	public fun <init> (F)V
+	public final fun getFormatter ()Lorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;
+	public final fun getMax ()F
+	public final fun getMin ()F
+	public final fun getPlaceholder ()Ljava/lang/String;
+	public final fun getPlaceholderKey ()Ljava/lang/String;
+	public final fun getStep ()Ljava/lang/Float;
+	public final fun getUnit ()Ljava/lang/String;
+	public final fun getUnitKey ()Ljava/lang/String;
+	public final fun setFormatter (Lorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;)V
+	public final fun setMax (F)V
+	public final fun setMin (F)V
+	public final fun setPlaceholder (Ljava/lang/String;)V
+	public final fun setPlaceholderKey (Ljava/lang/String;)V
+	public final fun setStep (Ljava/lang/Float;)V
+	public final fun setUnit (Ljava/lang/String;)V
+	public final fun setUnitKey (Ljava/lang/String;)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$IntProp : org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Prop {
+	public static final field $stable I
+	public fun <init> (I)V
+	public final fun getFormatter ()Lorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;
+	public final fun getMax ()I
+	public final fun getMin ()I
+	public final fun getPlaceholder ()Ljava/lang/String;
+	public final fun getPlaceholderKey ()Ljava/lang/String;
+	public final fun getStep ()Ljava/lang/Float;
+	public final fun getUnit ()Ljava/lang/String;
+	public final fun getUnitKey ()Ljava/lang/String;
+	public final fun setFormatter (Lorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;)V
+	public final fun setMax (I)V
+	public final fun setMin (I)V
+	public final fun setPlaceholder (Ljava/lang/String;)V
+	public final fun setPlaceholderKey (Ljava/lang/String;)V
+	public final fun setStep (Ljava/lang/Float;)V
+	public final fun setUnit (Ljava/lang/String;)V
+	public final fun setUnitKey (Ljava/lang/String;)V
+}
+
+public class org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$ListProp : org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Prop {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/Object;Ljava/lang/Class;)V
+	public final fun getAddText ()Ljava/lang/String;
+	public final fun getAddTextKey ()Ljava/lang/String;
+	public final fun getMaxEntries ()I
+	public final fun getReorderable ()Z
+	public final fun setAddText (Ljava/lang/String;)V
+	public final fun setAddTextKey (Ljava/lang/String;)V
+	public final fun setMaxEntries (I)V
+	public final fun setReorderable (Z)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$NumberListProp : org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$ListProp {
+	public static final field $stable I
+	public fun <init> ([F)V
+	public final fun getFormatter ()Lorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;
+	public final fun getMax ()Ljava/lang/Float;
+	public final fun getMin ()Ljava/lang/Float;
+	public final fun getStep ()Ljava/lang/Float;
+	public final fun setFormatter (Lorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;)V
+	public final fun setMax (Ljava/lang/Float;)V
+	public final fun setMin (Ljava/lang/Float;)V
+	public final fun setStep (Ljava/lang/Float;)V
+}
+
+public class org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$OptionsProp : org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Prop {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/Object;Ljava/lang/Class;[Ljava/lang/String;)V
+	public final fun getOptionKeys ()[Ljava/lang/String;
+	public final fun setOptionKeys ([Ljava/lang/String;)V
+}
+
+public class org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Prop {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/Object;Ljava/lang/Class;)V
+	public fun <init> (Lorg/polyfrost/oneconfig/api/config/v1/Property;)V
+	public final fun dependsOn (Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Prop;Z)V
+	public static synthetic fun dependsOn$default (Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Prop;Lorg/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Prop;ZILjava/lang/Object;)V
+	public final fun get (Ljava/lang/String;)Ljava/lang/Object;
+	public final fun getCategory ()Ljava/lang/String;
+	public final fun getCategoryKey ()Ljava/lang/String;
+	public final fun getDescription ()Ljava/lang/Object;
+	public final fun getDescriptionKey ()Ljava/lang/String;
+	public final fun getFullWidth ()Z
+	public final fun getIcon ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getOwner ()Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	public final fun getProperty ()Lorg/polyfrost/oneconfig/api/config/v1/Property;
+	public final fun getSubcategory ()Ljava/lang/String;
+	public final fun getSubcategoryKey ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/Object;
+	public final fun getTitleKey ()Ljava/lang/String;
+	public final fun getValue ()Ljava/lang/Object;
+	public final fun set (Ljava/lang/String;Ljava/lang/Object;)V
+	public final fun setCategory (Ljava/lang/String;)V
+	public final fun setCategoryKey (Ljava/lang/String;)V
+	public final fun setDescription (Ljava/lang/Object;)V
+	public final fun setDescriptionKey (Ljava/lang/String;)V
+	public final fun setFullWidth (Z)V
+	public final fun setIcon (Ljava/lang/String;)V
+	public final fun setId (Ljava/lang/String;)V
+	public final fun setOwner (Lorg/polyfrost/oneconfig/api/config/v1/Tree;)V
+	public final fun setSubcategory (Ljava/lang/String;)V
+	public final fun setSubcategoryKey (Ljava/lang/String;)V
+	public final fun setTitle (Ljava/lang/Object;)V
+	public final fun setTitleKey (Ljava/lang/String;)V
+	public final fun setValue (Ljava/lang/Object;)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$RangeProp : org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Prop {
+	public static final field $stable I
+	public fun <init> ([F)V
+	public final fun getFormatter ()Lorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;
+	public final fun getMax ()Ljava/lang/Float;
+	public final fun getMin ()Ljava/lang/Float;
+	public final fun getStep ()Ljava/lang/Float;
+	public final fun setFormatter (Lorg/polyfrost/oneconfig/api/config/v1/ValueFormatter;)V
+	public final fun setMax (Ljava/lang/Float;)V
+	public final fun setMin (Ljava/lang/Float;)V
+	public final fun setStep (Ljava/lang/Float;)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$RunnableProp : org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Prop {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/Runnable;)V
+	public final fun getAction ()Ljava/lang/Runnable;
+	public final fun getText ()Ljava/lang/String;
+	public final fun getTextKey ()Ljava/lang/String;
+	public final fun setAction (Ljava/lang/Runnable;)V
+	public final fun setText (Ljava/lang/String;)V
+	public final fun setTextKey (Ljava/lang/String;)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$TextListProp : org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$ListProp {
+	public static final field $stable I
+	public fun <init> ([Ljava/lang/String;)V
+	public final fun getPlaceholder ()Ljava/lang/String;
+	public final fun getPlaceholderKey ()Ljava/lang/String;
+	public final fun getRegex ()Ljava/lang/String;
+	public final fun setPlaceholder (Ljava/lang/String;)V
+	public final fun setPlaceholderKey (Ljava/lang/String;)V
+	public final fun setRegex (Ljava/lang/String;)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$TextProp : org/polyfrost/oneconfig/api/config/v1/dsl/ConfigDSL$Prop {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;)V
+	public final fun getMultiline ()Z
+	public final fun getPlaceholder ()Ljava/lang/String;
+	public final fun getPlaceholderKey ()Ljava/lang/String;
+	public final fun getRegex ()Ljava/lang/String;
+	public final fun getSecure ()Z
+	public final fun getSecureShowChars ()Ljava/lang/String;
+	public final fun getSecureShowLast ()I
+	public final fun setMultiline (Z)V
+	public final fun setPlaceholder (Ljava/lang/String;)V
+	public final fun setPlaceholderKey (Ljava/lang/String;)V
+	public final fun setRegex (Ljava/lang/String;)V
+	public final fun setSecure (Z)V
+	public final fun setSecureShowChars (Ljava/lang/String;)V
+	public final fun setSecureShowLast (I)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/dsl/Tree_extensionsKt {
+	public static final fun getCategory (Lorg/polyfrost/oneconfig/api/config/v1/Node;)Ljava/lang/String;
+	public static final fun getIcon (Lorg/polyfrost/oneconfig/api/config/v1/Node;)Ljava/lang/String;
+	public static final fun getIndex (Lorg/polyfrost/oneconfig/api/config/v1/Node;)Ljava/lang/Integer;
+	public static final fun getNoCache (Lorg/polyfrost/oneconfig/api/config/v1/Tree;)Z
+	public static final fun getSaveFunction (Lorg/polyfrost/oneconfig/api/config/v1/Tree;)Ljava/lang/Runnable;
+	public static final fun getSubcategory (Lorg/polyfrost/oneconfig/api/config/v1/Node;)Ljava/lang/String;
+	public static final fun getUiOnly (Lorg/polyfrost/oneconfig/api/config/v1/Tree;)Z
+	public static final fun getVisualizer (Lorg/polyfrost/oneconfig/api/config/v1/Property;)Ljava/lang/Class;
+	public static final fun setCategory (Lorg/polyfrost/oneconfig/api/config/v1/Node;Ljava/lang/String;)V
+	public static final fun setIcon (Lorg/polyfrost/oneconfig/api/config/v1/Node;Ljava/lang/String;)V
+	public static final fun setIndex (Lorg/polyfrost/oneconfig/api/config/v1/Node;Ljava/lang/Integer;)V
+	public static final fun setNoCache (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Z)V
+	public static final fun setSaveFunction (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Ljava/lang/Runnable;)V
+	public static final fun setSubcategory (Lorg/polyfrost/oneconfig/api/config/v1/Node;Ljava/lang/String;)V
+	public static final fun setUiOnly (Lorg/polyfrost/oneconfig/api/config/v1/Tree;Z)V
+	public static final fun setVisualizer (Lorg/polyfrost/oneconfig/api/config/v1/Property;Ljava/lang/Class;)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/migrate/ConfigMigrations {
+	public static final field $stable I
+	public static final field INSTANCE Lorg/polyfrost/oneconfig/api/config/v1/migrate/ConfigMigrations;
+	public static final fun register (Ljava/lang/String;ILkotlin/jvm/functions/Function1;)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/migrate/MigrationScope {
+	public static final field $stable I
+	public final fun deleteFile (Ljava/lang/String;)Z
+	public final fun editJson (Ljava/lang/String;ZLkotlin/jvm/functions/Function1;)Z
+	public static synthetic fun editJson$default (Lorg/polyfrost/oneconfig/api/config/v1/migrate/MigrationScope;Ljava/lang/String;ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)Z
+	public final fun exists (Ljava/lang/String;)Z
+	public final fun getModId ()Ljava/lang/String;
+	public final fun getProfileFolder ()Ljava/nio/file/Path;
+	public final fun getVersion ()I
+	public final fun listFiles (Ljava/lang/String;Ljava/lang/String;)Ljava/util/List;
+	public static synthetic fun listFiles$default (Lorg/polyfrost/oneconfig/api/config/v1/migrate/MigrationScope;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/util/List;
+	public final fun moveFile (Ljava/lang/String;Ljava/lang/String;Z)Z
+	public static synthetic fun moveFile$default (Lorg/polyfrost/oneconfig/api/config/v1/migrate/MigrationScope;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Z
+	public final fun moveKey (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z
+	public static synthetic fun moveKey$default (Lorg/polyfrost/oneconfig/api/config/v1/migrate/MigrationScope;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Z
+	public final fun readJson (Ljava/lang/String;)Ljava/util/Map;
+	public final fun readText (Ljava/lang/String;)Ljava/lang/String;
+	public final fun removeKeys (Ljava/lang/String;[Ljava/lang/String;)Z
+	public final fun renameKey (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun resolve (Ljava/lang/String;)Ljava/nio/file/Path;
+	public final fun writeJson (Ljava/lang/String;Ljava/util/Map;)V
+	public final fun writeText (Ljava/lang/String;Ljava/lang/String;)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/serialize/adapter/impl/OneConfigKeybindAdapter : org/polyfrost/oneconfig/api/config/v1/serialize/adapter/Adapter {
+	public fun <init> ()V
+	public fun <init> (Lorg/polyfrost/oneconfig/api/ui/v1/keybind/internal/KeybindCodec;)V
+	public synthetic fun deserialize (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun deserialize (Ljava/util/Map;)Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;
+	public fun getOutputClass ()Ljava/lang/Class;
+	public fun getTargetClass ()Ljava/lang/Class;
+	public synthetic fun serialize (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun serialize (Lorg/polyfrost/oneconfig/api/ui/v1/keybind/OneConfigKeybind;)Ljava/util/Map;
+}
+
+public class org/polyfrost/oneconfig/api/config/v1/serialize/adapter/impl/PolyColorAdapter : org/polyfrost/oneconfig/api/config/v1/serialize/adapter/Adapter {
+	public fun <init> ()V
+	public synthetic fun deserialize (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun deserialize (Ljava/lang/Object;)Lorg/polyfrost/compose/render/PolyColor;
+	public fun getOutputClass ()Ljava/lang/Class;
+	public fun getTargetClass ()Ljava/lang/Class;
+	public synthetic fun serialize (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun serialize (Lorg/polyfrost/compose/render/PolyColor;)Ljava/lang/Object;
+}
+
+public abstract interface class org/polyfrost/oneconfig/api/config/v1/serialize/impl/FileSerializer : org/polyfrost/oneconfig/api/config/v1/serialize/Serializer {
+	public abstract fun getExtensions ()[Ljava/lang/String;
+}
+
+public class org/polyfrost/oneconfig/api/config/v1/serialize/impl/NightConfigSerializer : org/polyfrost/oneconfig/api/config/v1/serialize/impl/FileSerializer {
+	public static final field ALL [Lorg/polyfrost/oneconfig/api/config/v1/serialize/impl/FileSerializer;
+	public static final field JSON Lorg/polyfrost/oneconfig/api/config/v1/serialize/impl/FileSerializer;
+	public static final field TOML Lorg/polyfrost/oneconfig/api/config/v1/serialize/impl/FileSerializer;
+	public static final field YAML Lorg/polyfrost/oneconfig/api/config/v1/serialize/impl/FileSerializer;
+	public fun <init> (Lcom/electronwill/nightconfig/core/io/ConfigWriter;Lcom/electronwill/nightconfig/core/io/ConfigParser;[Ljava/lang/String;)V
+	public synthetic fun deserialize (Ljava/lang/Object;)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	public fun deserialize (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/Tree;
+	public fun getExtensions ()[Ljava/lang/String;
+	public synthetic fun serialize (Lorg/polyfrost/oneconfig/api/config/v1/Tree;)Ljava/lang/Object;
+	public fun serialize (Lorg/polyfrost/oneconfig/api/config/v1/Tree;)Ljava/lang/String;
+}
+

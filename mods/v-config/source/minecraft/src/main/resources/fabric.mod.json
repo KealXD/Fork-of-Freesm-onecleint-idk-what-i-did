@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "id": "oneconfig",
+  "provides": [
+    "oneconfigv1",
+    "oneconfigbootstrap"
+  ],
+  "name": "V Config",
+  "version": "${mod_version}",
+  "description": "All your mod settings in one place. Comes with BRTHRHD Client. A modified version of OneConfig by Polyfrost, conveyed under the GNU GPL v3 with the OneConfig Additional Terms (see META-INF/licenses).",
+  "authors": [
+    "BRTHRHD Client"
+  ],
+  "contributors": [
+    "Polyfrost (original OneConfig authors)"
+  ],
+  "contact": {
+    "homepage": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did",
+    "sources": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/tree/main/mods/v-config",
+    "issues": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/issues"
+  },
+  "icon": "oneconfig-icon.png",
+  "license": "GPL-3.0-only",
+  "environment": "client",
+  "accessWidener": "oneconfigv1.classtweaker",
+  "mixins": [
+    "mixins.oneconfigv1.init.json",
+    "mixins.oneconfigv1.json"
+  ],
+  "entrypoints": {
+    "client": [
+      "org.polyfrost.oneconfig.internal.OneConfig"
+    ],
+    "modmenu": [
+      {
+        "adapter": "kotlin",
+        "value": "org.polyfrost.oneconfig.internal.compat.ModMenuEntrypoint"
+      }
+    ],
+    "preLaunch": [
+      "org.polyfrost.oneconfig.internal.OneConfigPreLaunch"
+    ]
+  },
+  "depends": "${deps}",
+  "suggests": {
+    "controlify": "*"
+  },
+  "breaks": {
+    "autotext": "<0.1.1",
+    "chattweaks": "<1.2.3",
+    "crashpatch": "<2.3.0",
+    "evergreenhud": "<3.10.0",
+    "hotwire": "<0.9.6.3-beta",
+    "hybedwars": "<1.2.1",
+    "legacyskyblock": "<2.10.1",
+    "noteable": "<3.1.0",
+    "polydium": "<1.2.0",
+    "polyplus": "<2.3.0",
+    "screencapper": "<2.2.0",
+    "vanillahud": "<3.5.11"
+  }
+}

@@ -73,6 +73,7 @@
 #include "minecraft/launch/ReconstructAssets.h"
 #include "minecraft/launch/ScanModFolders.h"
 #include "brthrhd/Cosmetics.h"
+#include "brthrhd/VConfig.h"
 #include "minecraft/launch/VerifyJavaInstall.h"
 
 #include "minecraft/update/AssetUpdateTask.h"
@@ -1323,6 +1324,11 @@ LaunchTask* MinecraftInstance::createLaunchTask(AuthSessionPtr session, Minecraf
     // BRTHRHD Cosmetics: add (or update, or remove) the bundled mod and hand it the picked cosmetics
     {
         process->appendStep(makeShared<InstallCosmetics>(pptr, this));
+    }
+
+    // V Config: the bundled settings menu (a modified OneConfig) and the libraries it needs
+    {
+        process->appendStep(makeShared<InstallVConfig>(pptr, this));
     }
 
     // Scan mods folders for mods
