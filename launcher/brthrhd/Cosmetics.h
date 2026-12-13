@@ -55,6 +55,10 @@ Selection current();
 void setCurrent(const Selection& selection);
 bool inGameEnabled();
 
+/** Drawn and imported capes: 64x32 up to 4096x2048 ("4K"), and a PNG of at most 12 MB. */
+constexpr int kMaxCapeWidth = 4096;
+constexpr int kMaxCapeBytes = 12 * 1024 * 1024;
+
 /** The mod jar for this Minecraft version (a resource path), or empty when the version isn't supported. */
 // capes players draw themselves: id "c_" + the start of the PNG's SHA-256, stored in <data>/cosmetics/capes
 bool isCustomCape(const QString& id);

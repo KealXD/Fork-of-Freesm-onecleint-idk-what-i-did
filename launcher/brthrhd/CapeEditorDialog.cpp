@@ -21,6 +21,7 @@
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QColorDialog>
+#include <QComboBox>
 #include <QFileDialog>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -212,25 +213,33 @@ class CapeCanvas : public QWidget {
     QPoint m_hoverPx;
 };
 
-QImage CapeEditorDialog::compose(const QImage& outside, const QImage& inside)
+QImage CapeEditorDialog::compose(const QImage& outside, const QImage& inside, int scale)
 {
-    QImage tex(64, 32, QImage::Format_ARGB32);
+    const int k = qMax(1, scale);
+    QImage tex(64 * k, 32 * k, QImage::Format_ARGB32);
     tex.fill(Qt::transparent);
     QPainter p(&tex);
+    p.setRenderHint(QPainter::SmoothPixmapTransform, k > 1 && outside.width() != kW);
+    // one cape pixel's worth of the source, along each border
+    const auto top = [](const QImage& f) { return QRect(0, 0, f.width(), qMax(1, f.height() / kH)); };
+    const auto bottom = [](const QImage& f) { const int t = qMax(1, f.height() / kH); return QRect(0, f.height() - t, f.width(), t); };
+    const auto left = [](const QImage& f) { return QRect(0, 0, qMax(1, f.width() / kW), f.height()); };
+    const auto right = [](const QImage& f) { const int t = qMax(1, f.width() / kW); return QRect(f.width() - t, 0, t, f.height()); };
+    const auto r = [k](int x, int y, int w, int h) { return QRect(x * k, y * k, w * k, h * k); };
     // the cape box (10x16x1 at 0,0): faces, then the 1 px edges from the outside's border pixels
-    p.drawImage(1, 1, outside);
-    p.drawImage(12, 1, inside);
-    p.drawImage(QRect(1, 0, kW, 1), outside, QRect(0, 0, kW, 1));
-    p.drawImage(QRect(11, 0, kW, 1), outside, QRect(0, kH - 1, kW, 1));
-    p.drawImage(QRect(0, 1, 1, kH), outside, QRect(0, 0, 1, kH));
-    p.drawImage(QRect(11, 1, 1, kH), outside, QRect(kW - 1, 0, 1, kH));
+    p.drawImage(r(1, 1, kW, kH), outside);
+    p.drawImage(r(12, 1, kW, kH), inside);
+    p.drawImage(r(1, 0, kW, 1), outside, top(outside));
+    p.drawImage(r(11, 0, kW, 1), outside, bottom(outside));
+    p.drawImage(r(0, 1, 1, kH), outside, left(outside));
+    p.drawImage(r(11, 1, 1, kH), outside, right(outside));
     // the elytra (10x20x2 at 22,0) wears the same picture
-    p.drawImage(QRect(24, 2, kW, 20), outside);
-    p.drawImage(QRect(36, 2, kW, 20), inside);
-    p.drawImage(QRect(22, 2, 2, 20), outside, QRect(0, 0, 1, kH));
-    p.drawImage(QRect(34, 2, 2, 20), outside, QRect(kW - 1, 0, 1, kH));
-    p.drawImage(QRect(24, 0, kW, 2), outside, QRect(0, 0, kW, 1));
-    p.drawImage(QRect(34, 0, kW, 2), outside, QRect(0, kH - 1, kW, 1));
+    p.drawImage(r(24, 2, kW, 20), outside);
+    p.drawImage(r(36, 2, kW, 20), inside);
+    p.drawImage(r(22, 2, 2, 20), outside, left(outside));
+    p.drawImage(r(34, 2, 2, 20), outside, right(outside));
+    p.drawImage(r(24, 0, kW, 2), outside, top(outside));
+    p.drawImage(r(34, 0, kW, 2), outside, bottom(outside));
     return tex;
 }
 
@@ -285,7 +294,10 @@ CapeEditorDialog::CapeEditorDialog(const QString& existingId, const QImage& skin
     m_mirror->setToolTip(tr("The inside is a slightly darker copy of the outside"));
     connect(m_mirror, &QCheckBox::toggled, this, [this](bool on) {
         m_canvas->insideLocked = on;
-        changed();
+        if (!m_source.isNull() && !m_sourceIsTexture)
+            applyImport();  // the picture's own inside follows too
+        else
+            changed();
     });
     tools->addWidget(m_mirror);
     left->addLayout(tools);
@@ -330,6 +342,24 @@ CapeEditorDialog::CapeEditorDialog(const QString& existingId, const QImage& skin
     import->setToolTip(tr("A cape texture (twice as wide as tall) or any picture for the outside"));
     connect(import, &QPushButton::clicked, this, &CapeEditorDialog::importImage);
     right->addWidget(import);
+    auto qualityRow = new QHBoxLayout();
+    qualityRow->addWidget(LobbyUtils::label(tr("Quality"), "muted", this));
+    m_quality = new QComboBox(this);
+    m_quality->setToolTip(tr("How detailed an imported picture stays. Higher looks sharper up close but makes a bigger file."));
+    m_quality->addItem(tr("Auto"), 0);
+    const QList<QPair<int, QString>> qualities{ { 64, tr("Classic") }, { 128, tr("2×") }, { 256, tr("4×") }, { 512, tr("8×") },
+                                                { 1024, tr("HD") },   { 2048, tr("2K") }, { 4096, tr("4K") } };
+    for (const auto& [w, name] : qualities)
+        m_quality->addItem(QString("%1 (%2×%3)").arg(name).arg(w).arg(w / 2), w);
+    connect(m_quality, &QComboBox::currentIndexChanged, this, [this] {
+        if (!m_source.isNull())
+            applyImport();
+    });
+    qualityRow->addWidget(m_quality, 1);
+    right->addLayout(qualityRow);
+    m_qualityInfo = LobbyUtils::label(QString(), "muted", this);
+    m_qualityInfo->setWordWrap(true);
+    right->addWidget(m_qualityInfo);
     body->addLayout(right);
 
     auto buttons = new QHBoxLayout();
@@ -345,6 +375,7 @@ CapeEditorDialog::CapeEditorDialog(const QString& existingId, const QImage& skin
 
     m_canvas->onChange = [this] {
         m_imported = QImage();  // edited: build the texture from the faces from now on
+        m_source = QImage();
         changed();
     };
     m_canvas->onPick = [this](const QColor& c) { setColor(c); };
@@ -359,8 +390,11 @@ CapeEditorDialog::CapeEditorDialog(const QString& existingId, const QImage& skin
             const bool follows = m_canvas->inside == darker(m_canvas->outside.mirrored(true, false), 130);
             m_mirror->setChecked(follows);
             m_canvas->insideLocked = follows;
-            if (tex.width() != 64)
-                m_imported = tex;
+            if (tex.width() != 64) {
+                m_imported = tex.convertToFormat(QImage::Format_ARGB32);
+                m_source = m_imported;
+                m_sourceIsTexture = true;
+            }
         }
     }
     setColor(m_canvas->color);
@@ -378,7 +412,10 @@ void CapeEditorDialog::changed()
     if (m_canvas->insideLocked)
         m_canvas->inside = darker(m_canvas->outside.mirrored(true, false), 130);
     m_canvas->update();
-    m_preview->setCapeImage(m_imported.isNull() ? compose(m_canvas->outside, m_canvas->inside) : m_imported);
+    const QImage tex = m_imported.isNull() ? compose(m_canvas->outside, m_canvas->inside) : m_imported;
+    m_preview->setCapeImage(tex);
+    m_qualityInfo->setText(m_source.isNull() ? tr("Drawn capes are classic pixel art (64×32). Import a picture to use a higher quality.")
+                                             : tr("This cape: %1×%2").arg(tex.width()).arg(tex.height()));
 }
 
 void CapeEditorDialog::importImage()
@@ -392,39 +429,77 @@ void CapeEditorDialog::importImage()
         QMessageBox::warning(this, tr("Import a picture"), tr("That file couldn't be opened as a picture."));
         return;
     }
-    img = img.convertToFormat(QImage::Format_ARGB32);
-    if (img.width() == img.height() * 2 && img.width() >= 64) {
-        // a whole cape texture: use it as it is (scaled down if it's huge)
-        QImage tex = img.width() > 512 ? img.scaled(512, 256, Qt::IgnoreAspectRatio, Qt::SmoothTransformation) : img;
-        const QImage small = tex.scaled(64, 32, Qt::IgnoreAspectRatio, tex.width() % 64 == 0 ? Qt::FastTransformation : Qt::SmoothTransformation);
+    m_source = img.convertToFormat(QImage::Format_ARGB32);
+    m_sourceIsTexture = m_source.width() == m_source.height() * 2 && m_source.width() >= 64;
+    applyImport();
+}
+
+int CapeEditorDialog::importWidth() const
+{
+    const int picked = m_quality->currentData().toInt();
+    if (picked > 0)
+        return picked;
+    // Auto: as much detail as the picture has, in steps of 64x32
+    int w = 64;
+    if (m_sourceIsTexture)
+        while (w * 2 <= qMin(4096, m_source.width()))
+            w *= 2;
+    else  // the outside face is 10x16 cape pixels
+        while (w * 2 <= 4096 && kW * (w * 2 / 64) <= m_source.width() && kH * (w * 2 / 64) <= m_source.height())
+            w *= 2;
+    return w;
+}
+
+void CapeEditorDialog::applyImport()
+{
+    const int w = importWidth();
+    const int k = w / 64;
+    if (m_sourceIsTexture) {
+        // a whole cape texture: kept as it is, only resized to the quality picked
+        QImage tex = m_source.width() == w ? m_source
+                                           : m_source.scaled(w, w / 2, Qt::IgnoreAspectRatio,
+                                                             m_source.width() < w || m_source.width() % w == 0 ? Qt::FastTransformation : Qt::SmoothTransformation);
+        const QImage small = m_source.scaled(64, 32, Qt::IgnoreAspectRatio, m_source.width() % 64 == 0 ? Qt::FastTransformation : Qt::SmoothTransformation);
         m_canvas->outside = small.copy(1, 1, kW, kH);
         m_canvas->inside = small.copy(12, 1, kW, kH);
         m_mirror->blockSignals(true);
         m_mirror->setChecked(false);
         m_mirror->blockSignals(false);
         m_canvas->insideLocked = false;
-        m_imported = tex;
+        m_imported = tex.convertToFormat(QImage::Format_ARGB32);
     } else {
-        // any picture: fill the outside with it, cropped to the cape's shape
-        QImage face = img.scaled(kW, kH, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
-        face = face.copy((face.width() - kW) / 2, (face.height() - kH) / 2, kW, kH);
-        // capes are opaque in game
-        QImage opaque = blankFace(QColor("#1d1d21"));
-        QPainter(&opaque).drawImage(0, 0, face);
-        m_canvas->outside = opaque;
-        m_imported = QImage();
+        // any picture: fill the outside with it, cropped to the cape's shape (capes are opaque in game)
+        const auto cover = [this](int fw, int fh) {
+            QImage face = m_source.scaled(fw, fh, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+            face = face.copy((face.width() - fw) / 2, (face.height() - fh) / 2, fw, fh);
+            QImage opaque(fw, fh, QImage::Format_ARGB32);
+            opaque.fill(QColor("#1d1d21"));
+            QPainter(&opaque).drawImage(0, 0, face);
+            return opaque;
+        };
+        m_canvas->outside = cover(kW, kH);
+        if (m_canvas->insideLocked)
+            m_canvas->inside = darker(m_canvas->outside.mirrored(true, false), 130);
+        if (k == 1) {
+            m_imported = QImage();
+        } else {
+            const QImage outside = cover(kW * k, kH * k);
+            const QImage inside = m_canvas->insideLocked ? darker(outside.mirrored(true, false), 130)
+                                                         : m_canvas->inside.scaled(kW * k, kH * k, Qt::IgnoreAspectRatio, Qt::FastTransformation);
+            m_imported = compose(outside, inside, k);
+        }
     }
     changed();
 }
 
 void CapeEditorDialog::save()
 {
-    QImage tex = m_imported.isNull() ? compose(m_canvas->outside, m_canvas->inside) : m_imported;
-    QString id = Cosmetics::saveCustomCape(tex);
-    if (id.isEmpty() && tex.width() > 64)
-        id = Cosmetics::saveCustomCape(tex.scaled(64, 32, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+    const QImage tex = m_imported.isNull() ? compose(m_canvas->outside, m_canvas->inside) : m_imported;
+    const QString id = Cosmetics::saveCustomCape(tex);
     if (id.isEmpty()) {
-        QMessageBox::warning(this, tr("Save cape"), tr("The cape couldn't be saved."));
+        QMessageBox::warning(this, tr("Save cape"),
+                             tex.width() > 64 ? tr("This cape is too big to share at %1×%2. Pick a lower quality and try again.").arg(tex.width()).arg(tex.height())
+                                              : tr("The cape couldn't be saved."));
         return;
     }
     m_savedId = id;

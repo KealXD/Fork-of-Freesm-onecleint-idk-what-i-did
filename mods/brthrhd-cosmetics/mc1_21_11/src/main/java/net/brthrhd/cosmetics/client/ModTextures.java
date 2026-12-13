@@ -41,7 +41,7 @@ final class ModTextures {
         if (DONE.contains(path)) return true;
         try {
             NativeImage image = NativeImage.read(new java.io.ByteArrayInputStream(png));
-            if (image.getWidth() != image.getHeight() * 2 || image.getWidth() < 64 || image.getWidth() > 1024) {
+            if (image.getWidth() != image.getHeight() * 2 || image.getWidth() < 64 || image.getWidth() > 4096) {
                 image.close();
                 return false;
             }

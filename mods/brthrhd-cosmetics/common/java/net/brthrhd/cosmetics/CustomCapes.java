@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
  */
 public final class CustomCapes {
     private static final Pattern ID = Pattern.compile("c_[0-9a-f]{24}");
-    static final int MAX_BYTES = 64 * 1024;
+    static final int MAX_BYTES = 12 * 1024 * 1024;  // up to 4096x2048 ("4K")
     private static final long RETRY_MS = 120_000;
 
     private final Map<String, byte[]> images = new ConcurrentHashMap<>();
@@ -63,7 +63,7 @@ public final class CustomCapes {
             if (images.containsKey(id)) continue;
             try {
                 HttpRequest req = HttpRequest.newBuilder(URI.create(server + "/v1/cosmetics/capes/" + id + ".png"))
-                                      .timeout(Duration.ofSeconds(10))
+                                      .timeout(Duration.ofSeconds(90))
                                       .header("User-Agent", "BRTHRHD-Cosmetics/1")
                                       .GET()
                                       .build();

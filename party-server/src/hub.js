@@ -46,7 +46,9 @@ export const COSMETICS = {
 const MAX_COSMETIC_LOOKUP = 64;
 // capes players draw in the launcher: id = "c_" + the start of the PNG's SHA-256
 const CUSTOM_CAPE_ID = /^c_[0-9a-f]{24}$/;
-const MAX_CAPE_BYTES = 16384;
+const MAX_CAPE_BYTES = 12 * 1024 * 1024; // up to 4096x2048 ("4K")
+const MAX_CAPE_WIDTH = 4096;
+const CAPE_CHUNK = 1024 * 1024; // SQLite values stay under 2 MB, so big capes are stored in pieces
 const MAX_CAPES_PER_PLAYER = 10;
 const LOCATION_KINDS = new Set(['launcher', 'menu', 'launching', 'singleplayer', 'server', 'hosted_world']);
 
@@ -116,6 +118,7 @@ export class Hub extends DurableObject {
             CREATE TABLE IF NOT EXISTS cosmetics(uuid TEXT PRIMARY KEY, player TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER);
             CREATE TABLE IF NOT EXISTS custom_capes(id TEXT PRIMARY KEY, owner TEXT NOT NULL, png BLOB NOT NULL, created INTEGER);
             CREATE INDEX IF NOT EXISTS custom_capes_owner ON custom_capes(owner);
+            CREATE TABLE IF NOT EXISTS custom_cape_parts(id TEXT NOT NULL, n INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY(id, n));
             CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT, src TEXT NOT NULL, dst TEXT NOT NULL,
                 text TEXT NOT NULL, at INTEGER NOT NULL, seen INTEGER DEFAULT 0);
             CREATE INDEX IF NOT EXISTS messages_pair ON messages(src, dst, id);
@@ -740,7 +743,7 @@ export class Hub extends DurableObject {
         return data;
     }
 
-    /** A cape drawn in the launcher: PNG, twice as wide as tall (64x32 up to 512x256). */
+    /** A cape drawn or imported in the launcher: PNG, twice as wide as tall (64x32 up to 4096x2048). */
     async uploadCape(me, request) {
         const p = this.player(me);
         if (!p || (!p.verified && !this.allowOffline)) {
@@ -755,8 +758,8 @@ export class Hub extends DurableObject {
         const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
         const w = view.getUint32(16);
         const h = view.getUint32(20);
-        if (w !== h * 2 || w < 64 || w > 512) {
-            throw new ApiError(400, 'bad_size', 'A cape image has to be twice as wide as it is tall (64x32 up to 512x256).');
+        if (w !== h * 2 || w < 64 || w > MAX_CAPE_WIDTH) {
+            throw new ApiError(400, 'bad_size', 'A cape image has to be twice as wide as it is tall (64x32 up to 4096x2048).');
         }
         const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map((b) => b.toString(16).padStart(2, '0')).join('');
         const id = 'c_' + hash.slice(0, 24);
@@ -765,9 +768,22 @@ export class Hub extends DurableObject {
             const worn = this.cosmeticsOf(me).cape || '';
             const mine = this.rows('SELECT id FROM custom_capes WHERE owner = ? ORDER BY created DESC', me);
             for (const r of mine.slice(MAX_CAPES_PER_PLAYER - 1)) {
-                if (r.id !== worn) this.sql.exec('DELETE FROM custom_capes WHERE id = ?', r.id);
+                if (r.id !== worn) {
+                    this.sql.exec('DELETE FROM custom_capes WHERE id = ?', r.id);
+                    this.sql.exec('DELETE FROM custom_cape_parts WHERE id = ?', r.id);
+                }
             }
-            this.sql.exec('INSERT INTO custom_capes(id, owner, png, created) VALUES (?, ?, ?, ?)', id, me, buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), Date.now());
+            const bytes = (from, to) => buf.buffer.slice(buf.byteOffset + from, buf.byteOffset + Math.min(to, buf.length));
+            if (buf.length <= CAPE_CHUNK) {
+                this.sql.exec('INSERT INTO custom_capes(id, owner, png, created) VALUES (?, ?, ?, ?)', id, me, bytes(0, buf.length), Date.now());
+            } else {
+                // big capes: an empty png here, the picture in custom_cape_parts
+                this.sql.exec('DELETE FROM custom_cape_parts WHERE id = ?', id);
+                for (let n = 0, at = 0; at < buf.length; n++, at += CAPE_CHUNK) {
+                    this.sql.exec('INSERT INTO custom_cape_parts(id, n, data) VALUES (?, ?, ?)', id, n, bytes(at, at + CAPE_CHUNK));
+                }
+                this.sql.exec('INSERT INTO custom_capes(id, owner, png, created) VALUES (?, ?, ?, ?)', id, me, new ArrayBuffer(0), Date.now());
+            }
         }
         return { id };
     }
@@ -775,7 +791,18 @@ export class Hub extends DurableObject {
     capeImage(id) {
         const row = CUSTOM_CAPE_ID.test(id) ? this.row('SELECT png FROM custom_capes WHERE id = ?', id) : null;
         if (!row) return new Response('Not found', { status: 404 });
-        return new Response(row.png, {
+        let png = row.png;
+        if (!png || png.byteLength === 0) {
+            const parts = this.rows('SELECT data FROM custom_cape_parts WHERE id = ? ORDER BY n', id).map((r) => new Uint8Array(r.data));
+            const all = new Uint8Array(parts.reduce((t, p) => t + p.length, 0));
+            let at = 0;
+            for (const p of parts) {
+                all.set(p, at);
+                at += p.length;
+            }
+            png = all;
+        }
+        return new Response(png, {
             status: 200,
             headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=31536000, immutable' },
         });

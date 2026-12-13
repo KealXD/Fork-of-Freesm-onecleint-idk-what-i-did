@@ -227,14 +227,14 @@ QStringList customCapes()
 
 QString saveCustomCape(const QImage& source)
 {
-    if (source.isNull() || source.width() != source.height() * 2 || source.width() < 64 || source.width() > 512)
+    if (source.isNull() || source.width() != source.height() * 2 || source.width() < 64 || source.width() > kMaxCapeWidth)
         return {};
     // capes are drawn opaque: transparent pixels show as black in game anyway
     QImage image = source.convertToFormat(QImage::Format_ARGB32);
     QByteArray png;
     QBuffer buffer(&png);
     buffer.open(QIODevice::WriteOnly);
-    if (!image.save(&buffer, "PNG") || png.size() > 16384)
+    if (!image.save(&buffer, "PNG") || png.size() > kMaxCapeBytes)
         return {};
     const QString id = "c_" + QString::fromLatin1(QCryptographicHash::hash(png, QCryptographicHash::Sha256).toHex().left(24));
     QDir().mkpath(customCapesDir());
@@ -271,10 +271,10 @@ QString capeTexturePath(const QString& id)
 
 bool saveRemoteCape(const QString& id, const QByteArray& png)
 {
-    if (!isCustomCape(id) || png.size() > 65536 || !png.startsWith("\x89PNG"))
+    if (!isCustomCape(id) || png.size() > kMaxCapeBytes || !png.startsWith("\x89PNG"))
         return false;
     QImage img;
-    if (!img.loadFromData(png, "PNG") || img.width() != img.height() * 2 || img.width() < 64 || img.width() > 1024)
+    if (!img.loadFromData(png, "PNG") || img.width() != img.height() * 2 || img.width() < 64 || img.width() > kMaxCapeWidth)
         return false;
     QDir().mkpath(QFileInfo(remoteCapeFile(id)).absolutePath());
     QSaveFile out(remoteCapeFile(id));

@@ -25,6 +25,7 @@
 #include "ui/lobby/LobbySettings.h"
 
 class QCheckBox;
+class QComboBox;
 class QLabel;
 class QPushButton;
 class PlayerModelWidget;
@@ -34,6 +35,7 @@ class CapeCanvas;
  * A pixel editor for the two big faces of a cape (outside and inside, 10x16 each). The thin edges and the
  * elytra are filled in from the outside face, so the result looks right in game. Any picture can be imported:
  * a full cape texture (twice as wide as tall) is used as it is, anything else becomes the outside face.
+ * Imports keep their detail: the cape texture can be anything from 64x32 up to 4096x2048 ("4K").
  */
 class CapeEditorDialog : public QDialog {
     Q_OBJECT
@@ -44,20 +46,28 @@ class CapeEditorDialog : public QDialog {
     /** The saved cape's id once accepted. */
     QString capeId() const { return m_savedId; }
 
-    /** Builds the 64x32 cape texture from the two faces. */
-    static QImage compose(const QImage& outside, const QImage& inside);
+    /** Builds the cape texture from the two faces, `scale` times 64x32 (the faces are stretched to fit). */
+    static QImage compose(const QImage& outside, const QImage& inside, int scale = 1);
 
    private:
     void setColor(const QColor& color);
     void importImage();
     void changed();
     void save();
+    /** Rebuilds the imported cape at the chosen quality. */
+    void applyImport();
+    /** Texture width (64..4096) for the quality picked, or the best one for the import when on Auto. */
+    int importWidth() const;
 
     CapeCanvas* m_canvas = nullptr;
     PlayerModelWidget* m_preview = nullptr;
     QPushButton* m_colorButton = nullptr;
     QCheckBox* m_mirror = nullptr;
     QLabel* m_hint = nullptr;
-    QImage m_imported;  // a full imported texture, kept as it is until the faces are edited
+    QComboBox* m_quality = nullptr;
+    QLabel* m_qualityInfo = nullptr;
+    QImage m_imported;  // the texture built from an import, kept as it is until the faces are edited
+    QImage m_source;    // what was imported, so it can be rebuilt at another quality
+    bool m_sourceIsTexture = false;
     QString m_savedId;
 };

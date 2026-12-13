@@ -331,7 +331,17 @@ test('custom capes: upload, wear, anyone can download; bad images are refused', 
 
     assert.equal((await upload(pngHeader(64, 64))).status, 400);
     assert.equal((await upload(Buffer.from('not a png at all, just some text here....'))).status, 400);
-    assert.equal((await upload(Buffer.alloc(20000, 1))).status, 413);
+    assert.equal((await upload(Buffer.alloc(13 * 1024 * 1024, 1))).status, 413);
+    assert.equal((await upload(pngHeader(8192, 4096))).status, 400);
+
+    // a "4K" cape bigger than one SQLite value comes back byte for byte
+    const big = Buffer.concat([pngHeader(4096, 2048), Buffer.from(Array.from({ length: 3 * 1024 * 1024 + 77 }, (_, i) => (i * 31 + 7) & 0xff))]);
+    res = await upload(big);
+    assert.equal(res.status, 200);
+    const bigId = (await res.json()).id;
+    const back = await fetch(`${BASE}/v1/cosmetics/capes/${bigId}.png`);
+    assert.equal(back.status, 200);
+    assert.ok(Buffer.from(await back.arrayBuffer()).equals(big));
 
     let w = await api(token, 'PUT', '/v1/cosmetics/me', { cape: id, head: 'crown' });
     assert.equal(w.status, 200);

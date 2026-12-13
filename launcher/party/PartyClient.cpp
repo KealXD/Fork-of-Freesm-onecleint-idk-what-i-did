@@ -812,7 +812,7 @@ void PartyClient::pushCosmetics()
     if (!f.open(QIODevice::ReadOnly))
         return;
     auto request = makeRequest("/v1/cosmetics/capes", true);
-    request.setTransferTimeout(20000);
+    request.setTransferTimeout(120000);  // a 4K cape can be several MB
     request.setHeader(QNetworkRequest::ContentTypeHeader, "image/png");
     auto reply = APPLICATION->network()->sendCustomRequest(request, "PUT", f.readAll());
     connect(reply, &QNetworkReply::finished, this, [this, reply, id = sel.cape, save] {
@@ -863,7 +863,9 @@ void PartyClient::fetchMemberCosmetics()
             // someone's drawn cape: fetch the picture once
             if (Cosmetics::isCustomCape(sel.cape) && !QFileInfo::exists(Cosmetics::capeTexturePath(sel.cape))) {
                 const QString id = sel.cape;
-                auto get = APPLICATION->network()->get(makeRequest("/v1/cosmetics/capes/" + id + ".png", false));
+                auto capeRequest = makeRequest("/v1/cosmetics/capes/" + id + ".png", false);
+                capeRequest.setTransferTimeout(120000);
+                auto get = APPLICATION->network()->get(capeRequest);
                 connect(get, &QNetworkReply::finished, this, [this, get, id] {
                     get->deleteLater();
                     const QByteArray png = get->readAll();
