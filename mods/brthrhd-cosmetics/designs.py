@@ -13,6 +13,7 @@ UV positions are packed automatically. Run, then paint.py (build.sh does both):
     python3 designs.py
 """
 import json
+import math
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -129,6 +130,62 @@ def feathered(pal, s=1.0, glow_tips=False):
     return pair([shoulder, forearm, hand])
 
 
+def angel_wing(pal, s=1.0):
+    """A big, layered bird wing: every flight feather is its own plane, fanned and stacked like a real wing.
+
+    The arm (shoulder -> forearm -> hand) rises from the shoulder blades to a wrist above the head, then the
+    hand reaches out and down. Long pointed primaries fan from the hand, rounded secondaries hang from the
+    forearm, tertials from the shoulder, and rows of small covert feathers sit over the bones.
+    pal: edge, covert, secondary, primary -> (light, shadow) colours."""
+    L1, L2, L3 = round(6 * s), round(8 * s), round(7 * s)
+    o = {"outer": "min"}
+    parts = []
+
+    def add(p):
+        parts.append(p)
+        return len(parts) - 1
+
+    shoulder = add(part(
+        [
+            box(-L1, -1, -0.6, L1, 1, 1.2, pal["edge"], "fluffy"),
+            plane(-L1 - 0.5, -0.6, 0.62, L1 + 1, 4, pal["covert"], "scales", rows=3, n=4, **o),
+        ],
+        pivot=(-1.5, 2.0, 2.4), rot=(6, 24, 58), anim=flap(y=-6, z=12),
+    ))
+    forearm = add(part(
+        [
+            box(-L2, -1, -0.6, L2, 1, 1.2, pal["edge"], "fluffy"),
+            plane(-L2 - 0.5, -0.6, 0.62, L2 + 1, 5, pal["covert"], "scales", rows=3, n=6, **o),
+        ],
+        pivot=(-L1, 0, 0), rot=(0, 8, -40), parent=shoulder, anim=flap(y=-4, z=8, lag=0.07),
+    ))
+    hand = add(part(
+        [
+            box(-L3, -1, -0.6, L3, 1, 1.2, pal["edge"], "fluffy"),
+            plane(-L3 - 0.5, -0.6, 0.62, L3 + 1, 4, pal["covert"], "scales", rows=2, n=5, **o),
+        ],
+        pivot=(-L2, 0, 0), rot=(4, 10, -48), parent=forearm, anim=flap(y=-4, z=10, lag=0.14),
+    ))
+    # tertials: long soft feathers hanging close to the back
+    for i in range(3):
+        add(part([plane(-2, 0, 0.45 - 0.08 * i, 4, round((10 + 2 * i) * s), pal["secondary"], "quill", tip="round", seed=i, **o)],
+                 pivot=(-1.2 - i * 2, -0.2, 0), rot=(0, 0, -50 + 6 * i), parent=shoulder))
+    # secondaries: rounded, hanging from the forearm, a little longer towards the wrist
+    for i in range(8):
+        t = i / 7
+        add(part([plane(-2, 0, 0.4 - 0.05 * i, 4, round((14 + 2 * t) * s), pal["secondary"], "quill", tip="round", seed=10 + i, **o)],
+                 pivot=(-0.5 - t * (L2 - 0.5), -0.2, 0), rot=(0, 0, 14 + 10 * t), parent=forearm))
+    # primaries: long and pointed, fanning out from the hand so the wing ends in a sweep of tips
+    n = 9
+    for i in range(n):
+        t = i / (n - 1)
+        L = round((15 + 6 * math.sin(t * math.pi * 0.62)) * s)
+        add(part([plane(-2, 0, 0.3 - 0.05 * i, 4, L, pal["primary"], "quill", tip="point", seed=30 + i, **o)],
+                 pivot=(-0.4 - t * (L3 - 0.4), -0.2, 0), rot=(0, 2 * t, 22 + 40 * t), parent=hand,
+                 anim=sway(z=2.5, lag=0.1 + 0.03 * i)))
+    return pair(parts)
+
+
 def membrane_wing(pal, s=1.0):
     """A bat or dragon wing: arm bones, three spread fingers and the skin stretched between them."""
     L1, L2 = round(6 * s), round(7 * s)
@@ -191,8 +248,15 @@ def mech_wings(pal):
 
 WHITE = {"bone": ("#f4f4f8", "#c9cbd8"), "covert": ("#ffffff", "#d9def0"), "secondary": ("#fbfcff", "#c3cbe6"), "primary": ("#ffffff", "#aeb8d8")}
 
+ANGEL = {
+    "edge": ("#ffffff", "#dfe2ee"),
+    "covert": ("#ffffff", "#bcc4dc"),
+    "secondary": ("#ffffff", "#b3bcd8"),
+    "primary": ("#fdfdff", "#a3aed0"),
+}
+
 WINGS = {
-    "angel_wings": dict(name="Angel Wings", res=4, beat=1.5, parts=feathered(WHITE, 1.0)),
+    "angel_wings": dict(name="Angel Wings", res=3, beat=1.7, parts=angel_wing(ANGEL)),
     "demon_wings": dict(
         name="Demon Wings",
         res=1,

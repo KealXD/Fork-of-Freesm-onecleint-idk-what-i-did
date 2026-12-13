@@ -221,6 +221,7 @@ LaunchSequence::LaunchSequence(QWidget* window, BaseInstance* instance, Task* co
         setGeometry(window->rect());
         window->installEventFilter(this);
     }
+    setProperty("brthrhdCoversWindow", true);  // the lobby stage keeps its overlay under this
     setFocusPolicy(Qt::StrongFocus);
     setCursor(Qt::BlankCursor);
 

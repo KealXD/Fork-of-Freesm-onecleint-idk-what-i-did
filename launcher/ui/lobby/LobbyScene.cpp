@@ -322,6 +322,15 @@ LobbyScene::LobbyScene(QWidget* parent) : QWidget(parent)
 }
 
 namespace {
+/** A full-window cover such as the launch sequence is up: the stage overlay must not draw over it. */
+bool windowCovered(QWidget* win)
+{
+    for (auto w : win->findChildren<QWidget*>(Qt::FindDirectChildrenOnly))
+        if (w->isVisible() && w->property("brthrhdCoversWindow").toBool())
+            return true;
+    return false;
+}
+
 /** Transparent, click-through layer over the whole window that the scene paints carried characters on. */
 class StageOverlay : public QWidget {
    public:
@@ -341,7 +350,16 @@ class StageOverlay : public QWidget {
             if (event->type() == QEvent::Resize)
                 setGeometry(parentWidget()->rect());
             else if (event->type() == QEvent::ChildAdded && isVisible())
-                QMetaObject::invokeMethod(this, &QWidget::raise, Qt::QueuedConnection);
+                // stay above new lobby widgets, but never above a cover like the launch sequence
+                QMetaObject::invokeMethod(
+                    this,
+                    [this] {
+                        if (windowCovered(parentWidget()))
+                            hide();
+                        else
+                            raise();
+                    },
+                    Qt::QueuedConnection);
         }
         return false;
     }
@@ -366,7 +384,7 @@ LobbyScene::~LobbyScene()
 void LobbyScene::syncOverlay()
 {
     QWidget* win = window();
-    if (!m_overlayActive || win == this || !isVisible()) {
+    if (!m_overlayActive || win == this || !isVisible() || windowCovered(win)) {
         if (m_overlay && m_overlay->isVisible())
             m_overlay->hide();
         return;

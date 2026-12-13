@@ -96,6 +96,10 @@ def classic(style, name, x, y, fw, fh, a, b):
 def sheet(style, o, ty, px, py, W, H, a, b, args):
     """Cut-out sheets (feathers, skin, glass). o: 0 at the inner end, 1 at the outer end; ty: 0 top, 1 bottom.
     W, H: the sheet's size in model units. Returns a colour, or None where the sheet is see-through."""
+    if style == "quill":
+        return quill(o, ty, a, b, args)
+    if style == "scales":
+        return scales(o, ty, a, b, args)
     if style == "coverts":
         rows, n = args.get("rows", 2), args.get("n", 5)
         r = min(rows - 1, int(ty * rows))
@@ -192,6 +196,67 @@ def sheet(style, o, ty, px, py, W, H, a, b, args):
     return None
 
 
+def quill(o, ty, a, b, args):
+    """One flight feather drawn pixel by pixel: quill, shaft, two vanes of barbs, a round or pointed tip.
+    o runs across the feather (1 = the side facing the wing tip), ty from the root (0) to the tip (1)."""
+    dx, dy = args["_dx"], args["_dy"]
+    sp = 0.6  # the shaft sits towards the leading edge, so the outer vane is the narrow one
+    t0 = 0.7 if args.get("tip") == "point" else 0.8
+    if ty < 0.07:  # bare quill at the root
+        return mix(a, b, 0.35) if abs(o - sp) < 1.3 * dx else None
+    f = min(1.0, 0.45 + (ty - 0.07) / 0.1 * 0.55)
+    if ty > t0:
+        u = (ty - t0) / (1 - t0)
+        f *= math.sqrt(max(0.0, 1 - u ** 1.4)) * (1 - 0.55 * u) if args.get("tip") == "point" else math.sqrt(max(0.0, 1 - u * u))
+    outer = o >= sp
+    half = (1 - sp) if outer else sp
+    dist = abs(o - sp) / half
+    if dist > f:
+        return None
+    pxs, pys = abs(o - sp) / dx, ty / dy
+    # one split in the trailing vane, where the barbs have come apart
+    if not outer and dist > 0.45:
+        at = (0.35 + 0.4 * hash01(args.get("seed", 0), 5)) / dy
+        if abs(pys - pxs * 0.6 - at) < 0.6:
+            return None
+    # four flat tones, like hand-made pixel art: light, mid, shadow and the outline
+    light, mid, dark, line = a, mix(a, b, 0.3), mix(a, b, 0.7), b
+    if pxs < 0.9:
+        return mix(a, (255, 255, 255), 0.5) if ty < 0.75 else light  # the shaft
+    edge_px = (f - dist) * half / dx
+    if (not outer and edge_px < 1.0) or (ty > t0 and (1 - ty) / dy < 1.2):
+        return line  # outline along the trailing edge and the tip
+    if outer:
+        return light if ty < 0.8 else mid
+    if dist > 0.8 or ty > 0.9:
+        return dark
+    return mid if dist > 0.5 or ty > 0.7 else light
+
+
+def scales(o, ty, a, b, args):
+    """Rows of small rounded covert feathers, each row lapping over the one below; the last row is scalloped."""
+    rows, n = args.get("rows", 3), args.get("n", 5)
+    dy = args["_dy"]
+    r = min(rows - 1, int(ty * rows))
+    v = ty * rows - r
+    s = (o * n + 0.5 * r) % 1.0
+    lim = 1.0 - 0.42 * (2 * s - 1) ** 2
+    if v > lim:
+        if r == rows - 1:
+            return None
+        r, v = r + 1, v - 1  # the top of the next row shows through between the scallops
+        s = (o * n + 0.5 * r) % 1.0
+        lim = 1.0 - 0.42 * (2 * s - 1) ** 2
+    light, mid, dark = a, mix(a, b, 0.3), mix(a, b, 0.8)
+    if (lim - v) / (rows * dy) < 1.0:
+        return dark  # rim of each scale
+    if v < 0.2 and r > 0:
+        return mid  # shadow cast by the row above
+    if abs(s - 0.5) < 0.05 and v < lim - 0.3:
+        return mix(a, (255, 255, 255), 0.6)  # tiny shaft
+    return light if v < 0.6 else mid
+
+
 def solid(style, name, tx, ty, px, py, a, b, args):
     """Painted boxes at full resolution."""
     if style == "bone":
@@ -261,9 +326,9 @@ def paint_face(img, rect, a, b, style, cube, res):
                 # front faces run from the box's -x side; back faces are mirrored
                 xw = tx if name == "front" else 1 - tx
                 o = 1 - xw if args.get("outer", "min") == "min" else xw
-                c = sheet(style, o, ty, px, py, W, H, a, b, args)
+                c = sheet(style, o, ty, px, py, W, H, a, b, dict(args, _dx=1 / (fw * res), _dy=1 / (fh * res)))
                 if c is None:
-                    if style in ("coverts", "secondaries", "primaries", "membrane", "crystal"):
+                    if style in ("coverts", "secondaries", "primaries", "membrane", "crystal", "quill", "scales"):
                         continue  # see-through
                     c = a
             elif c is None:
