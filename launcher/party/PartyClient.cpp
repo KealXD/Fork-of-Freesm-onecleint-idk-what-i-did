@@ -55,6 +55,7 @@ PartyClient::PartyClient(QObject* parent) : QObject(parent)
 {
     qRegisterMetaType<PartyPerson>();
     qRegisterMetaType<PartyChatMessage>();
+    qRegisterMetaType<FriendMessage>();
     qRegisterMetaType<PartyLaunchRequest>();
 
     m_activity = new GameActivityMonitor(this);
@@ -240,6 +241,8 @@ void PartyClient::clearData()
     m_party = {};
     m_invites.clear();
     m_sentInvites.clear();
+    m_messages.clear();
+    m_moreMessages.clear();
     m_lastPresence = {};
     if (hadData) {
         emit meChanged();
@@ -530,7 +533,9 @@ void PartyClient::updatePerson(const PartyPerson& person)
     bool changed = false;
     for (auto& f : m_friends) {
         if (f.id == person.id) {
+            const int unread = f.unread;  // state updates don't carry the unread count
             f = person;
+            f.unread = unread;
             changed = true;
         }
     }
@@ -661,6 +666,21 @@ void PartyClient::handlePacket(const QJsonObject& packet)
         while (m_chat.size() > kMaxChatLog)
             m_chat.removeFirst();
         emit chatReceived(msg);
+    } else if (type == "FriendMessage") {
+        const auto msg = FriendMessage::fromJson(packet.value("message"));
+        const bool mine = msg.from == m_me.id;
+        const QString other = mine ? msg.to : msg.from;
+        addMessage(other, msg);
+        if (!mine) {
+            if (auto f = findPerson(other))
+                setUnread(other, f->unread + 1);
+            auto from = PartyPerson::fromJson(packet.value("from"));
+            if (auto f = findPerson(other))
+                from = *f;
+            emit friendMessageReceived(msg, from);
+        }
+    } else if (type == "FriendMessagesRead") {
+        setUnread(packet.value("player").toString(), 0);
     } else if (type == "PartyLaunch") {
         PartyLaunchRequest req;
         req.by = PartyPerson::fromJson(packet.value("by"));
@@ -1067,6 +1087,77 @@ void PartyClient::sendChat(const QString& text)
     if (text.trimmed().isEmpty())
         return;
     command("POST", "/v1/party/chat", { { "text", text.trimmed() } });
+}
+
+int PartyClient::unreadMessages() const
+{
+    int n = 0;
+    for (const auto& f : m_friends)
+        n += f.unread;
+    return n;
+}
+
+void PartyClient::addMessage(const QString& friendId, const FriendMessage& message)
+{
+    auto& list = m_messages[friendId];
+    for (const auto& m : list)
+        if (m.id == message.id)
+            return;
+    list.append(message);
+    std::sort(list.begin(), list.end(), [](const FriendMessage& a, const FriendMessage& b) { return a.id < b.id; });
+    emit messagesChanged(friendId);
+}
+
+void PartyClient::setUnread(const QString& friendId, int unread)
+{
+    for (auto& f : m_friends) {
+        if (f.id == friendId && f.unread != unread) {
+            f.unread = unread;
+            emit friendsChanged();
+        }
+    }
+}
+
+void PartyClient::sendMessage(const QString& friendId, const QString& text)
+{
+    const auto t = text.trimmed();
+    if (t.isEmpty())
+        return;
+    command("POST", "/v1/friends/" + QUrl::toPercentEncoding(friendId) + "/messages", { { "text", t } },
+            [this, friendId](bool ok, const QJsonObject& reply, const QString&) {
+                if (ok)
+                    addMessage(friendId, FriendMessage::fromJson(reply.value("message")));
+            });
+}
+
+void PartyClient::loadMessages(const QString& friendId, bool older)
+{
+    QString path = "/v1/friends/" + QUrl::toPercentEncoding(friendId) + "/messages";
+    const auto have = m_messages.value(friendId);
+    if (older && !have.isEmpty())
+        path += "?before=" + QString::number(have.first().id);
+    command("GET", path, {}, [this, friendId](bool ok, const QJsonObject& reply, const QString&) {
+        if (!ok)
+            return;
+        auto& list = m_messages[friendId];
+        for (const auto& v : reply.value("messages").toArray()) {
+            const auto m = FriendMessage::fromJson(v);
+            if (std::none_of(list.begin(), list.end(), [&](const FriendMessage& x) { return x.id == m.id; }))
+                list.append(m);
+        }
+        std::sort(list.begin(), list.end(), [](const FriendMessage& a, const FriendMessage& b) { return a.id < b.id; });
+        m_moreMessages[friendId] = reply.value("more").toBool();
+        emit messagesChanged(friendId);
+    });
+}
+
+void PartyClient::markMessagesRead(const QString& friendId)
+{
+    const auto f = findPerson(friendId);
+    if (!f || f->unread == 0)
+        return;
+    setUnread(friendId, 0);
+    command("POST", "/v1/friends/" + QUrl::toPercentEncoding(friendId) + "/messages/read");
 }
 
 void PartyClient::announceLaunch(const PartyInstanceInfo& instance, const QString& server)

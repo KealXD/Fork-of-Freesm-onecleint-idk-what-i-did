@@ -348,3 +348,58 @@ test('custom capes: upload, wear, anyone can download; bad images are refused', 
     // the removed capes are refused now
     assert.equal((await api(token, 'PUT', '/v1/cosmetics/me', { cape: 'galaxy' })).status, 400);
 });
+
+test('friend messages: live delivery, history, unread counts, read receipts', async () => {
+    const dana = await player('Dana');
+    const eli = await player('Eli');
+    const stranger = await player('Fern');
+
+    // only friends can message each other
+    let r = await dana.call('POST', `/v1/friends/${encodeURIComponent(eli.id)}/messages`, { text: 'hi' });
+    assert.equal(r.status, 403);
+    await befriend(dana, eli);
+    r = await stranger.call('POST', `/v1/friends/${encodeURIComponent(eli.id)}/messages`, { text: 'hi' });
+    assert.equal(r.status, 403);
+
+    // live: the recipient gets it at once, the sender's own launchers too
+    r = await dana.call('POST', `/v1/friends/${encodeURIComponent(eli.id)}/messages`, { text: '  want to play?  ' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.message.text, 'want to play?');
+    const got = await eli.next('FriendMessage');
+    assert.equal(got.message.from, dana.id);
+    assert.equal(got.message.to, eli.id);
+    assert.equal(got.from.name, 'Dana');
+    await dana.next('FriendMessage', (x) => x.message.id === r.body.message.id);
+
+    // empty messages are refused, long ones are cut
+    assert.equal((await dana.call('POST', `/v1/friends/${encodeURIComponent(eli.id)}/messages`, { text: '   ' })).status, 400);
+    r = await dana.call('POST', `/v1/friends/${encodeURIComponent(eli.id)}/messages`, { text: 'x'.repeat(900) });
+    assert.equal(r.body.message.text.length, 500);
+
+    // unread count rides along with the friend list
+    let fl = await eli.call('GET', '/v1/friends');
+    assert.equal(fl.body.friends.find((f) => f.id === dana.id).unread, 2);
+
+    // offline: messages wait in the history
+    eli.ws.close();
+    await dana.next('FriendStateChanged', (x) => x.player.id === eli.id && !x.player.online);
+    await dana.call('POST', `/v1/friends/${encodeURIComponent(eli.id)}/messages`, { text: 'you there?' });
+    const h = await eli.call('GET', `/v1/friends/${encodeURIComponent(dana.id)}/messages`);
+    assert.deepEqual(h.body.messages.map((m) => m.text.slice(0, 13)), ['want to play?', 'xxxxxxxxxxxxx', 'you there?']);
+    assert.equal(h.body.more, false);
+    // older pages
+    const older = await eli.call('GET', `/v1/friends/${encodeURIComponent(dana.id)}/messages?before=${h.body.messages[1].id}`);
+    assert.deepEqual(older.body.messages.map((m) => m.text), ['want to play?']);
+
+    // reading clears the badge
+    assert.equal((await eli.call('POST', `/v1/friends/${encodeURIComponent(dana.id)}/messages/read`)).status, 204);
+    fl = await eli.call('GET', '/v1/friends');
+    assert.equal(fl.body.friends.find((f) => f.id === dana.id).unread, 0);
+
+    // unfriending deletes the conversation
+    await dana.call('DELETE', `/v1/friends/${encodeURIComponent(eli.id)}`);
+    const eliAgain = await player('Eli');
+    await befriend(dana, eliAgain);
+    const after = await dana.call('GET', `/v1/friends/${encodeURIComponent(eli.id)}/messages`);
+    assert.deepEqual(after.body.messages, []);
+});

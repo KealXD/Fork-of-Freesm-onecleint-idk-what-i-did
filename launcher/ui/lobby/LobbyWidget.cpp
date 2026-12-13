@@ -64,6 +64,7 @@
 #include "brthrhd/Platinum.h"
 #include "brthrhd/SkinStudioDialog.h"
 #include "brthrhd/LaunchSequence.h"
+#include "brthrhd/SystemNotify.h"
 #include "brthrhd/OptimiseDialog.h"
 #include <QStackedWidget>
 
@@ -146,6 +147,7 @@ LobbyWidget::LobbyWidget(const LobbyActions& actions, QWidget* parent) : QWidget
 
     connect(m_party, &PartyClient::partyLaunchRequested, this, &LobbyWidget::onPartyLaunch);
     connect(m_party, &PartyClient::notice, this, &LobbyWidget::onPartyNotice);
+    connect(m_party, &PartyClient::friendMessageReceived, this, &LobbyWidget::onFriendMessage);
     connect(m_party, &PartyClient::commandFailed, this, &LobbyWidget::toast);
     connect(m_party, &PartyClient::partyChanged, this, &LobbyWidget::onPartyChanged);
     connect(m_party, &PartyClient::memberCosmeticsChanged, this, &LobbyWidget::refreshScene);
@@ -1067,6 +1069,34 @@ void LobbyWidget::onPartyLaunch(const PartyLaunchRequest& request)
         pickAndLaunch(tr("Join %1").arg(request.by.name), tr("They're playing %1.").arg(what), match, request.server,
                       request.worldHostId.isEmpty(), request.worldHostId, request.by.name);
     }
+}
+
+void LobbyWidget::onFriendMessage(const FriendMessage& message, const PartyPerson& from)
+{
+    if (m_partyPanel->isReading(from.id))
+        return;  // the conversation is open in front of them
+    auto settings = APPLICATION->settings();
+    const auto openChat = [this, id = from.id] {
+        if (auto w = window()) {
+            w->showNormal();
+            w->raise();
+            w->activateWindow();
+        }
+        m_partyPanel->openConversation(id);
+    };
+    if (QApplication::applicationState() == Qt::ApplicationActive && window()->isActiveWindow()) {
+        if (settings->get("PartyShowToasts").toBool())
+            m_toasts->showToast(QString("<b>%1</b><br>%2").arg(from.name.toHtmlEscaped(), message.text.left(160).toHtmlEscaped()),
+                                { { tr("Reply"), openChat } }, PlayerSkins::instance()->face(from.name, from.provider, from.skinUrl, 28),
+                                "message:" + from.id);
+        return;
+    }
+    // in game: a toast and a chat line from the cosmetics mod. The desktop notification goes out too:
+    // the game hides toasts while it isn't focused (Dynamic FPS), and fullscreen games keep it out of the way.
+    if (settings->get("PartyMessageInGame").toBool())
+        Cosmetics::deliverToGames(message.id, from.name, message.text);
+    if (settings->get("PartyMessageDesktop").toBool())
+        SystemNotify::show(from.name, message.text.left(200), openChat);
 }
 
 void LobbyWidget::onPartyNotice(const QString& text, const QString& kind, const QJsonObject& data)

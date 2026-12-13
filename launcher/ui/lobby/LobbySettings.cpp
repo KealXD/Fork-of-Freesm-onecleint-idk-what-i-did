@@ -74,6 +74,8 @@ const QList<Key>& keys()
         { "PartyDirectWorlds", false, false },
         { "PartyFollowLeader", "ask", false },
         { "PartyShowToasts", true, false },
+        { "PartyMessageDesktop", true, false },  // desktop notification for friend messages while the launcher isn't in front
+        { "PartyMessageInGame", true, false },   // toast in the game (BRTHRHD Cosmetics mod)
         // ---- cosmetics (BRTHRHD Cosmetics mod)
         { "CosmeticCape", "", false },
         { "CosmeticHead", "", false },

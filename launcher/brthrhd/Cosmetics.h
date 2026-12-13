@@ -84,6 +84,11 @@ const QJsonObject& spec();
 QString prepareInstance(MinecraftInstance* instance);
 /** Rewrites the mod's config in games that are running now (picks, "show others"). */
 void refreshRunningGames();
+/**
+ * Hands a friend's message to every running game that has the BRTHRHD Cosmetics mod, which shows it as a toast
+ * (config/brthrhd-messages.json in the instance). Returns how many games got it.
+ */
+int deliverToGames(qint64 id, const QString& from, const QString& text);
 
 }  // namespace Cosmetics
 

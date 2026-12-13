@@ -83,6 +83,12 @@ class PartyClient : public QObject {
     /** Pending invites our party has sent. */
     const QList<PartyInvite>& sentInvites() const { return m_sentInvites; }
     const QList<PartyChatMessage>& chatLog() const { return m_chat; }
+    /** Messages with a friend that are loaded so far, oldest first. */
+    QList<FriendMessage> messagesWith(const QString& friendId) const { return m_messages.value(friendId); }
+    /** Whether older messages with that friend are still on the server. */
+    bool moreMessagesWith(const QString& friendId) const { return m_moreMessages.value(friendId); }
+    /** Unread messages from all friends. */
+    int unreadMessages() const;
     bool isHostingWorld() const { return m_hostingWorld; }
     QString hostedWorldName() const { return m_hostedWorldName; }
     /** Looks a person up in the party and the friend list. */
@@ -119,6 +125,10 @@ class PartyClient : public QObject {
     void promoteMember(const QString& id);
     void setLeaderOnlyInvites(bool leaderOnly);
     void sendChat(const QString& text);
+    /** Private messages: send one, load the latest (or older) history, mark a conversation as read. */
+    void sendMessage(const QString& friendId, const QString& text);
+    void loadMessages(const QString& friendId, bool older = false);
+    void markMessagesRead(const QString& friendId);
     void announceLaunch(const PartyInstanceInfo& instance, const QString& server);
 
     void requestWorldConnection(const QString& hostId, ConnectCallback callback);
@@ -136,6 +146,10 @@ class PartyClient : public QObject {
     void partyChanged();
     void invitesChanged();
     void chatReceived(const PartyChatMessage& message);
+    /** A friend sent us a message (live; not our own messages). */
+    void friendMessageReceived(const FriendMessage& message, const PartyPerson& from);
+    /** The loaded messages with a friend changed (new, sent or history loaded). */
+    void messagesChanged(const QString& friendId);
     /**
      * Something worth a toast. text is the headline; data may hold "body" (a second line), "from" (a player)
      * and "inviteId". kind: party_invite, friend_request, party_join, party_leave, party_leader, ...
@@ -211,6 +225,10 @@ class PartyClient : public QObject {
     QList<PartyInvite> m_invites;
     QList<PartyInvite> m_sentInvites;
     QList<PartyChatMessage> m_chat;
+    QHash<QString, QList<FriendMessage>> m_messages;  // by friend id
+    QHash<QString, bool> m_moreMessages;
+    void addMessage(const QString& friendId, const FriendMessage& message);
+    void setUnread(const QString& friendId, int unread);
     bool m_hostingWorld = false;
     QString m_hostedWorldName;
     QJsonObject m_lastPresence;

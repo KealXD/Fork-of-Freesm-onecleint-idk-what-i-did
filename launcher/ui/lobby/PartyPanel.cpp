@@ -245,6 +245,57 @@ PartyPanel::PartyPanel(PartyClient* client, QWidget* parent) : QFrame(parent), m
             m_client->sendChat(m_chatInput->text());
             m_chatInput->clear();
         });
+
+        // private conversation with a friend
+        m_convPage = new QWidget(m_tabs);
+        auto vl = new QVBoxLayout(m_convPage);
+        vl->setContentsMargins(0, 0, 0, 0);
+        auto head = new QHBoxLayout();
+        auto back = smallButton(QStringLiteral("←"), m_convPage, "lobbyFlat");
+        back->setToolTip(tr("Back to friends"));
+        m_convFace = new QLabel(m_convPage);
+        m_convFace->setFixedSize(30, 30);
+        auto nameCol = new QVBoxLayout();
+        nameCol->setSpacing(0);
+        m_convName = new QLabel(m_convPage);
+        QFont bold = m_convName->font();
+        bold.setBold(true);
+        m_convName->setFont(bold);
+        m_convStatus = LobbyUtils::label(QString(), "muted", m_convPage);
+        m_convStatus->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        nameCol->addWidget(m_convName);
+        nameCol->addWidget(m_convStatus);
+        head->addWidget(back);
+        head->addWidget(m_convFace);
+        head->addLayout(nameCol, 1);
+        vl->addLayout(head);
+        m_convView = new QTextBrowser(m_convPage);
+        m_convView->setOpenExternalLinks(false);
+        m_convView->setOpenLinks(false);
+        m_convView->viewport()->setAutoFillBackground(false);
+        m_convInput = new QLineEdit(m_convPage);
+        m_convInput->setMaxLength(500);
+        vl->addWidget(m_convView, 1);
+        vl->addWidget(m_convInput);
+        m_tabs->addWidget(m_convPage);
+        connect(back, &QPushButton::clicked, this, [this] { showTab(1); });
+        connect(m_convInput, &QLineEdit::returnPressed, this, [this] {
+            if (m_convWith.isEmpty())
+                return;
+            m_client->sendMessage(m_convWith, m_convInput->text());
+            m_convInput->clear();
+        });
+        connect(m_convView, &QTextBrowser::anchorClicked, this, [this](const QUrl& url) {
+            if (url.toString() == "older" && !m_convWith.isEmpty())
+                m_client->loadMessages(m_convWith, true);
+        });
+        connect(m_client, &PartyClient::messagesChanged, this, [this](const QString& friendId) {
+            if (friendId != m_convWith)
+                return;
+            renderConversation();
+            if (isReading(friendId))
+                m_client->markMessagesRead(friendId);
+        });
     }
 
     m_rebuildTimer.setSingleShot(true);
@@ -254,6 +305,10 @@ PartyPanel::PartyPanel(PartyClient* client, QWidget* parent) : QFrame(parent), m
     connect(m_client, &PartyClient::stateChanged, this, schedule);
     connect(m_client, &PartyClient::meChanged, this, schedule);
     connect(m_client, &PartyClient::friendsChanged, this, schedule);
+    connect(m_client, &PartyClient::friendsChanged, this, [this] {
+        refreshTabBadges();
+        refreshConversationHeader();
+    });
     connect(m_client, &PartyClient::partyChanged, this, schedule);
     connect(m_client, &PartyClient::invitesChanged, this, schedule);
     connect(m_client, &PartyClient::chatReceived, this, &PartyPanel::appendChat);
@@ -265,6 +320,12 @@ PartyPanel::PartyPanel(PartyClient* client, QWidget* parent) : QFrame(parent), m
             m_rebuildTimer.start();
     });
     m_clockTimer.start();
+
+    // coming back to the launcher with a conversation open reads it
+    connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
+        if (state == Qt::ApplicationActive && isReading(m_convWith))
+            m_client->markMessagesRead(m_convWith);
+    });
 
     m_tabButtons[0]->setChecked(true);
     showTab(0);
@@ -279,8 +340,10 @@ void PartyPanel::setLobbyStyle(const LobbyStyle& style)
 
 void PartyPanel::showTab(int index)
 {
+    if (index != 3)
+        m_convWith.clear();
     m_tabs->setCurrentIndex(index);
-    m_tabButtons[index]->setChecked(true);
+    m_tabButtons[index == 3 ? 1 : index]->setChecked(true);  // a conversation belongs to Friends
     if (index == 2) {
         m_tabButtons[2]->setText(tr("Chat"));
         m_chatInput->setFocus();
@@ -752,6 +815,12 @@ QWidget* PartyPanel::friendRow(const PartyPerson& person)
         h->addWidget(invite);
     }
 
+    auto message = smallButton(person.unread > 0 ? QStringLiteral("💬 %1").arg(person.unread) : QStringLiteral("💬"), row,
+                               person.unread > 0 ? "lobbyAccent" : "lobbyFlat");
+    message->setToolTip(person.unread > 0 ? tr("%n unread message(s) from %1", "", person.unread).arg(person.name) : tr("Message %1").arg(person.name));
+    connect(message, &QPushButton::clicked, this, [this, id = person.id] { openConversation(id); });
+    h->addWidget(message);
+
     auto more = new QToolButton(row);
     more->setProperty("lobbyMore", true);
     more->setText(QStringLiteral("⋯"));
@@ -760,6 +829,7 @@ QWidget* PartyPanel::friendRow(const PartyPerson& person)
     more->setPopupMode(QToolButton::InstantPopup);
     more->setCursor(Qt::PointingHandCursor);
     auto menu = new QMenu(more);
+    menu->addAction(tr("Send a message"), this, [this, id = person.id] { openConversation(id); });
     if (person.status.canJoinServer())
         menu->addAction(tr("Join %1").arg(person.status.server), this, [this, person] { emit joinServerRequested(person); });
     if (person.status.canJoinWorld())
@@ -825,7 +895,8 @@ void PartyPanel::rebuildFriends()
         label = tr("Friends (%1 new)").arg(incoming.size());
     else if (!friends.isEmpty())
         label = tr("Friends %1/%2").arg(online).arg(friends.size());
-    m_tabButtons[1]->setText(label);
+    m_friendsTabLabel = label;
+    refreshTabBadges();
 }
 
 void PartyPanel::appendChat(const PartyChatMessage& message)
@@ -838,6 +909,85 @@ void PartyPanel::appendChat(const PartyChatMessage& message)
     m_chat->verticalScrollBar()->setValue(m_chat->verticalScrollBar()->maximum());
     if (m_tabs->currentIndex() != 2)
         m_tabButtons[2]->setText(tr("Chat •"));
+}
+
+void PartyPanel::openConversation(const QString& friendId)
+{
+    if (!m_client->findPerson(friendId))
+        return;
+    const bool fresh = m_convWith != friendId;
+    showTab(3);
+    m_convWith = friendId;
+    m_convInput->clear();
+    refreshConversationHeader();
+    renderConversation();
+    if (fresh)
+        m_client->loadMessages(friendId);
+    m_client->markMessagesRead(friendId);
+    m_convInput->setFocus();
+}
+
+bool PartyPanel::isReading(const QString& friendId) const
+{
+    return !friendId.isEmpty() && m_convWith == friendId && m_tabs->currentIndex() == 3 && isVisible() && window()->isActiveWindow();
+}
+
+void PartyPanel::refreshTabBadges()
+{
+    const int unread = m_client->unreadMessages();
+    const QString base = m_friendsTabLabel.isEmpty() ? tr("Friends") : m_friendsTabLabel;
+    m_tabButtons[1]->setText(unread > 0 ? tr("%1 • ✉ %2").arg(base).arg(unread) : base);
+}
+
+void PartyPanel::refreshConversationHeader()
+{
+    if (m_convWith.isEmpty())
+        return;
+    const auto person = m_client->findPerson(m_convWith);
+    if (!person) {  // no longer friends
+        showTab(1);
+        return;
+    }
+    m_convFace->setPixmap(avatar(*person, 28));
+    m_convName->setText(person->name);
+    m_convStatus->setText(person->status.describe());
+    m_convInput->setPlaceholderText(tr("Message %1").arg(person->name));
+}
+
+void PartyPanel::renderConversation()
+{
+    if (m_convWith.isEmpty())
+        return;
+    const auto messages = m_client->messagesWith(m_convWith);
+    const auto person = m_client->findPerson(m_convWith);
+    const QString theirName = person ? person->name : QString();
+    const auto muted = m_style.mutedText().name(QColor::HexArgb);
+    const auto accent = m_style.accent.name();
+    QString html;
+    if (m_client->moreMessagesWith(m_convWith))
+        html += QString("<p align='center'><a href='older' style='color:%1'>%2</a></p>").arg(accent, tr("Show older messages"));
+    if (messages.isEmpty())
+        html += QString("<p align='center' style='color:%1'><br>%2</p>")
+                    .arg(muted, tr("No messages yet. Say hi! Only %1 can see this conversation.").arg(theirName.toHtmlEscaped()));
+    QDate day;
+    for (const auto& m : messages) {
+        if (m.time.date() != day) {
+            day = m.time.date();
+            const auto label = day == QDate::currentDate() ? tr("Today") : day == QDate::currentDate().addDays(-1) ? tr("Yesterday") : QLocale().toString(day, QLocale::ShortFormat);
+            html += QString("<p align='center' style='color:%1; font-size:small'>%2</p>").arg(muted, label);
+        }
+        const bool mine = m.from == m_client->me().id;
+        const auto text = m.text.toHtmlEscaped().replace("\n", "<br>");
+        html += QString("<p align='%1' style='margin:2px 0'><span style='color:%2; font-size:small'>%3%4</span><br>%5</p>")
+                    .arg(mine ? "right" : "left", mine ? muted : accent,
+                         mine ? tr("You") : theirName.toHtmlEscaped(), " · " + m.time.toString("HH:mm"), text);
+    }
+    const bool atBottom = m_convView->verticalScrollBar()->value() >= m_convView->verticalScrollBar()->maximum() - 4;
+    const int fromBottom = m_convView->verticalScrollBar()->maximum() - m_convView->verticalScrollBar()->value();
+    m_convView->setHtml(html);
+    // stay at the newest message, or keep the place when older ones were added above
+    auto bar = m_convView->verticalScrollBar();
+    bar->setValue(atBottom ? bar->maximum() : bar->maximum() - fromBottom);
 }
 
 void PartyPanel::addSystemMessage(const QString& text)

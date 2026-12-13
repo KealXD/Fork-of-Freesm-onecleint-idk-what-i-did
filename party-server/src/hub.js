@@ -33,6 +33,10 @@ const EMPTY_PARTY_TTL = 30 * 60 * 1000; // a party with nobody online closes aft
 const OFFLINE_MEMBER_TTL = 2 * 3600 * 1000; // members offline this long leave the party
 const SWEEP_EVERY = 60 * 1000;
 const MAX_FRIENDS = 200;
+const MAX_MESSAGE = 500; // characters in one friend message
+const KEEP_MESSAGES = 200; // newest messages kept per conversation
+const MESSAGE_TTL = 30 * 24 * 3600 * 1000; // friend messages are deleted after 30 days
+const MESSAGES_PER_MINUTE = 30;
 // BRTHRHD Cosmetics catalogue (the art ships in the cosmetics mod); anything else is refused
 export const COSMETICS = {
     cape: new Set(['tungsten', 'platinum', 'ember', 'aurora', 'sakura', 'ocean', 'forest', 'void', 'sunset', 'checker']),
@@ -112,6 +116,10 @@ export class Hub extends DurableObject {
             CREATE TABLE IF NOT EXISTS cosmetics(uuid TEXT PRIMARY KEY, player TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER);
             CREATE TABLE IF NOT EXISTS custom_capes(id TEXT PRIMARY KEY, owner TEXT NOT NULL, png BLOB NOT NULL, created INTEGER);
             CREATE INDEX IF NOT EXISTS custom_capes_owner ON custom_capes(owner);
+            CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT, src TEXT NOT NULL, dst TEXT NOT NULL,
+                text TEXT NOT NULL, at INTEGER NOT NULL, seen INTEGER DEFAULT 0);
+            CREATE INDEX IF NOT EXISTS messages_pair ON messages(src, dst, id);
+            CREATE INDEX IF NOT EXISTS messages_unread ON messages(dst, seen);
         `);
     }
 
@@ -216,7 +224,11 @@ export class Hub extends DurableObject {
     friendsPayload(id, except = null) {
         return {
             friends: this.friendIds(id)
-                .map((f) => this.view(f, except, id))
+                .map((f) => {
+                    const v = this.view(f, except, id);
+                    if (v) v.unread = this.unreadFrom(f, id);
+                    return v;
+                })
                 .filter(Boolean)
                 .sort((x, y) => Number(y.online) - Number(x.online) || x.name.localeCompare(y.name)),
             incoming: this.rows('SELECT src FROM friend_requests WHERE dst = ? ORDER BY created', id).map((r) => this.view(r.src)).filter(Boolean),
@@ -284,10 +296,61 @@ export class Hub extends DurableObject {
 
     removeFriend(me, other) {
         this.sql.exec('DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)', me, other, other, me);
+        this.sql.exec('DELETE FROM messages WHERE (src = ? AND dst = ?) OR (src = ? AND dst = ?)', me, other, other, me);
         this.send(other, { type: 'FriendRemoved', player: me });
         this.send(me, { type: 'FriendRemoved', player: other });
         this.pushFriends(other);
         this.pushFriends(me);
+    }
+
+    // ------------------------------------------------------------------ friend messages
+
+    unreadFrom(src, dst) {
+        return this.row('SELECT COUNT(*) AS n FROM messages WHERE src = ? AND dst = ? AND seen = 0', src, dst).n;
+    }
+
+    messagePayload(m) {
+        return { id: m.id, from: m.src, to: m.dst, text: m.text, at: iso(m.at) };
+    }
+
+    sendMessage(me, other, body) {
+        if (!this.areFriends(me, other)) throw new ApiError(403, 'not_friends', 'You can only message your friends.');
+        const text = str(body.text, MAX_MESSAGE).trim();
+        if (!text) throw new ApiError(400, 'empty', 'Say something first.');
+        const t = Date.now();
+        if (this.row('SELECT COUNT(*) AS n FROM messages WHERE src = ? AND at > ?', me, t - 60 * 1000).n >= MESSAGES_PER_MINUTE) {
+            throw new ApiError(429, 'slow_down', 'You are sending messages too fast.');
+        }
+        this.sql.exec('INSERT INTO messages(src, dst, text, at) VALUES (?, ?, ?, ?)', me, other, text, t);
+        const id = this.row('SELECT last_insert_rowid() AS id').id;
+        // keep each conversation to its newest messages
+        const pair = '((src = ? AND dst = ?) OR (src = ? AND dst = ?))';
+        this.sql.exec(
+            `DELETE FROM messages WHERE ${pair} AND id < (SELECT MIN(id) FROM (SELECT id FROM messages WHERE ${pair} ORDER BY id DESC LIMIT ?))`,
+            me, other, other, me, me, other, other, me, KEEP_MESSAGES,
+        );
+        const message = this.messagePayload({ id, src: me, dst: other, text, at: t });
+        // the recipient, and the sender's other launchers, see it right away
+        this.send(other, { type: 'FriendMessage', message, from: this.lite(me) });
+        this.send(me, { type: 'FriendMessage', message, from: this.lite(me) });
+        return message;
+    }
+
+    messageHistory(me, other, before) {
+        if (!this.areFriends(me, other)) throw new ApiError(403, 'not_friends', 'You can only message your friends.');
+        const limit = 50;
+        const upTo = Number.isFinite(before) && before > 0 ? before : Number.MAX_SAFE_INTEGER;
+        const list = this.rows(
+            `SELECT * FROM messages WHERE ((src = ? AND dst = ?) OR (src = ? AND dst = ?)) AND id < ? ORDER BY id DESC LIMIT ?`,
+            me, other, other, me, upTo, limit,
+        ).reverse();
+        return { messages: list.map((m) => this.messagePayload(m)), more: list.length === limit };
+    }
+
+    markRead(me, other) {
+        this.sql.exec('UPDATE messages SET seen = 1 WHERE src = ? AND dst = ? AND seen = 0', other, me);
+        // the reader's other launchers clear their badge too
+        this.send(me, { type: 'FriendMessagesRead', player: other });
     }
 
     // ------------------------------------------------------------------ parties
@@ -960,6 +1023,15 @@ export class Hub extends DurableObject {
                 this.removeFriend(me, decodeURIComponent(parts[2]));
                 return json(204);
             }
+            if (parts.length >= 4 && parts[3] === 'messages') {
+                const other = decodeURIComponent(parts[2]);
+                if (method === 'POST' && parts.length === 4) return json(200, { message: this.sendMessage(me, other, b) });
+                if (method === 'GET' && parts.length === 4) return json(200, this.messageHistory(me, other, Number(url.searchParams.get('before'))));
+                if (method === 'POST' && parts[4] === 'read') {
+                    this.markRead(me, other);
+                    return json(204);
+                }
+            }
         }
 
         // ---- party (same paths as OneClient's party client)
@@ -1140,6 +1212,7 @@ export class Hub extends DurableObject {
             this.closeParty(p.id, 'expired');
         }
         this.sql.exec('DELETE FROM sessions WHERE expires < ?', t);
+        this.sql.exec('DELETE FROM messages WHERE at < ?', t - MESSAGE_TTL);
         this.sql.exec('DELETE FROM challenges WHERE expires < ?', t);
 
         const busy =

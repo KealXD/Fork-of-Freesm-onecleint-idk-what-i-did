@@ -4,6 +4,7 @@
   "package": "net.brthrhd.cosmetics.client.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "MinecraftMixin",
     "AbstractClientPlayerMixin",
     "AvatarRendererMixin",
     "AvatarRenderStateMixin",

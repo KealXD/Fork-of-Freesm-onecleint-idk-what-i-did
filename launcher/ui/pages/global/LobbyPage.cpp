@@ -742,6 +742,12 @@ QWidget* LobbyPage::buildParty()
     ff->addRow(check(tr("Show pop-up notifications for invites, requests and joins"), "PartyShowToasts"));
     v->addWidget(follow);
 
+    auto messages = new QGroupBox(tr("Friend messages"), w);
+    auto mf = new QFormLayout(messages);
+    mf->addRow(check(tr("Show a desktop notification when the launcher isn't in front"), "PartyMessageDesktop"));
+    mf->addRow(check(tr("Show messages in game (Fabric 1.21.11 and 26.x, with BRTHRHD Cosmetics)"), "PartyMessageInGame"));
+    v->addWidget(messages);
+
     v->addStretch(1);
     return w;
 }

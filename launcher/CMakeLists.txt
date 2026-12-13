@@ -913,6 +913,8 @@ SET(LAUNCHER_SOURCES
     brthrhd/Cosmetics.cpp
     brthrhd/OptimiseDialog.h
     brthrhd/OptimiseDialog.cpp
+    brthrhd/SystemNotify.h
+    brthrhd/SystemNotify.cpp
     brthrhd/LaunchSequence.h
     brthrhd/LaunchSequence.cpp
     ui/lobby/PlatinumPage.h

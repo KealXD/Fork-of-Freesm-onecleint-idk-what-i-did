@@ -200,7 +200,22 @@ PartyPerson PartyPerson::fromJson(const QJsonValue& value)
     p.slim = obj.value("slim").toBool();
     p.verified = obj.value("verified").toBool();
     p.status = PartyStatus::fromJson(obj.value("online").toBool(), obj.value("state"));
+    p.unread = obj.value("unread").toInt();
     return p;
+}
+
+FriendMessage FriendMessage::fromJson(const QJsonValue& value)
+{
+    const auto obj = value.toObject();
+    FriendMessage m;
+    m.id = obj.value("id").toInteger();
+    m.from = obj.value("from").toString();
+    m.to = obj.value("to").toString();
+    m.text = obj.value("text").toString();
+    m.time = QDateTime::fromString(obj.value("at").toString(), Qt::ISODateWithMs).toLocalTime();
+    if (!m.time.isValid())
+        m.time = QDateTime::currentDateTime();
+    return m;
 }
 
 PartyPerson PartyPerson::fromMemberJson(const QJsonValue& value)

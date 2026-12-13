@@ -19,7 +19,11 @@ public final class Notice {
 
     /** 26.4: gui.hud.getChat().addClientSystemMessage(c); 26.1 to 26.3: gui.getChat().addMessage(c). */
     static void chat(String text) {
-        Component line = Component.literal(text).withStyle(ChatFormatting.LIGHT_PURPLE);
+        chat(Component.literal(text).withStyle(ChatFormatting.LIGHT_PURPLE));
+    }
+
+    /** A line in chat; the chat moved between 26.x versions, so it is found by name. */
+    static void chat(Component line) {
         try {
             Object holder = Minecraft.getInstance().gui;
             if (holder == null) return;
@@ -38,7 +42,7 @@ public final class Notice {
                 }
             }
         } catch (Throwable t) {
-            BrthrhdCosmeticsCommon.LOG.info("{}", text);
+            BrthrhdCosmeticsCommon.LOG.info("{}", line.getString());
         }
     }
 

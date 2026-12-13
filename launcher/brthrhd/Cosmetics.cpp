@@ -7,7 +7,9 @@
 #include "Cosmetics.h"
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
+#include <QJsonObject>
 #include <QFile>
 #include <QBuffer>
 #include <QCryptographicHash>
@@ -332,6 +334,34 @@ void refreshRunningGames()
         if (mc && mc->isRunning() && QFileInfo::exists(FS::PathCombine(mc->modsRoot(), kJarName)))
             writeConfig(mc);
     }
+}
+
+int deliverToGames(qint64 id, const QString& from, const QString& text)
+{
+    int delivered = 0;
+    auto list = APPLICATION->instances();
+    for (int i = 0; i < list->count(); i++) {
+        auto mc = dynamic_cast<MinecraftInstance*>(list->at(i));
+        if (!mc || !mc->isRunning() || !QFileInfo::exists(FS::PathCombine(mc->modsRoot(), kJarName)))
+            continue;
+        const QString path = FS::PathCombine(mc->gameRoot(), "config", "brthrhd-messages.json");
+        QJsonArray messages;
+        QFile in(path);
+        if (in.open(QIODevice::ReadOnly))
+            messages = QJsonDocument::fromJson(in.readAll()).object().value("messages").toArray();
+        in.close();
+        messages.append(QJsonObject{ { "id", id }, { "from", from }, { "text", text.left(500) }, { "at", QDateTime::currentMSecsSinceEpoch() } });
+        while (messages.size() > 20)
+            messages.removeFirst();
+        QDir().mkpath(FS::PathCombine(mc->gameRoot(), "config"));
+        QSaveFile out(path);
+        if (out.open(QIODevice::WriteOnly)) {
+            out.write(QJsonDocument(QJsonObject{ { "messages", messages } }).toJson(QJsonDocument::Compact));
+            if (out.commit())
+                delivered++;
+        }
+    }
+    return delivered;
 }
 
 QString prepareInstance(MinecraftInstance* instance)

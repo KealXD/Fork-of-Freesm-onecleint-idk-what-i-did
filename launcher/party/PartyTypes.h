@@ -70,6 +70,7 @@ struct PartyPerson {
     bool verified = false;
     PartyStatus status;
     QDateTime joinedAt;  // party members only
+    int unread = 0;      // friends only: messages from them we haven't read
 
     bool isValid() const { return !id.isEmpty(); }
     QString providerLabel() const;
@@ -116,6 +117,17 @@ struct PartyChatMessage {
     bool system = false;
 };
 
+/** A private message between two friends. */
+struct FriendMessage {
+    qint64 id = 0;
+    QString from;  // player ids
+    QString to;
+    QString text;
+    QDateTime time;
+
+    static FriendMessage fromJson(const QJsonValue& value);
+};
+
 struct PartyLaunchRequest {
     PartyPerson by;
     PartyInstanceInfo instance;
@@ -126,4 +138,5 @@ struct PartyLaunchRequest {
 
 Q_DECLARE_METATYPE(PartyPerson)
 Q_DECLARE_METATYPE(PartyChatMessage)
+Q_DECLARE_METATYPE(FriendMessage)
 Q_DECLARE_METATYPE(PartyLaunchRequest)

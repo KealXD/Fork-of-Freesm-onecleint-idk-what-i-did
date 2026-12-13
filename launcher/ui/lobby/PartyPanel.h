@@ -47,6 +47,10 @@ class PartyPanel : public QFrame {
     void showInviteDialog();
     /** Accepts an invite, asking first when that means leaving the current party. */
     void acceptInvite(const QString& inviteId);
+    /** Opens the private conversation with a friend. */
+    void openConversation(const QString& friendId);
+    /** Whether that conversation is on screen right now (so its messages need no notification). */
+    bool isReading(const QString& friendId) const;
 
    signals:
     void joinServerRequested(const PartyPerson& person);
@@ -60,6 +64,9 @@ class PartyPanel : public QFrame {
     void rebuildParty();
     void rebuildFriends();
     void appendChat(const PartyChatMessage& message);
+    void renderConversation();
+    void refreshConversationHeader();
+    void refreshTabBadges();
     void showTab(int index);
 
     QWidget* sectionHeader(const QString& title, const QString& count = {});
@@ -103,4 +110,14 @@ class PartyPanel : public QFrame {
 
     QTextBrowser* m_chat = nullptr;
     QLineEdit* m_chatInput = nullptr;
+
+    // a private conversation with one friend (an extra page, opened from the Friends tab)
+    QString m_friendsTabLabel;
+    QString m_convWith;
+    QWidget* m_convPage = nullptr;
+    QLabel* m_convFace = nullptr;
+    QLabel* m_convName = nullptr;
+    QLabel* m_convStatus = nullptr;
+    QTextBrowser* m_convView = nullptr;
+    QLineEdit* m_convInput = nullptr;
 };

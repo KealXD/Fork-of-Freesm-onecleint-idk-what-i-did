@@ -9,12 +9,14 @@ public final class BrthrhdCosmeticsCommon {
     public static final String MOD_ID = "brthrhd_cosmetics";
     public static final Logger LOG = LoggerFactory.getLogger("BRTHRHD Cosmetics");
     private static CosmeticsStore store;
+    private static MessageInbox inbox;
 
     private BrthrhdCosmeticsCommon() {}
 
     public static void init(Path configDir) {
         Status.init(configDir);
         store = new CosmeticsStore(configDir.resolve("brthrhd-cosmetics.json"));
+        inbox = new MessageInbox(configDir);
         LOG.info("BRTHRHD Cosmetics ready");
     }
 
@@ -32,6 +34,10 @@ public final class BrthrhdCosmeticsCommon {
         } catch (Throwable ignored) {
         }
         LOG.error("BRTHRHD Cosmetics hit a problem and skips cosmetics where it happens (reported once)", t);
+    }
+
+    public static MessageInbox inbox() {
+        return inbox;
     }
 
     public static CosmeticsStore store() {
