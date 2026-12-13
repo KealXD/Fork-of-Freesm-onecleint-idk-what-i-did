@@ -195,6 +195,14 @@ public final class Wearables {
         @Override
         public void setupAnim(AvatarRenderState state) {
             super.setupAnim(state);
+            // Only our own parts draw. The skin overlay parts must stay hidden: 3D Skin Layers puts its 3D skin
+            // on every player model's overlay parts, which would then be drawn with this wearable's texture.
+            hat.visible = false;
+            jacket.visible = false;
+            leftSleeve.visible = false;
+            rightSleeve.visible = false;
+            leftPants.visible = false;
+            rightPants.visible = false;
             float t = state.ageInTicks;
             float moving = Math.min(1f, state.walkAnimationSpeed * 2f);
             float beat = t / beatTicks;
