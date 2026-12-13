@@ -14,10 +14,9 @@
 namespace SystemNotify {
 namespace {
 std::function<void()> g_trayClick;
-#ifdef WITH_QTDBUS
 QHash<uint, std::function<void()>> g_dbusClicks;
 
-/** Receives clicks on our notifications from the notification service. */
+/** Receives clicks on our notifications from the notification service (kept outside the D-Bus check so moc always finds it). */
 class DBusListener : public QObject {
     Q_OBJECT
    public:
@@ -31,6 +30,7 @@ class DBusListener : public QObject {
     void closed(uint id, uint) { g_dbusClicks.remove(id); }
 };
 
+#ifdef WITH_QTDBUS
 bool showDBus(const QString& title, const QString& body, std::function<void()> onClick)
 {
     auto bus = QDBusConnection::sessionBus();

@@ -210,8 +210,8 @@ set(Launcher_DISCORD_CLIENT_ID "1378362128125263882" CACHE STRING "Discord appli
 set(Launcher_PARTY_SERVER_URL "https://brthrhd-party.brthrhd-party-server.workers.dev" CACHE STRING "Default party server URL for the lobby party features (empty = user configures it)")
 
 # BRTHRHD Client auto-updates: every published build gets a higher number (see packaging/release.sh)
-set(Launcher_BRTHRHD_VERSION "alpha1.8.0.8" CACHE STRING "BRTHRHD Client version shown to players: <stage><major>.<minor>.<medium>.<patch>")
-set(Launcher_BRTHRHD_BUILD "37" CACHE STRING "BRTHRHD Client build number, compared with the update feed")
+set(Launcher_BRTHRHD_VERSION "alpha1.8.0.9" CACHE STRING "BRTHRHD Client version shown to players: <stage><major>.<minor>.<medium>.<patch>")
+set(Launcher_BRTHRHD_BUILD "38" CACHE STRING "BRTHRHD Client build number, compared with the update feed")
 set(Launcher_BRTHRHD_UPDATE_URL "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/raw/downloads/latest.json" CACHE STRING "BRTHRHD Client update feed (empty = no update checks)")
 
 # Bug tracker URL
@@ -303,8 +303,12 @@ set(Launcher_BUILD_TIMESTAMP "${TODAY}")
 if(Launcher_QT_VERSION_MAJOR EQUAL 6)
     set(QT_VERSION_MAJOR 6)
     find_package(Qt6 6.8 REQUIRED COMPONENTS Core CoreTools Widgets Concurrent Network Test Xml NetworkAuth OpenGL)
-    find_package(Qt6 COMPONENTS DBus)
-    list(APPEND Launcher_QT_DBUS Qt6::DBus)
+    # D-Bus is only for Linux/BSD desktops (notifications, GPU switching); the Windows and macOS
+    # packages don't ship Qt6DBus, so linking it there stops the launcher from starting
+    if(UNIX AND NOT APPLE)
+        find_package(Qt6 COMPONENTS DBus)
+        list(APPEND Launcher_QT_DBUS Qt6::DBus)
+    endif()
 else()
     message(FATAL_ERROR "Qt version ${Launcher_QT_VERSION_MAJOR} is not supported")
 endif()
