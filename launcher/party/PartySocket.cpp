@@ -20,6 +20,7 @@
 
 #include <QCryptographicHash>
 #include <QRandomGenerator>
+#include <QScopeGuard>
 #include <QSslSocket>
 #include <QTimer>
 #include <QtEndian>
@@ -71,6 +72,8 @@ void PartySocket::open(const QUrl& url, const QByteArray& bearerToken, const QBy
     m_socket = new QSslSocket(this);
     m_socket->setSocketOption(QAbstractSocket::LowDelayOption, 1);
     m_socket->setSocketOption(QAbstractSocket::KeepAliveOption, 1);
+    // while reads are paused (a world tunnel whose game is behind), let TCP slow the sender instead of queueing here
+    m_socket->setReadBufferSize(1024 * 1024);
     connect(m_socket, secure ? &QSslSocket::encrypted : &QSslSocket::connected, this, &PartySocket::onConnected);
     connect(m_socket, &QSslSocket::readyRead, this, &PartySocket::onReadyRead);
     connect(m_socket, &QSslSocket::bytesWritten, this, &PartySocket::bytesWritten);
@@ -178,22 +181,30 @@ void PartySocket::processHandshake()
 
 void PartySocket::processFrames()
 {
+    // read position in m_buffer: consumed bytes are dropped once at the end, not after every frame
+    // (a burst of thousands of small frames would otherwise copy the rest of the buffer each time)
+    qsizetype pos = 0;
+    const auto consume = qScopeGuard([&] {
+        if (pos > 0)
+            m_buffer.remove(0, qMin(pos, m_buffer.size()));
+    });
     while (m_state == State::Open || m_state == State::Closing) {
-        if (m_buffer.size() < 2)
+        const qsizetype avail = m_buffer.size() - pos;
+        if (avail < 2)
             return;
-        const auto* p = reinterpret_cast<const uchar*>(m_buffer.constData());
+        const auto* p = reinterpret_cast<const uchar*>(m_buffer.constData()) + pos;
         const bool fin = p[0] & 0x80;
         const quint8 opcode = p[0] & 0x0F;
         const bool masked = p[1] & 0x80;
         quint64 len = p[1] & 0x7F;
         qsizetype offset = 2;
         if (len == 126) {
-            if (m_buffer.size() < 4)
+            if (avail < 4)
                 return;
             len = qFromBigEndian<quint16>(p + 2);
             offset = 4;
         } else if (len == 127) {
-            if (m_buffer.size() < 10)
+            if (avail < 10)
                 return;
             len = qFromBigEndian<quint64>(p + 2);
             offset = 10;
@@ -204,15 +215,15 @@ void PartySocket::processFrames()
         }
         QByteArray mask;
         if (masked) {
-            if (m_buffer.size() < offset + 4)
+            if (avail < offset + 4)
                 return;
-            mask = m_buffer.mid(offset, 4);
+            mask = m_buffer.mid(pos + offset, 4);
             offset += 4;
         }
-        if (m_buffer.size() < offset + static_cast<qsizetype>(len))
+        if (avail < offset + static_cast<qsizetype>(len))
             return;
-        QByteArray payload = m_buffer.mid(offset, static_cast<qsizetype>(len));
-        m_buffer.remove(0, offset + static_cast<qsizetype>(len));
+        QByteArray payload = m_buffer.mid(pos + offset, static_cast<qsizetype>(len));
+        pos += offset + static_cast<qsizetype>(len);
         if (masked) {
             for (qsizetype i = 0; i < payload.size(); ++i)
                 payload[i] = static_cast<char>(payload[i] ^ mask[i % 4]);

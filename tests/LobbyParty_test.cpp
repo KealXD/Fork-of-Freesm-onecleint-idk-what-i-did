@@ -254,8 +254,8 @@ class LobbyPartyTest : public QObject {
         QTRY_VERIFY_WITH_TIMEOUT(received.endsWith("echo:second"), 5000);
         QCOMPARE(guestFailed.count(), 0);
         QCOMPARE(hostFailed.count(), 0);
-        QVERIFY(relay.paths.contains("/v1/relay/conn1?role=guest&secret=s3cret"));
-        QVERIFY(relay.paths.contains("/v1/relay/conn1?role=host&secret=s3cret"));
+        QVERIFY(relay.paths.contains("/v1/relay/conn1?role=guest&secret=s3cret&v=2"));
+        QVERIFY(relay.paths.contains("/v1/relay/conn1?role=host&secret=s3cret&v=2"));
 
         // closing the game closes the tunnel
         QSignalSpy closed(guest, &RelayLink::closed);

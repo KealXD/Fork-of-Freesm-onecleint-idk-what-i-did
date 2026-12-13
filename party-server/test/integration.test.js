@@ -270,6 +270,82 @@ test('world sharing goes through the relay', async () => {
     stranger.ws.close();
 });
 
+test('resumable relay links: a dropped side reconnects, old launchers still pair', async () => {
+    const host = await player('RHost');
+    const guest = await player('RGuest');
+    await befriend(host, guest);
+    await host.call('PUT', '/v1/presence', { location: { kind: 'singleplayer' }, world: { name: 'W', lan: ['10.0.0.9'], lan_port: 4 } });
+    await guest.next('FriendStateChanged', (x) => x.player.id === host.id && x.player.state?.world);
+    const ticket = async () => {
+        const r = await guest.call('POST', `/v1/worlds/${encodeURIComponent(host.id)}/connect`);
+        assert.equal(r.status, 200, JSON.stringify(r.body));
+        const t = await host.next('WorldConnect', (x) => x.conn === r.body.conn);
+        return { conn: r.body.conn, guest: r.body.secret, host: t.secret };
+    };
+    const url = (t, role, v2) => `${BASE.replace('http', 'ws')}/v1/relay/${t.conn}?role=${role}&secret=${t[role]}${v2 ? '&v=2' : ''}`;
+    const open = (u) =>
+        new Promise((resolve, reject) => {
+            const ws = new WebSocket(u);
+            ws.binaryType = 'arraybuffer';
+            ws.got = [];
+            ws.closedWith = null;
+            ws.onmessage = (e) => ws.got.push(e.data);
+            ws.onclose = (e) => (ws.closedWith = e.code);
+            ws.onopen = () => resolve(ws);
+            ws.onerror = () => reject(new Error('relay socket failed'));
+        });
+    const until = async (pred, what) => {
+        for (let i = 0; i < 50; i++) {
+            if (pred()) return;
+            await new Promise((r) => setTimeout(r, 100));
+        }
+        throw new Error(`timed out waiting for ${what}`);
+    };
+    const bin = (ws, s) => ws.got.some((d) => d instanceof ArrayBuffer && new Uint8Array(d).join() === s);
+
+    // a new launcher and an old one: plain pairing, nothing resumable
+    let t = await ticket();
+    let g = await open(url(t, 'guest', true));
+    let h = await open(url(t, 'host', false));
+    await until(() => g.got.includes('paired') && h.got.includes('paired'), 'mixed pairing');
+    g.close();
+    // the link is over: nobody can connect to it again
+    await new Promise((r) => setTimeout(r, 500));
+    await assert.rejects(open(url(t, 'guest', true)));
+
+    // two new launchers: resumable
+    t = await ticket();
+    g = await open(url(t, 'guest', true));
+    h = await open(url(t, 'host', true));
+    await until(() => g.got.includes('paired v2') && h.got.includes('paired v2'), 'resumable pairing');
+    g.send('resume 0');
+    await until(() => h.got.includes('resume 0'), 'resume to be passed on');
+    h.send('ping');
+    await until(() => h.got.includes('pong'), 'ping answered');
+
+    // the host's connection drops (not a clean close): the guest stays, the host comes back
+    h.close(4001, 'network gone');
+    await new Promise((r) => setTimeout(r, 500));
+    assert.equal(g.closedWith, null, 'the guest is kept while the host reconnects');
+    g.send(new Uint8Array([7, 7])); // nobody there: dropped, the guest sends it again after resuming
+    const h2 = await open(url(t, 'host', true));
+    await until(() => h2.got.includes('paired v2') && g.got.filter((x) => x === 'paired v2').length === 2, 're-pairing');
+    assert.ok(!bin(h2, '7,7'), 'data for an absent side is not replayed by the relay');
+    g.send(new Uint8Array([1, 2]));
+    await until(() => bin(h2, '1,2'), 'data after the reconnect');
+    h2.send('ack 2');
+    await until(() => g.got.includes('ack 2'), 'ack to be passed on');
+
+    // closing on purpose ends the link for both
+    g.close(1000, 'done');
+    await new Promise((r) => setTimeout(r, 500));
+    await assert.rejects(open(url(t, 'host', true)), 'a link closed on purpose cannot be resumed');
+    h.close();
+    h2.close();
+    host.ws.close();
+    guest.ws.close();
+});
+
 test('cosmetics: players save their own picks, anyone can look them up by account UUID', async () => {
     const r = await api(null, 'POST', '/v1/auth/offline', { username: 'Dressy' });
     const token = r.body.token;

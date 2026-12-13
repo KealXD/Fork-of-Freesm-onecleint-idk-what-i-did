@@ -19,6 +19,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QObject>
 #include <QPointer>
@@ -58,6 +59,18 @@ class RelayLink : public QObject {
     void connectRelay();
     void onPeerReady();
     void onLocalReadyRead();
+    void onPeerDirectReadyRead();
+    void onLocalBytesWritten();
+    qint64 peerBacklog() const;
+    // relay link
+    void onPaired(bool resumable);
+    void onRelayClosed(int code, const QString& reason);
+    void onRelayBinary(const QByteArray& data);
+    void onAck(qint64 pos);
+    void onResume(qint64 pos);
+    void sendAck();
+    void forgetUpTo(qint64 pos);
+    void flushResumable();
     void onLocalConnected();
     void writeToPeer(const QByteArray& data);
     void writeToLocal(const QByteArray& data);
@@ -79,6 +92,20 @@ class RelayLink : public QObject {
     QList<QPair<QString, quint16>> m_direct;
     int m_directIndex = -1;
     QTimer* m_attempt = nullptr;
+
+    // resumable relay link (both launchers and the relay support it): every relay message carries its stream position
+    bool m_v2 = false;
+    bool m_wsLive = false;   // relay socket open and paired
+    bool m_resumed = false;  // the other side told us where to continue from
+    qint64 m_recvPos = 0;    // bytes of the other side's stream we have passed to the game
+    qint64 m_ackSent = 0;
+    QByteArray m_unacked;  // our stream from m_unackedBase on, kept until the other side confirms it
+    qint64 m_unackedBase = 0;
+    qint64 m_sendPos = 0;  // how far of it went out on the current relay connection
+    QElapsedTimer m_dropClock;  // running while we reconnect
+    QElapsedTimer m_heard;
+    QTimer* m_ackTimer = nullptr;
+    QTimer* m_liveness = nullptr;
 };
 
 /** Manages the world tunnels of this launcher (both as a host and as a guest). */

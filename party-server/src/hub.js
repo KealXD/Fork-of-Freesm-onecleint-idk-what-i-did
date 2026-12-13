@@ -85,6 +85,28 @@ function isPublicIPv4(ip) {
     return true;
 }
 
+/** The Durable Object location hint nearest to where a request came from (Cloudflare's request.cf), or null. */
+export function relayLocationHint(cf) {
+    if (!cf) return null;
+    const lon = Number(cf.longitude);
+    switch (cf.continent) {
+        case 'NA':
+            return Number.isFinite(lon) && lon < -100 ? 'wnam' : 'enam';
+        case 'SA':
+            return 'sam';
+        case 'EU':
+            return Number.isFinite(lon) && lon > 20 ? 'eeur' : 'weur';
+        case 'AF':
+            return 'afr';
+        case 'OC':
+            return 'oc';
+        case 'AS':
+            return ['AE', 'SA', 'QA', 'BH', 'KW', 'OM', 'IL', 'JO', 'IR', 'IQ', 'TR'].includes(cf.country) ? 'me' : 'apac';
+        default:
+            return null;
+    }
+}
+
 export class Hub extends DurableObject {
     constructor(ctx, env) {
         super(ctx, env);
@@ -660,7 +682,7 @@ export class Hub extends DurableObject {
         return !!(a && b && a.id === b.id);
     }
 
-    async connectWorld(me, hostId, ip) {
+    async connectWorld(me, hostId, ip, cf) {
         const host = this.player(hostId);
         let world = null;
         try {
@@ -680,7 +702,10 @@ export class Hub extends DurableObject {
         const conn = randomHex(16);
         const hostSecret = randomHex(16);
         const guestSecret = randomHex(16);
-        const relay = this.env.RELAY.get(this.env.RELAY.idFromName(conn));
+        // A Durable Object is created where it is first used. Without a hint that is next to this hub, which can be a
+        // continent away from both players, adding that round trip to every packet of their game.
+        const hint = relayLocationHint(cf);
+        const relay = this.env.RELAY.get(this.env.RELAY.idFromName(conn), hint ? { locationHint: hint } : undefined);
         const res = await relay.fetch('https://relay.internal/internal/setup', {
             method: 'POST',
             body: JSON.stringify({ host: hostSecret, guest: guestSecret }),
@@ -1150,7 +1175,7 @@ export class Hub extends DurableObject {
 
         // ---- world sharing
         if (method === 'POST' && parts[1] === 'worlds' && parts[3] === 'connect' && parts.length === 4) {
-            return json(200, await this.connectWorld(me, decodeURIComponent(parts[2]), ip));
+            return json(200, await this.connectWorld(me, decodeURIComponent(parts[2]), ip, request.cf));
         }
 
         throw new ApiError(404, 'not_found', 'Unknown endpoint.');
