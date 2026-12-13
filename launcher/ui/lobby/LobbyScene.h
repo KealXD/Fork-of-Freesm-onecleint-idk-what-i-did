@@ -22,7 +22,6 @@
 #include <QImage>
 #include <QMatrix4x4>
 #include <QPointer>
-#include <QPicture>
 #include <QTimer>
 #include <QVector3D>
 #include <QWidget>
@@ -105,7 +104,11 @@ class LobbyScene : public QWidget {
     // Whoever you're carrying (or who's flying off the stage) is drawn on a transparent widget over the
     // whole window, so they pass in front of the cards and panels instead of being clipped at our edge.
     QPointer<QWidget> m_overlay;
-    QPicture m_overlayPicture;
+    // Drawn into a plain image (not a QPicture: replaying one goes wrong under fractional display scaling on
+    // Windows and smeared enlarged copies of the characters over the side panels). Covers the window; its
+    // top-left corner is at m_overlayOrigin in our coordinates.
+    QImage m_overlayImage;
+    QPoint m_overlayOrigin;
     bool m_overlayActive = false;
 
     std::vector<std::unique_ptr<Actor>> m_actors;

@@ -24,7 +24,6 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
-#include <QPicture>
 #include <QPolygonF>
 #include <QRandomGenerator>
 #include <QVector2D>
@@ -405,8 +404,8 @@ void LobbyScene::syncOverlay()
 
 void LobbyScene::paintOverlay(QPainter& painter, const QPoint& offset) const
 {
-    if (m_overlayActive)
-        painter.drawPicture(offset, m_overlayPicture);
+    if (m_overlayActive && !m_overlayImage.isNull())
+        painter.drawImage(offset + m_overlayOrigin, m_overlayImage);
 }
 
 void LobbyScene::setAnimated(bool animated)
@@ -1215,11 +1214,24 @@ void LobbyScene::paintEvent(QPaintEvent*)
     }
     std::optional<QPainter> overlayPainter;
     if (lift) {
-        m_overlayPicture = QPicture();
-        overlayPainter.emplace(&m_overlayPicture);
+        // the overlay covers the whole window: draw into an image of that size, at the screen's pixel density
+        QWidget* win = window();
+        const QRect area = win && win != this ? QRect(mapFrom(win, QPoint(0, 0)), win->size()) : rect();
+        const qreal dpr = devicePixelRatioF();
+        const QSize pixels = (QSizeF(area.size()) * dpr).toSize();
+        if (m_overlayImage.size() != pixels || m_overlayImage.devicePixelRatio() != dpr) {
+            m_overlayImage = QImage(pixels, QImage::Format_ARGB32_Premultiplied);
+            m_overlayImage.setDevicePixelRatio(dpr);
+        }
+        m_overlayImage.fill(Qt::transparent);
+        m_overlayOrigin = area.topLeft();
+        overlayPainter.emplace(&m_overlayImage);
+        overlayPainter->setRenderHint(QPainter::Antialiasing, false);
         overlayPainter->setRenderHint(QPainter::SmoothPixmapTransform, false);
+        overlayPainter->translate(-area.topLeft());
     }
     QPainter& out = lift ? *overlayPainter : painter;
+    const QTransform base = out.transform();
     for (const auto& da : draws) {
         const Actor& a = *da.actor;
         out.setOpacity(a.alpha * (a.member.online ? 1.0 : 0.55));
@@ -1231,13 +1243,13 @@ void LobbyScene::paintEvent(QPaintEvent*)
                 QTransform transform;
                 if (!QTransform::quadToQuad(source, df.poly, transform))
                     continue;
-                out.setTransform(transform);
+                out.setTransform(transform * base);
                 // pixel art stays crisp when enlarged; HD textures drawn smaller than they are get filtered instead of speckling
                 out.setRenderHint(QPainter::SmoothPixmapTransform, CosmeticMesh::shrinks(tex, df.poly));
                 out.drawImage(QPointF(0, 0), tex);
             }
         }
-        out.resetTransform();
+        out.setTransform(base);
     }
     out.setOpacity(1);
 
