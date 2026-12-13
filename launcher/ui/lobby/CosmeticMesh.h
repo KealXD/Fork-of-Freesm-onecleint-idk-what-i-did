@@ -22,6 +22,7 @@
 #include <QList>
 #include <QString>
 #include <QMatrix4x4>
+#include <QPolygonF>
 #include <QVector3D>
 #include <QVector>
 
@@ -62,6 +63,9 @@ QList<Piece> build(const QString& cape, const QImage& capeImage, const QString& 
  * walk (0..1) deepens wing strokes and lifts a cape; capeTilt is subtracted from the cape's swing
  * (the body leaning forward), keeping it clear of the back.
  */
+/** Whether tex drawn onto the screen polygon poly ends up smaller than the texture itself. */
+bool shrinks(const QImage& tex, const QPolygonF& poly);
+
 QVector<QMatrix4x4> poses(const QList<Piece>& pieces, float t, float walk = 0, float capeTilt = 0);
 
 }  // namespace CosmeticMesh

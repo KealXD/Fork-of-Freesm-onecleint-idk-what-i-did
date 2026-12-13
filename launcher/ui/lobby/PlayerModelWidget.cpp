@@ -435,6 +435,8 @@ void PlayerModelWidget::paintEvent(QPaintEvent*)
                 continue;
             painter.save();
             painter.setTransform(transform);
+            // pixel art stays crisp when enlarged; HD textures drawn smaller than they are get filtered instead of speckling
+            painter.setRenderHint(QPainter::SmoothPixmapTransform, CosmeticMesh::shrinks(tex, dr.poly));
             painter.drawImage(QPointF(0, 0), tex);
             painter.restore();
         }

@@ -1232,6 +1232,8 @@ void LobbyScene::paintEvent(QPaintEvent*)
                 if (!QTransform::quadToQuad(source, df.poly, transform))
                     continue;
                 out.setTransform(transform);
+                // pixel art stays crisp when enlarged; HD textures drawn smaller than they are get filtered instead of speckling
+                out.setRenderHint(QPainter::SmoothPixmapTransform, CosmeticMesh::shrinks(tex, df.poly));
                 out.drawImage(QPointF(0, 0), tex);
             }
         }

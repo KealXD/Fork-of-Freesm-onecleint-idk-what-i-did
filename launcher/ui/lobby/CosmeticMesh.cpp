@@ -81,11 +81,13 @@ void addCape(QList<Piece>& out, const QString& id, const QImage& image)
     if (tex.isNull())
         return;
     tex = tex.convertToFormat(QImage::Format_ARGB32);
-    // drawn capes may be bigger than 64x32; the box UVs are in 64x32 units
-    if (tex.width() != 64 || tex.height() != 32)
-        tex = tex.scaled(64, 32, Qt::IgnoreAspectRatio, Qt::FastTransformation);
+    // HD capes (up to 4096x2048) keep their detail: the box UVs are in 64x32 units, res texture pixels each.
+    // Past 16 per unit (1024x512) the lobby is too small to show more, so bigger ones are smoothly shrunk.
+    const int res = qBound(1, tex.width() / 64, 16);
+    if (tex.width() != 64 * res || tex.height() != 32 * res)
+        tex = tex.scaled(64 * res, 32 * res, Qt::IgnoreAspectRatio, tex.width() > 64 * res ? Qt::SmoothTransformation : Qt::FastTransformation);
     Piece cape;
-    addBox(cape.quads, tex, 0, 0, 10, 16, 1, QVector3D(-5, 8, -3.2f), QVector3D(5, 24, -2.2f));
+    addBox(cape.quads, tex, 0, 0, 10, 16, 1, QVector3D(-5, 8, -3.2f), QVector3D(5, 24, -2.2f), res);
     // turn it around, as the game does: the outside art faces away from the body
     QMatrix4x4 m;
     m.translate(0, 0, -2.7f);
@@ -193,6 +195,19 @@ void addWearable(QList<Piece>& out, const QString& kind, const QString& id)
 }
 
 }  // namespace
+
+bool shrinks(const QImage& tex, const QPolygonF& poly)
+{
+    if (tex.width() * tex.height() <= 256 || poly.size() < 3)
+        return false;
+    double area = 0;
+    for (int i = 0; i < poly.size(); i++) {
+        const QPointF& a = poly.at(i);
+        const QPointF& b = poly.at((i + 1) % poly.size());
+        area += a.x() * b.y() - b.x() * a.y();
+    }
+    return std::abs(area) / 2 < tex.width() * tex.height();
+}
 
 QList<Piece> build(const QString& cape, const QImage& capeImage, const QString& head, const QString& back)
 {
