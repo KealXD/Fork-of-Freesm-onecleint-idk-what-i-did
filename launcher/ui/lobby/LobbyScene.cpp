@@ -1214,9 +1214,19 @@ void LobbyScene::paintEvent(QPaintEvent*)
     }
     std::optional<QPainter> overlayPainter;
     if (lift) {
-        // the overlay covers the whole window: draw into an image of that size, at the screen's pixel density
+        // draw into an image at the screen's pixel density, only as big as the characters and their name tags
+        // reach (a whole-window image every frame would be slow on big HiDPI screens), clipped to the window
+        QRectF reach;
+        for (const auto& da : draws) {
+            reach |= da.actor->screenRect;
+            if (group)  // name tags sit above the head; status lines can be wide
+                reach |= QRectF(da.actor->tagPos.x() - 300, da.actor->tagPos.y() - 60, 600, 64);
+        }
         QWidget* win = window();
-        const QRect area = win && win != this ? QRect(mapFrom(win, QPoint(0, 0)), win->size()) : rect();
+        const QRect windowArea = win && win != this ? QRect(mapFrom(win, QPoint(0, 0)), win->size()) : rect();
+        QRect area = windowArea & reach.toAlignedRect().adjusted(-2, -2, 2, 2);
+        if (area.isEmpty())
+            area = QRect(windowArea.topLeft(), QSize(1, 1));
         const qreal dpr = devicePixelRatioF();
         const QSize pixels = (QSizeF(area.size()) * dpr).toSize();
         if (m_overlayImage.size() != pixels || m_overlayImage.devicePixelRatio() != dpr) {
