@@ -464,7 +464,6 @@ void LobbyWidget::reloadStyle()
     m_background.setStyle(m_style);
     LobbyUtils::applyStyle(this, m_style);
     m_partyPanel->setLobbyStyle(m_style);
-    m_platinumPage->setLobbyStyle(m_style);
     m_libraryPage->setLobbyStyle(m_style);
     m_browsePage->setLobbyStyle(m_style);
     m_cosmeticsPage->setLobbyStyle(m_style);
