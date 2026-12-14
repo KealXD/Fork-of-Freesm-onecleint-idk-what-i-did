@@ -25,6 +25,7 @@ import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.core.ClientAsset;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
@@ -180,6 +181,11 @@ public final class Wearables {
         private final List<ModelPart> parts = new ArrayList<>();
         private final List<Anim> anims;
         private final float beatTicks;
+        /** For each part: +1 for a right-wing root, -1 for a left-wing root, 0 for anything else. */
+        private final float[] side;
+        /** The wing's bones (parts that flap), which straighten out when gliding. Feathers and membranes just follow. */
+        private final boolean[] bone;
+        private final boolean wings;
 
         WearableModel(ModelPart root, String attach, List<Integer> parents, List<Anim> anims, float beatSeconds) {
             super(root, false);
@@ -190,6 +196,23 @@ public final class Wearables {
                 int parent = parents.get(i);
                 parts.add((parent < 0 ? attachPart : parts.get(parent)).getChild("brthrhd_" + i));
             }
+            side = new float[parts.size()];
+            bone = new boolean[parts.size()];
+            boolean any = false;
+            for (int i = 0; i < parts.size(); i++) {
+                String type = anims.get(i).type();
+                boolean flaps = type.equals("flap") || type.startsWith("flutter");
+                any |= flaps;
+                bone[i] = flaps;
+                // wings are built reaching out along -x (the player's right) and mirrored to +x
+                if (flaps && parents.get(i) < 0) side[i] = parts.get(i).x <= 0 ? 1f : -1f;
+            }
+            wings = any;
+        }
+
+        /** Flapping wings stand in for the elytra; other back wearables (a backpack...) don't. */
+        public boolean isWings() {
+            return wings;
         }
 
         @Override
@@ -206,13 +229,40 @@ public final class Wearables {
             float t = state.ageInTicks;
             float moving = Math.min(1f, state.walkAnimationSpeed * 2f);
             float beat = t / beatTicks;
+            // With an elytra on, the wings are the elytra: they follow vanilla's elytra animation, which eases
+            // between rest, gliding (wide open), diving (folding shut) and crouching.
+            float spread = 0f, fold = 0f, tuck = 0f;
+            if (wings && state.chestEquipment.has(DataComponents.GLIDER)) {
+                // vanilla's elytra zRot runs from -15 degrees at rest to -90 when gliding level
+                float open = Math.clamp((-state.elytraRotZ - Mth.PI / 12f) / (Mth.HALF_PI - Mth.PI / 12f), 0f, 1f);
+                if (state.isCrouching) tuck = 1f;
+                else if (state.isFallFlying) {
+                    spread = open;
+                    fold = 1f - open;
+                } else spread = open;
+            }
+            // gliding wings hold still and only ripple; folded ones barely move
+            float amp = Math.max(0.12f, 1f - 0.85f * spread - 0.8f * fold - 0.7f * tuck);
             for (int i = 0; i < parts.size(); i++) {
                 ModelPart p = parts.get(i);
                 Anim a = anims.get(i);
+                float s = side[i];
+                if (bone[i] && (spread > 0f || fold > 0f || tuck > 0f)) {
+                    // spread: straighten every joint so the wing lies out flat to the side, like an open elytra;
+                    // fold (diving) and tuck (crouching): sweep it back along the body
+                    float straight = 1f - 0.9f * spread;
+                    p.zRot *= straight * (1f - 0.5f * fold - 0.6f * tuck);
+                    p.yRot *= straight;
+                    p.xRot *= straight;
+                    if (s != 0f) {
+                        p.yRot += s * (fold * 60f + tuck * 45f) * Mth.DEG_TO_RAD;
+                        p.zRot += s * spread * (4f + Mth.sin(t * 0.15f) * 2.5f) * Mth.DEG_TO_RAD;
+                    }
+                }
                 switch (a.type()) {
                     case "flap" -> {
                         // the same steady rhythm all the time; the strokes get deeper while moving
-                        float k = WingBeat.wave(beat - a.lag()) * (1f + 0.35f * moving) * Mth.DEG_TO_RAD;
+                        float k = WingBeat.wave(beat - a.lag()) * (1f + 0.35f * moving) * amp * Mth.DEG_TO_RAD;
                         p.xRot += a.x() * k;
                         p.yRot += a.y() * k;
                         p.zRot += a.z() * k;
@@ -231,8 +281,8 @@ public final class Wearables {
                     case "twitch" -> p.zRot += (float) Math.pow(Math.max(0, Mth.sin(t * 0.05f + i)), 24) * 0.25f * (i == 0 ? -1 : 1);
                     case "flap_right" -> p.yRot -= (0.15f + 0.25f * moving) * (0.5f + 0.5f * Mth.sin(t * (0.12f + 0.2f * moving)));
                     case "flap_left" -> p.yRot += (0.15f + 0.25f * moving) * (0.5f + 0.5f * Mth.sin(t * (0.12f + 0.2f * moving)));
-                    case "flutter_right" -> p.yRot -= 0.35f * (0.5f + 0.5f * Mth.sin(t * 0.45f));
-                    case "flutter_left" -> p.yRot += 0.35f * (0.5f + 0.5f * Mth.sin(t * 0.45f));
+                    case "flutter_right" -> p.yRot -= 0.35f * amp * (0.5f + 0.5f * Mth.sin(t * 0.45f));
+                    case "flutter_left" -> p.yRot += 0.35f * amp * (0.5f + 0.5f * Mth.sin(t * 0.45f));
                     default -> {}
                 }
             }

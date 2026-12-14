@@ -8,7 +8,8 @@
     "AbstractClientPlayerMixin",
     "AvatarRendererMixin",
     "AvatarRenderStateMixin",
-    "LocalPlayerMixin"
+    "LocalPlayerMixin",
+    "WingsLayerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

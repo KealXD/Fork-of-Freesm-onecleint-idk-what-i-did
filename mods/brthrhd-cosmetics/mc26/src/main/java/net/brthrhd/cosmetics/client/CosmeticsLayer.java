@@ -15,7 +15,7 @@ import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.world.item.Items;
+import net.minecraft.core.component.DataComponents;
 
 /** Draws the head and back wearables, posed with the player like vanilla's deadmau5 ears. */
 public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
@@ -37,9 +37,14 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
         Selection sel = ((CosmeticsHolder) state).brthrhd$cosmetics();
         if (sel.isEmpty()) return;
         int overlay = LivingEntityRenderer.getOverlayCoords(state, 0.0F);
-        // hats always show, even over a helmet; an elytra hides wings
+        // hats always show, even over a helmet. Wings take the elytra's place (WingsLayerMixin hides it);
+        // anything else on the back is hidden by an elytra.
         if (!sel.head().isEmpty()) draw(Wearables.head(sel.head()), poseStack, collector, light, overlay, state);
-        if (!sel.back().isEmpty() && !state.chestEquipment.is(Items.ELYTRA)) draw(Wearables.back(sel.back()), poseStack, collector, light, overlay, state);
+        if (!sel.back().isEmpty()) {
+            Wearables.Wearable back = Wearables.back(sel.back());
+            if (back != null && (back.model().isWings() || !state.chestEquipment.has(DataComponents.GLIDER)))
+                draw(back, poseStack, collector, light, overlay, state);
+        }
     }
 
     // 26.3+ has submitModel(model, state, pose, type, light, overlay, outline); 26.1 and 26.2 take a crumbling overlay too
