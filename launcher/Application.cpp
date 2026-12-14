@@ -854,12 +854,9 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_settings->registerSetting("UseDiscreteGpu", false);
         m_settings->registerSetting("BrthrhdDiscreteGpuAuto", false);
         m_settings->registerSetting("BrthrhdIgnoreSoftwareGl", false);
-        m_settings->registerSetting("BrthrhdPlatinum", false);
-        m_settings->registerSetting("BrthrhdTungsten", false);
+        m_settings->registerSetting("BrthrhdLook", QString("standard"));  // standard / tungsten / platinum
         m_settings->registerSetting("BrthrhdSplash", true);
         m_settings->registerSetting("BrthrhdLaunchSequence", true);
-        m_settings->registerSetting("BrthrhdLobbySkin", QString());
-        m_settings->registerSetting("BrthrhdLobbySkinSlim", false);
         m_settings->registerSetting("UseZink", false);
 
         // Game time

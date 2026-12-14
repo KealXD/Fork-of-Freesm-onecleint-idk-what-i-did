@@ -76,6 +76,8 @@ LobbyPage::LobbyPage(QWidget* parent) : QWidget(parent)
 {
     for (const auto& key : LobbySettings::keys())
         m_snapshot.insert(QString::fromLatin1(key.name), S()->get(QString::fromLatin1(key.name)));
+    for (const char* key : { "BrthrhdLook", "BrthrhdSplash" })
+        m_snapshot.insert(QString::fromLatin1(key), S()->get(QString::fromLatin1(key)));
 
     auto layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -205,6 +207,16 @@ QWidget* LobbyPage::buildAppearance()
 {
     auto w = new QWidget();
     auto v = new QVBoxLayout(w);
+
+    // the client's logo, loading screen and lobby colours
+    auto lookBox = new QGroupBox(tr("Client look"), w);
+    auto lf = new QFormLayout(lookBox);
+    lf->addRow(tr("Look:"), combo({ { tr("Standard (red star)"), "standard" },
+                                    { tr("Tungsten (blue seal)"), "tungsten" },
+                                    { tr("Platinum (V emblem)"), "platinum" } },
+                                  "BrthrhdLook"));
+    lf->addRow(check(tr("Play the loading screen at start-up"), "BrthrhdSplash"));
+    v->addWidget(lookBox);
 
     // presets
     auto presetBox = new QGroupBox(tr("Theme presets"), w);

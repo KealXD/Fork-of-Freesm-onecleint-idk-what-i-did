@@ -39,7 +39,6 @@ class PartyClient;
 class PartyPanel;
 class LobbyScene;
 class QHBoxLayout;
-class PlatinumPage;
 class LibraryPage;
 class QStackedWidget;
 class QAction;
@@ -111,7 +110,7 @@ class LobbyWidget : public QWidget {
     void showLaunchMenu();
     void openInstancePage(const QString& page);
     void refreshBranding();
-    enum class Tab { Lobby, Library, Browse, Cosmetics, Platinum };
+    enum class Tab { Lobby, Library, Browse, Cosmetics };
     void showTab(Tab tab);
 
     /** Opens the picker. Returns false when cancelled. */
@@ -146,11 +145,7 @@ class LobbyWidget : public QWidget {
     // top bar
     QLabel* m_brand = nullptr;
     QLabel* m_logo = nullptr;
-    QPushButton* m_navPlatinum = nullptr;
-    QPushButton* m_navSkins = nullptr;
-    QPushButton* m_navMods = nullptr;
     QStackedWidget* m_centerStack = nullptr;
-    PlatinumPage* m_platinumPage = nullptr;
     LibraryPage* m_libraryPage = nullptr;
     QPushButton* m_navLobby = nullptr;
     QPushButton* m_navLibrary = nullptr;

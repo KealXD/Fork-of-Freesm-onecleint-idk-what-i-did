@@ -213,14 +213,15 @@ LobbyStyle LobbyStyle::load(SettingsObject* settings)
     s.fontFamily = settings->get("LobbyFontFamily").toString();
     s.launchStyle = settings->get("LobbyLaunchButtonStyle").toString();
     s.customQssPath = settings->get("LobbyCustomQss").toString();
-    s.platinum = settings->contains("BrthrhdPlatinum") && settings->get("BrthrhdPlatinum").toBool();
+    const auto look = settings->contains("BrthrhdLook") ? settings->get("BrthrhdLook").toString() : QString();
+    s.platinum = look == "platinum";
     if (s.platinum) {
         s.accent = QColor("#e6e9ef");
         s.dark = true;
         s.solidColor = QColor("#050505");
         s.radius = qMin(s.radius, 4);
         s.launchStyle = "platinum";
-    } else if (settings->contains("BrthrhdTungsten") && settings->get("BrthrhdTungsten").toBool()) {
+    } else if (look == "tungsten") {
         s.tungsten = true;
         s.accent = QColor("#5b86d9");
         s.dark = true;
@@ -412,7 +413,6 @@ QString LobbyStyle::styleSheet() const
 #lobbyRoot QPushButton[lobbyNav="true"] { border-radius: 0px; border-bottom: 2px solid transparent; }
 #lobbyRoot QPushButton[lobbyNav="true"]:checked { background: transparent; color: #ffffff; border-bottom: 2px solid #ffffff; }
 #lobbyRoot QPushButton#lobbyLaunchButton:hover { background: #ffffff; }
-#lobbyRoot QPushButton#platinumNav { color: #ffffff; }
 )");
     } else if (tungsten) {
         qss += QStringLiteral(R"(
@@ -421,11 +421,6 @@ QString LobbyStyle::styleSheet() const
 #lobbyRoot QLabel[lobbyRole="section"] { color: #8fa9de; }
 #lobbyRoot QPushButton[lobbyNav="true"]:checked { background: #2c4f99; color: #ffffff; }
 #lobbyRoot QPushButton#lobbyLaunchButton:hover { background: #7aa0ea; }
-#lobbyRoot QPushButton#platinumNav { color: #a9c1f0; }
-)");
-    } else {
-        qss += QStringLiteral(R"(
-#lobbyRoot QPushButton#platinumNav { color: #e0b030; }
 )");
     }
 

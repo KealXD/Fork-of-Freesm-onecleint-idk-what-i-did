@@ -115,8 +115,7 @@ The **Cosmetics** tab picks what you wear in game: a cape, a hat (top hat, crown
 hats, beanie, cowboy hat, viking helmet, flower crown, propeller cap, cat or bunny ears, horns, party hat,
 headphones) and a back item (angel, phoenix, raven, pixel, demon, dragon, fairy, butterfly or mech wings,
 a backpack). All the art is
-original to BRTHRHD. The preview shows your own skin, and the Tungsten and Platinum capes come with those
-editions.
+original to BRTHRHD. The preview shows your own skin.
 
 - When a **Fabric or Quilt instance on Minecraft 1.21.11 or 26.1–26.4** starts, the launcher puts the
   BRTHRHD Cosmetics mod (`brthrhd-cosmetics.jar`) in its mods folder and writes

@@ -895,20 +895,12 @@ SET(LAUNCHER_SOURCES
     brthrhd/GpuCheck.cpp
     brthrhd/Platinum.h
     brthrhd/Platinum.cpp
-    brthrhd/ProtocolActivation.h
-    brthrhd/ProtocolActivation.cpp
     brthrhd/SplashScreen.h
     brthrhd/SplashScreen.cpp
-    brthrhd/SkinStudioDialog.h
-    brthrhd/SkinStudioDialog.cpp
-    brthrhd/ModConfigDialog.h
-    brthrhd/ModConfigDialog.cpp
     brthrhd/ConfigDocument.h
     brthrhd/ConfigDocument.cpp
     brthrhd/ModScanner.h
     brthrhd/ModScanner.cpp
-    brthrhd/ModSettingsDialog.h
-    brthrhd/ModSettingsDialog.cpp
     brthrhd/Cosmetics.h
     brthrhd/Cosmetics.cpp
     brthrhd/VConfig.h
@@ -919,12 +911,10 @@ SET(LAUNCHER_SOURCES
     brthrhd/SystemNotify.cpp
     brthrhd/LaunchSequence.h
     brthrhd/LaunchSequence.cpp
-    ui/lobby/PlatinumPage.h
     ui/lobby/LibraryPage.h
     ui/lobby/LibraryPage.cpp
     ui/lobby/InstanceCards.h
     ui/lobby/InstanceCards.cpp
-    ui/lobby/PlatinumPage.cpp
     party/PartySocket.h
     party/PartySocket.cpp
     party/PartyTunnels.h

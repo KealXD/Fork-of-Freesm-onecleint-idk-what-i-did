@@ -321,14 +321,10 @@ void CosmeticsPage::deleteCape(const QString& id)
 void CosmeticsPage::updateTiles()
 {
     for (auto& t : m_tiles) {
-        Cosmetics::Item item{ t.slot, t.id, t.button->text() };
-        const bool locked = !t.id.isEmpty() && t.id != kDrawTile && !Cosmetics::isCustomCape(t.id) && Cosmetics::isLocked(item);
-        t.button->setEnabled(!locked);
         t.button->setChecked(m_selection[t.slot] == t.id);
         if (t.id == kDrawTile)
             continue;
-        t.button->setToolTip(locked ? QString("🔒 ") + Cosmetics::lockReason(item)
-                                    : Cosmetics::isCustomCape(t.id) ? tr("Right-click to edit or delete") : QString());
+        t.button->setToolTip(Cosmetics::isCustomCape(t.id) ? tr("Right-click to edit or delete") : QString());
         const auto icon = m_icons.value(key(t.slot, t.id));
         if (!icon.isNull())
             t.button->setIcon(QIcon(icon));

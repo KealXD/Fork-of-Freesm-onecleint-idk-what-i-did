@@ -22,7 +22,6 @@
 
 #include "Application.h"
 #include "FileSystem.h"
-#include "brthrhd/Platinum.h"
 #include "InstanceList.h"
 #include "launch/LaunchTask.h"
 #include "minecraft/MinecraftInstance.h"
@@ -142,26 +141,6 @@ QString slotName(Slot slot)
     return {};
 }
 
-bool isLocked(const Item& item)
-{
-    if (item.slot != Slot::Cape)
-        return false;
-    if (item.id == "tungsten")
-        return Platinum::tier() < Platinum::Tier::Tungsten;
-    if (item.id == "platinum")
-        return Platinum::tier() < Platinum::Tier::Platinum;
-    return false;
-}
-
-QString lockReason(const Item& item)
-{
-    if (item.id == "tungsten")
-        return tr("Comes with the Tungsten edition (Special Access Protocols)");
-    if (item.id == "platinum")
-        return tr("Comes with the Platinum edition (Special Access Protocols)");
-    return {};
-}
-
 Selection current()
 {
     auto s = APPLICATION->settings();
@@ -173,9 +152,9 @@ Selection current()
                 sel.cape = id;
             continue;
         }
-        // only known, unlocked items count (an edition can be switched off again)
+        // only known items count (a removed cosmetic drops out)
         for (const auto& item : catalogue())
-            if (item.slot == slot && item.id == id && !isLocked(item))
+            if (item.slot == slot && item.id == id)
                 sel[slot] = id;
     }
     return sel;

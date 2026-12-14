@@ -46,9 +46,6 @@ const QList<Item>& catalogue();
 QList<Item> items(Slot slot);
 QString slotName(Slot slot);
 
-/** Tungsten and Platinum capes belong to those editions. */
-bool isLocked(const Item& item);
-QString lockReason(const Item& item);
 
 /** Settings: CosmeticCape, CosmeticHead, CosmeticBack, CosmeticsInGame, CosmeticsShowOthers. */
 Selection current();

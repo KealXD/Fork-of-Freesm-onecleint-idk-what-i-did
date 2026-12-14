@@ -2,8 +2,6 @@
   "_comment": "BRTHRHD Cosmetics wearables. Coordinates are Minecraft model pixels: head parts hang off the neck pivot (the head cube is -4..4, -8..0, -4..4), back parts off the shoulders (body is -4..4, 0..12, -2..2, back face at z=2). paint.py draws each texture from the same file.",
   "order": {
     "capes": [
-      "tungsten",
-      "platinum",
       "ember",
       "aurora",
       "sakura",
@@ -7827,8 +7825,6 @@
     }
   },
   "capes": {
-    "tungsten": "Tungsten",
-    "platinum": "Platinum",
     "ember": "Ember",
     "aurora": "Aurora",
     "sakura": "Sakura",

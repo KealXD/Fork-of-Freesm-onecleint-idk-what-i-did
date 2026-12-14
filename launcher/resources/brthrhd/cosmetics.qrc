@@ -32,10 +32,8 @@
         <file alias="textures/cape/ember.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/ember.png</file>
         <file alias="textures/cape/forest.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/forest.png</file>
         <file alias="textures/cape/ocean.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/ocean.png</file>
-        <file alias="textures/cape/platinum.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/platinum.png</file>
         <file alias="textures/cape/sakura.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/sakura.png</file>
         <file alias="textures/cape/sunset.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/sunset.png</file>
-        <file alias="textures/cape/tungsten.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/tungsten.png</file>
         <file alias="textures/cape/void.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/void.png</file>
         <file alias="mods/brthrhd-cosmetics-mc26.jar">../../../mods/brthrhd-cosmetics/dist/brthrhd-cosmetics-mc26.jar</file>
         <file alias="mods/brthrhd-cosmetics-mc1.21.11.jar">../../../mods/brthrhd-cosmetics/dist/brthrhd-cosmetics-mc1.21.11.jar</file>

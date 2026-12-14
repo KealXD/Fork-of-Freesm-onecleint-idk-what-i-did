@@ -367,21 +367,6 @@ def paint_wearable(kind, key, spec):
 def cape_pixel(key, x, y, rng, W=10, H=16):
     """Colour of the cape's outer face at (x, y), 0..W-1, 0..H-1 (y=0 is the shoulders)."""
     tx, ty = x / (W - 1), y / (H - 1)
-    if key == "tungsten":
-        base = mix(rgb("#16274f"), rgb("#4d79c7"), 0.5 + 0.5 * math.sin(tx * 3 + ty * 5))
-        # a little cube
-        if 6 <= y <= 9 and 3 <= x <= 6:
-            base = rgb("#cfe0ff") if (x in (3, 6) or y in (6, 9)) else rgb("#8fb2f0")
-        return base
-    if key == "platinum":
-        base = mix(rgb("#050506"), rgb("#1c1c22"), ty)
-        if (x - y) % 7 == 0:
-            base = mix(base, rgb("#bfc3cc"), 0.35)
-        V = ["1....1", ".1..1.", "..11.."]
-        vx, vy = x - 2, y - 6
-        if 0 <= vy < 3 and 0 <= vx < 6 and V[vy][vx] == "1":
-            base = rgb("#e9ebf0")
-        return base
     if key == "ember":
         heat = 1 - ty + 0.25 * math.sin(x * 1.7 + y * 0.6)
         base = mix(rgb("#ffd23f"), rgb("#7a0f05"), heat)
