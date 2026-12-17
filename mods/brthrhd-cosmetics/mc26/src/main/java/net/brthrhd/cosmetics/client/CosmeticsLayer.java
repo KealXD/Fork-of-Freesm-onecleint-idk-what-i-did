@@ -43,11 +43,13 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
         java.util.List<Afterimages.Ghost> ghosts = ((CosmeticsHolder) state).brthrhd$ghosts();
         if (ghosts.isEmpty() || state.isInvisible) return;
         long now = System.currentTimeMillis();
-        // flat neon silhouettes (a plain white texture, tinted): a tinted skin goes murky against the sky
+        // flat neon silhouettes (a plain white texture, tinted)
         net.minecraft.resources.Identifier white = net.minecraft.resources.Identifier.fromNamespaceAndPath(BrthrhdCosmeticsCommon.MOD_ID,
                                                                                                          "textures/misc/afterimage.png");
         ModTextures.ensure(white);
-        RenderType type = RenderTypes.entityTranslucent(white);
+        // drawn with the "eyes" type, which is never written to the depth buffer, so an afterimage can't hide
+        // water, glass, armour or anything else see-through that is drawn after it; walls still hide it
+        RenderType type = RenderTypes.eyes(white);
         for (Afterimages.Ghost g : ghosts) {
             float age = (now - g.time()) / (float) Afterimages.LIFE_MS;
             double dx = g.x() - state.x, dy = g.y() - state.y, dz = g.z() - state.z;
@@ -67,7 +69,7 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
             poseStack.scale(-0.9375f, -0.9375f, 0.9375f);
             poseStack.translate(0f, -1.501f, 0f);
             float fade = (1f - age) * (1f - age);
-            int tint = ((int) (120 * fade) << 24) | Afterimages.colour(g.time());
+            int tint = ((int) (130 * fade) << 24) | Afterimages.colour(g.time());
             submitTinted(collector, model, g.state(), poseStack, type, tint);
             poseStack.popPose();
         }
