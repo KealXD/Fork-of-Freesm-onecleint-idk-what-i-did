@@ -82,7 +82,9 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
         if (!sel.head().isEmpty()) draw(Wearables.head(sel.head()), poseStack, collector, light, overlay, state);
         if (!sel.back().isEmpty()) {
             Wearables.Wearable back = Wearables.back(sel.back());
-            if (back != null && (back.model().isWings() || !state.chestEquipment.has(DataComponents.GLIDER)))
+            // the Chrono Spine is hidden under any chestplate (it would only poke through it, and costs frames)
+            boolean underArmour = Wearables.afterimage(sel.back()) && !state.chestEquipment.isEmpty();
+            if (back != null && !underArmour && (back.model().isWings() || !state.chestEquipment.has(DataComponents.GLIDER)))
                 draw(back, poseStack, collector, light, overlay, state);
         }
         // cyberware on the arms and legs rides on those limbs

@@ -135,7 +135,8 @@ art is original to BRTHRHD. The preview shows your own skin.
   Arm Blades fold along the forearm and snap out when you swing (and in the lobby when picked up, thrown or
   spinning); Leaper Legs' struts pump with your stride. Parts marked `"glow"` are drawn at full brightness.
   The Chrono Spine (`"afterimage": true`) leaves a trail of colour-shifting afterimages behind a moving
-  character in the lobby, and now and then spins its wearer round in a blur. In game, sprinting with it on
+  character in the lobby, and now and then spins its wearer round in a blur. In game it is hidden under a
+  chestplate (any chest armour), and sprinting with it on
   leaves glowing, colour-shifting afterimages behind you (seen by you in third person and by other players);
   "Chrono Spine: afterimages when sprinting" on the Cosmetics tab turns that off (`"sprint_smear"` in the
   mod's config).
