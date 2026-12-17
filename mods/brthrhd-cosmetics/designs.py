@@ -493,14 +493,14 @@ def chrono_spine(pal):
         parts.append(part([box(-w / 2, y, 2.3, w, 1.2, 1.4, pal["plate"], "chrome")], parent=0))
     nodes = [box(-0.5, 0.8 + i * 1.95, 3.55, 1, 0.8, 0.4, pal["neon"], "neon") for i in range(6)]
     parts.append(glow(part(nodes, parent=0)))
-    # heat-sink ribs that fan out from the upper spine and breathe in and out
+    # heat-sink ribs that lie flat against the back, curving down a little towards the sides; they stay within
+    # the body's width and don't move
     for side in (-1, 1):
-        for k, (y, ang) in enumerate([(1.2, 28), (3.1, 20), (5.0, 12)]):
-            cubes = [box(0 if side > 0 else -4.6, -0.4, -0.3, 4.6, 0.8, 0.6, pal["plate"], "chrome")]
-            parts.append(part(cubes, pivot=(side * 1.6, y, 3.0), rot=(0, -side * 32, side * ang), parent=0,
-                              anim=sway(y=side * 6, lag=0.1 * k)))
-            parts.append(glow(part([box(0 if side > 0 else -1.4, -0.25, -0.35, 1.4, 0.5, 0.7, pal["neon"], "neon")],
-                                   pivot=(side * 4.6, 0, 0), parent=len(parts) - 1)))
+        for y, ang in [(1.4, 14), (3.3, 10), (5.2, 6)]:
+            cubes = [box(0 if side > 0 else -2.9, -0.4, -0.05, 2.9, 0.8, 0.6, pal["plate"], "chrome")]
+            parts.append(part(cubes, pivot=(side * 1.0, y, 2.05), rot=(0, 0, side * ang), parent=0, anim=None))
+            parts.append(glow(part([box(0 if side > 0 else -0.8, -0.25, 0.05, 0.8, 0.5, 0.6, pal["neon"], "neon")],
+                                   pivot=(side * 2.9, 0, 0), parent=len(parts) - 1, anim=None)))
     return parts
 
 

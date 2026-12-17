@@ -2,6 +2,8 @@
 package net.brthrhd.cosmetics.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import org.joml.Matrix4f;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.brthrhd.cosmetics.BrthrhdCosmeticsCommon;
 import net.brthrhd.cosmetics.Selection;
 import net.minecraft.client.model.player.PlayerModel;
@@ -23,9 +25,48 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
     @Override
     public void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, AvatarRenderState state, float yRot, float xRot) {
         try {
+            submitGhosts(poseStack, collector, state, getParentModel());
             submitWearables(poseStack, collector, light, state);
         } catch (Throwable t) {
             BrthrhdCosmeticsCommon.failedOnce(t);
+        }
+    }
+
+    /**
+     * The Chrono Spine's sprint afterimages: the player's own body, where it was a moment ago, glowing and fading.
+     * This layer's pose is the player's model space now; each afterimage is moved from there to where it was.
+     */
+    private static void submitGhosts(PoseStack poseStack, SubmitNodeCollector collector, AvatarRenderState state, PlayerModel model) {
+        java.util.List<Afterimages.Ghost> ghosts = ((CosmeticsHolder) state).brthrhd$ghosts();
+        if (ghosts.isEmpty() || state.isInvisible) return;
+        long now = System.currentTimeMillis();
+        // flat neon silhouettes (a plain white texture, tinted): a tinted skin goes murky against the sky
+        net.minecraft.resources.Identifier white = net.minecraft.resources.Identifier.fromNamespaceAndPath(BrthrhdCosmeticsCommon.MOD_ID,
+                                                                                                         "textures/misc/afterimage.png");
+        ModTextures.ensure(white);
+        RenderType type = RenderTypes.entityTranslucent(white);
+        for (Afterimages.Ghost g : ghosts) {
+            float age = (now - g.time()) / (float) Afterimages.LIFE_MS;
+            double dx = g.x() - state.x, dy = g.y() - state.y, dz = g.z() - state.z;
+            // one right where the player is would just tint them
+            if (age >= 1f || dx * dx + dy * dy + dz * dz < 0.09) continue;
+            float s = state.scale;
+            poseStack.pushPose();
+            // undo LivingEntityRenderer's body transform for this frame...
+            poseStack.translate(0f, 1.501f, 0f);
+            poseStack.scale(-1f / 0.9375f, -1f / 0.9375f, 1f / 0.9375f);
+            poseStack.mulPose(new Matrix4f().rotationY((float) Math.toRadians(-(180f - state.bodyRot))));
+            poseStack.scale(1f / s, 1f / s, 1f / s);
+            // ...then redo it where the afterimage was, turned the way it was
+            poseStack.translate(dx, dy, dz);
+            poseStack.scale(s, s, s);
+            poseStack.mulPose(new Matrix4f().rotationY((float) Math.toRadians(180f - g.state().bodyRot)));
+            poseStack.scale(-0.9375f, -0.9375f, 0.9375f);
+            poseStack.translate(0f, -1.501f, 0f);
+            float fade = (1f - age) * (1f - age);
+            int tint = ((int) (120 * fade) << 24) | Afterimages.colour(g.time());
+            submitTinted(collector, model, g.state(), poseStack, type, tint);
+            poseStack.popPose();
         }
     }
 
@@ -53,5 +94,9 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
         RenderType type = RenderTypes.entityCutout(w.texture());
         collector.submitModel(w.model(), state, poseStack, type, w.glow() ? 0xF000F0 : light, overlay, state.outlineColor, null);
         if (w.glowModel() != null) collector.submitModel(w.glowModel(), state, poseStack, type, 0xF000F0, overlay, state.outlineColor, null);
+    }
+
+    private static void submitTinted(SubmitNodeCollector collector, PlayerModel model, AvatarRenderState state, PoseStack poseStack, RenderType type, int tint) {
+        collector.submitModel(model, state, poseStack, type, 0xF000F0, OverlayTexture.NO_OVERLAY, tint, null, 0, null);
     }
 }

@@ -84,6 +84,7 @@ const QList<Key>& keys()
         { "CosmeticLegs", "", false },
         { "CosmeticsInGame", true, false },
         { "CosmeticsShowOthers", true, false },
+        { "CosmeticsSprintSmear", true, false },  // Chrono Spine afterimages while sprinting in game
     };
     return s_keys;
 }

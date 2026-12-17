@@ -4,6 +4,7 @@ package net.brthrhd.cosmetics.client.mixin;
 import net.brthrhd.cosmetics.BrthrhdCosmeticsCommon;
 import net.brthrhd.cosmetics.Selection;
 import net.brthrhd.cosmetics.Status;
+import net.brthrhd.cosmetics.client.Afterimages;
 import net.brthrhd.cosmetics.client.BladeDeploy;
 import net.brthrhd.cosmetics.client.CosmeticsHolder;
 import net.brthrhd.cosmetics.client.CosmeticsLayer;
@@ -54,6 +55,9 @@ public abstract class AvatarRendererMixin extends LivingEntityRenderer<Avatar, A
         ((CosmeticsHolder) state).brthrhd$setCosmetics(sel);
         ((CosmeticsHolder) state).brthrhd$setDeploy(sel.arms().isEmpty() ? 0f : BladeDeploy.of(entity));
         if (entity instanceof LocalPlayer && !sel.isEmpty()) Status.selfDrawn(sel);
+        // last, so the afterimage copies the finished state
+        boolean smear = !sel.back().isEmpty() && entity.isSprinting() && Wearables.afterimage(sel.back()) && BrthrhdCosmeticsCommon.store() != null
+                        && BrthrhdCosmeticsCommon.store().sprintSmear();
         if (!sel.cape().isEmpty()) {
             ClientAsset.Texture cape = Wearables.cape(sel.cape());
             if (cape != null) {
@@ -61,5 +65,6 @@ public abstract class AvatarRendererMixin extends LivingEntityRenderer<Avatar, A
                 state.skin = new PlayerSkin(skin.body(), cape, cape, skin.model(), skin.secure());
             }
         }
+        ((CosmeticsHolder) state).brthrhd$setGhosts(Afterimages.update(entity, state, smear));
     }
 }

@@ -310,6 +310,7 @@ static void writeConfig(MinecraftInstance* instance)
     QJsonObject config{
         { "enabled", true },
         { "show_others", APPLICATION->settings()->get("CosmeticsShowOthers").toBool() },
+        { "sprint_smear", APPLICATION->settings()->get("CosmeticsSprintSmear").toBool() },
         { "server", PartyClient::configuredUrl().toString(QUrl::StripTrailingSlash) },
         { "self", current().toJson() },
     };

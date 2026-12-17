@@ -54,7 +54,7 @@ QList<Item> items(Slot slot);
 QString slotName(Slot slot);
 
 
-/** Settings: CosmeticCape, CosmeticHead, CosmeticBack, CosmeticArms, CosmeticLegs, CosmeticsInGame, CosmeticsShowOthers. */
+/** Settings: CosmeticCape, CosmeticHead, CosmeticBack, CosmeticArms, CosmeticLegs, CosmeticsInGame, CosmeticsShowOthers, CosmeticsSprintSmear. */
 Selection current();
 void setCurrent(const Selection& selection);
 bool inGameEnabled();

@@ -15,6 +15,19 @@ public class AvatarRenderStateMixin implements CosmeticsHolder {
     @Unique
     private float brthrhd$deploy;
 
+    @Unique
+    private java.util.List<net.brthrhd.cosmetics.client.Afterimages.Ghost> brthrhd$ghosts = java.util.List.of();
+
+    @Override
+    public java.util.List<net.brthrhd.cosmetics.client.Afterimages.Ghost> brthrhd$ghosts() {
+        return brthrhd$ghosts;
+    }
+
+    @Override
+    public void brthrhd$setGhosts(java.util.List<net.brthrhd.cosmetics.client.Afterimages.Ghost> ghosts) {
+        brthrhd$ghosts = ghosts == null ? java.util.List.of() : ghosts;
+    }
+
     @Override
     public float brthrhd$deploy() {
         return brthrhd$deploy;

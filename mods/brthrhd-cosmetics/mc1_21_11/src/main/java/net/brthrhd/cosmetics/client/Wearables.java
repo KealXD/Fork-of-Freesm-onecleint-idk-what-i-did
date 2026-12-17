@@ -38,6 +38,8 @@ public final class Wearables {
     private static final Map<String, Wearable> BACK = new HashMap<>();
     private static final Map<String, Wearable> ARMS = new HashMap<>();
     private static final Map<String, Wearable> LEGS = new HashMap<>();
+    /** Back wearables that leave afterimages when their wearer sprints (the Chrono Spine). */
+    private static final java.util.Set<String> AFTERIMAGE = new java.util.HashSet<>();
     private static final Map<String, ClientAsset.Texture> CAPES = new HashMap<>();
     private static boolean loaded;
 
@@ -56,6 +58,11 @@ public final class Wearables {
         Wearable w = BACK.get(id);
         if (w != null) ModTextures.ensure(w.texture());
         return w;
+    }
+
+    public static boolean afterimage(String backId) {
+        load();
+        return AFTERIMAGE.contains(backId);
     }
 
     public static Wearable arms(String id) {
@@ -120,6 +127,10 @@ public final class Wearables {
                         NAMES.put(g + ":" + e.getKey(), e.getValue().getAsJsonObject().get("name").getAsString());
             build(spec.getAsJsonObject("head"), "head", HEAD);
             build(spec.getAsJsonObject("back"), "back", BACK);
+            for (Map.Entry<String, JsonElement> e : spec.getAsJsonObject("back").entrySet()) {
+                JsonObject w = e.getValue().getAsJsonObject();
+                if (w.has("afterimage") && w.get("afterimage").getAsBoolean()) AFTERIMAGE.add(e.getKey());
+            }
             if (spec.has("arms")) build(spec.getAsJsonObject("arms"), "arms", ARMS);
             if (spec.has("legs")) build(spec.getAsJsonObject("legs"), "legs", LEGS);
         } catch (Exception e) {

@@ -9,7 +9,7 @@ import java.nio.file.Path;
 
 /**
  * config/brthrhd-cosmetics.json, written by the BRTHRHD Client launcher each time it starts the game:
- * { "enabled": true, "show_others": true, "server": "https://...", "self": { "cape": "ember", "head": "", "back": "" } }
+ * { "enabled": true, "show_others": true, "sprint_smear": true, "server": "https://...", "self": { "cape": "ember", "head": "", "back": "" } }
  * Re-read when it changes, so picking a cosmetic in the launcher shows up in a running game within a few seconds.
  */
 final class CosmeticsConfig {
@@ -17,6 +17,8 @@ final class CosmeticsConfig {
 
     volatile boolean enabled = true;
     volatile boolean showOthers = true;
+    /** Afterimages behind players who sprint wearing the Chrono Spine. */
+    volatile boolean sprintSmear = true;
     volatile String server = DEFAULT_SERVER;
     volatile Selection self = Selection.NONE;
     /** Your own drawn cape, read from the file the launcher names ("self_cape_file"). */
@@ -39,6 +41,7 @@ final class CosmeticsConfig {
             JsonObject o = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
             enabled = !o.has("enabled") || o.get("enabled").getAsBoolean();
             showOthers = !o.has("show_others") || o.get("show_others").getAsBoolean();
+            sprintSmear = !o.has("sprint_smear") || o.get("sprint_smear").getAsBoolean();
             String s = o.has("server") ? o.get("server").getAsString().trim() : "";
             server = s.startsWith("https://") || s.startsWith("http://127.0.0.1") || s.startsWith("http://localhost") ? s.replaceAll("/+$", "")
                                                                                                                        : DEFAULT_SERVER;

@@ -55,6 +55,11 @@ public final class CosmeticsStore {
         t.start();
     }
 
+    /** Whether sprinting with the Chrono Spine leaves afterimages (a launcher option). */
+    public boolean sprintSmear() {
+        return config.enabled && config.sprintSmear;
+    }
+
     /** The local player, whose pick comes straight from the launcher's config (works offline too). */
     public void setSelf(UUID id) {
         selfId = id;
