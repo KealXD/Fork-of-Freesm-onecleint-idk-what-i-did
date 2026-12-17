@@ -50,7 +50,7 @@ class LobbyScene : public QWidget {
         bool online = true;
         QString status;  // shown in the tooltip
         // BRTHRHD Cosmetics they wear (ids; empty for none)
-        QString cape, head, back;
+        QString cape, head, back, arms, legs;
     };
 
     explicit LobbyScene(QWidget* parent = nullptr);

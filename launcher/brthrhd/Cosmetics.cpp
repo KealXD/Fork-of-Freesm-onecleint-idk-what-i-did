@@ -49,6 +49,10 @@ const char* settingFor(Slot slot)
             return "CosmeticHead";
         case Slot::Back:
             return "CosmeticBack";
+        case Slot::Arms:
+            return "CosmeticArms";
+        case Slot::Legs:
+            return "CosmeticLegs";
     }
     return "CosmeticCape";
 }
@@ -71,17 +75,28 @@ QList<int> versionParts(const QString& version)
 
 QJsonObject Selection::toJson() const
 {
-    return QJsonObject{ { "cape", cape }, { "head", head }, { "back", back } };
+    return QJsonObject{ { "cape", cape }, { "head", head }, { "back", back }, { "arms", arms }, { "legs", legs } };
 }
 
 QString& Selection::operator[](Slot slot)
 {
-    return slot == Slot::Cape ? cape : slot == Slot::Head ? head : back;
+    switch (slot) {
+        case Slot::Head:
+            return head;
+        case Slot::Back:
+            return back;
+        case Slot::Arms:
+            return arms;
+        case Slot::Legs:
+            return legs;
+        default:
+            return cape;
+    }
 }
 
 QString Selection::operator[](Slot slot) const
 {
-    return slot == Slot::Cape ? cape : slot == Slot::Head ? head : back;
+    return const_cast<Selection&>(*this)[slot];
 }
 
 const QJsonObject& spec()
@@ -110,10 +125,10 @@ const QList<Item>& catalogue()
         };
         for (const auto& id : ordered("capes"))
             out << Item{ Slot::Cape, id, s.value("capes").toObject().value(id).toString(id) };
-        for (const auto& id : ordered("head"))
-            out << Item{ Slot::Head, id, s.value("head").toObject().value(id).toObject().value("name").toString(id) };
-        for (const auto& id : ordered("back"))
-            out << Item{ Slot::Back, id, s.value("back").toObject().value(id).toObject().value("name").toString(id) };
+        for (const auto& [slot, group] : { std::pair{ Slot::Head, "head" }, std::pair{ Slot::Back, "back" }, std::pair{ Slot::Arms, "arms" },
+                                           std::pair{ Slot::Legs, "legs" } })
+            for (const auto& id : ordered(group))
+                out << Item{ slot, id, s.value(group).toObject().value(id).toObject().value("name").toString(id) };
         return out;
     }();
     return s_items;
@@ -137,6 +152,10 @@ QString slotName(Slot slot)
             return tr("Hats");
         case Slot::Back:
             return tr("Back");
+        case Slot::Arms:
+            return tr("Arms");
+        case Slot::Legs:
+            return tr("Legs");
     }
     return {};
 }
@@ -145,7 +164,7 @@ Selection current()
 {
     auto s = APPLICATION->settings();
     Selection sel;
-    for (auto slot : { Slot::Cape, Slot::Head, Slot::Back }) {
+    for (auto slot : kSlots) {
         const QString id = s->get(settingFor(slot)).toString();
         if (slot == Slot::Cape && isCustomCape(id)) {
             if (QFileInfo::exists(customCapeFile(id)))
@@ -163,7 +182,7 @@ Selection current()
 void setCurrent(const Selection& selection)
 {
     auto s = APPLICATION->settings();
-    for (auto slot : { Slot::Cape, Slot::Head, Slot::Back })
+    for (auto slot : kSlots)
         s->set(settingFor(slot), selection[slot]);
     if (auto party = APPLICATION->party())
         party->pushCosmetics();
@@ -386,7 +405,7 @@ QString prepareInstance(MinecraftInstance* instance)
     QStringList worn;
     if (isCustomCape(sel.cape))
         worn << QObject::tr("your own cape");
-    for (auto slot : { Slot::Cape, Slot::Head, Slot::Back })
+    for (auto slot : kSlots)
         for (const auto& item : catalogue())
             if (item.slot == slot && item.id == sel[slot])
                 worn << item.name;

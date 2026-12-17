@@ -38,7 +38,7 @@ class PlayerModelWidget : public QWidget {
 
     void setSkin(const QImage& skin, bool slim);
     /** BRTHRHD Cosmetics shown on the model (catalogue ids, empty for none). */
-    void setCosmetics(const QString& cape, const QString& head, const QString& back);
+    void setCosmetics(const QString& cape, const QString& head, const QString& back, const QString& arms = {}, const QString& legs = {});
     /** Shows this picture as the cape instead (the cape editor's live preview); a null image goes back to normal. */
     void setCapeImage(const QImage& texture);
     void setAnimated(bool animated);
@@ -72,6 +72,7 @@ class PlayerModelWidget : public QWidget {
         float spread = 0;  // degrees outward (around Z)
         float phase = 0;
         int cosmetic = -1;  // index into m_cosmetics
+        int limb = -1;      // a cosmetic worn on an arm or leg: index of that limb in m_parts
         bool behindBody = false;
     };
 
@@ -82,7 +83,7 @@ class PlayerModelWidget : public QWidget {
 
     QImage m_skin;
     bool m_slim = false;
-    QString m_cape, m_head, m_back;
+    QString m_cape, m_head, m_back, m_arms, m_legs;
     QImage m_capeImage;
     bool m_animated = true;
     QColor m_shadow = QColor(0, 0, 0, 90);

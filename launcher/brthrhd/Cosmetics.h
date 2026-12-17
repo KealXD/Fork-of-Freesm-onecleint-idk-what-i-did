@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /*
  *  BRTHRHD Client - Minecraft Launcher
- *  Cosmetics: capes, hats and wings worn in game through the bundled BRTHRHD Cosmetics mod.
+ *  Cosmetics: capes, hats, wings and cyberware worn in game through the bundled BRTHRHD Cosmetics mod.
  *
  *  The catalogue, art and both mod jars ship inside the launcher (resources/brthrhd/cosmetics.qrc, built from
  *  mods/brthrhd-cosmetics). Picks are kept in the launcher settings, saved on the party server under the
@@ -22,7 +22,9 @@ class MinecraftInstance;
 
 namespace Cosmetics {
 
-enum class Slot { Cape, Head, Back };
+enum class Slot { Cape, Head, Back, Arms, Legs };
+/** Every slot, in display order. */
+inline constexpr Slot kSlots[] = { Slot::Cape, Slot::Head, Slot::Back, Slot::Arms, Slot::Legs };
 
 struct Item {
     Slot slot = Slot::Cape;
@@ -34,8 +36,13 @@ struct Selection {
     QString cape;
     QString head;
     QString back;
-    bool operator==(const Selection& o) const { return cape == o.cape && head == o.head && back == o.back; }
-    bool isEmpty() const { return cape.isEmpty() && head.isEmpty() && back.isEmpty(); }
+    QString arms;
+    QString legs;
+    bool operator==(const Selection& o) const
+    {
+        return cape == o.cape && head == o.head && back == o.back && arms == o.arms && legs == o.legs;
+    }
+    bool isEmpty() const { return cape.isEmpty() && head.isEmpty() && back.isEmpty() && arms.isEmpty() && legs.isEmpty(); }
     QJsonObject toJson() const;
     QString& operator[](Slot slot);
     QString operator[](Slot slot) const;
@@ -47,7 +54,7 @@ QList<Item> items(Slot slot);
 QString slotName(Slot slot);
 
 
-/** Settings: CosmeticCape, CosmeticHead, CosmeticBack, CosmeticsInGame, CosmeticsShowOthers. */
+/** Settings: CosmeticCape, CosmeticHead, CosmeticBack, CosmeticArms, CosmeticLegs, CosmeticsInGame, CosmeticsShowOthers. */
 Selection current();
 void setCurrent(const Selection& selection);
 bool inGameEnabled();

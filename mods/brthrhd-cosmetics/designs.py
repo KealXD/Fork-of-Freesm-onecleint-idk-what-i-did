@@ -458,6 +458,123 @@ def finish_viking():
 
 finish_viking()
 
+
+# ------------------------------------------------------------------------------------------ cyberware
+# Original chrome inspired by cyberpunk fiction: a spine accelerator, forearm blades and leaping legs.
+# Parts can sit on a limb ("attach": right_arm, left_arm, right_leg, left_leg) and so move with it; pivots
+# are then relative to that limb's joint (shoulder or hip). Parts marked "glow" are drawn at full brightness.
+
+def limb_pair(right, attach_right, attach_left):
+    """Right-limb parts plus the mirrored left-limb parts (x flipped), each root put on its own limb."""
+    left = mirrored(right)
+    n = len(right)
+    for p in right:
+        if "parent" not in p:
+            p["attach"] = attach_right
+    for p in left:
+        if "parent" in p:
+            p["parent"] += n
+        else:
+            p["attach"] = attach_left
+    return right + left
+
+
+def glow(p):
+    p["glow"] = True
+    return p
+
+
+def chrono_spine(pal):
+    """A column of armoured vertebrae from the neck to the waist with heat-sink ribs and glowing nodes."""
+    parts = [part([box(-1, 0, 2, 2, 12, 1.2, pal["core"], "carbon")], anim=None)]
+    for i in range(6):
+        y = 0.4 + i * 1.95
+        w = 4.4 - abs(i - 1.5) * 0.35
+        parts.append(part([box(-w / 2, y, 2.3, w, 1.2, 1.4, pal["plate"], "chrome")], parent=0))
+    nodes = [box(-0.5, 0.8 + i * 1.95, 3.55, 1, 0.8, 0.4, pal["neon"], "neon") for i in range(6)]
+    parts.append(glow(part(nodes, parent=0)))
+    # heat-sink ribs that fan out from the upper spine and breathe in and out
+    for side in (-1, 1):
+        for k, (y, ang) in enumerate([(1.2, 28), (3.1, 20), (5.0, 12)]):
+            cubes = [box(0 if side > 0 else -4.6, -0.4, -0.3, 4.6, 0.8, 0.6, pal["plate"], "chrome")]
+            parts.append(part(cubes, pivot=(side * 1.6, y, 3.0), rot=(0, -side * 32, side * ang), parent=0,
+                              anim=sway(y=side * 6, lag=0.1 * k)))
+            parts.append(glow(part([box(0 if side > 0 else -1.4, -0.25, -0.35, 1.4, 0.5, 0.7, pal["neon"], "neon")],
+                                   pivot=(side * 4.6, 0, 0), parent=len(parts) - 1)))
+    return parts
+
+
+def arm_blades(pal):
+    """Forearm housings with long blades that fold along the arm and swing out past the hand to fight."""
+    housing = part([box(-3.6, 2.5, -1.6, 0.8, 7, 3.2, pal["housing"], "carbon"),
+                    box(-3.75, 3.0, -0.4, 0.25, 6, 0.8, pal["neon"], "neon")])
+    # the blade hinges at the wrist; folded it lies up the forearm, deployed it points down past the hand
+    blade = part(
+        [
+            box(-0.25, -9, -0.9, 0.5, 7, 1.8, pal["blade"], "edge"),
+            box(-0.25, -10.5, -0.6, 0.5, 1.5, 1.2, pal["blade"], "edge"),
+            box(-0.25, -11.5, -0.3, 0.5, 1, 0.6, pal["blade"], "edge"),
+            box(-0.4, -2, -1.1, 0.8, 2, 2.2, pal["housing"], "chrome"),
+        ],
+        pivot=(-3.9, 9.2, 0.2),
+        rot=(8, 0, 4),
+        anim={"type": "blade", "x": 172, "z": 6},
+    )
+    edge = glow(part([box(-0.3, -10.5, -1.05, 0.6, 8.5, 0.3, pal["neon"], "neon")], parent=1))
+    return limb_pair([housing, blade, edge], "right_arm", "left_arm")
+
+
+def leaper_legs(pal):
+    """Reverse-jointed struts on the back of the calves, like a grasshopper's, with pistons that pump as you run."""
+    thigh = part([box(-2.6, 1.0, -1.4, 0.6, 5, 2.8, pal["plate"], "chrome"),
+                  box(-2.75, 1.6, -0.3, 0.2, 3.8, 0.6, pal["neon"], "neon")])
+    knee = part([box(-1.2, -1.0, -0.2, 2.4, 2.0, 1.8, pal["joint"], "carbon")], pivot=(0, 6.2, 2.0))
+    strut = part(
+        [box(-0.6, 0, -0.5, 1.2, 5, 1.0, pal["plate"], "chrome"), box(-0.35, 0.8, 0.45, 0.7, 3.4, 0.25, pal["neon"], "neon")],
+        pivot=(0, 0.6, 1.0),
+        rot=(34, 0, 0),
+        parent=1,
+        anim={"type": "pump", "x": 14},
+    )
+    spur = part([box(-0.7, 0, -0.5, 1.4, 1.8, 1.0, pal["joint"], "carbon"), box(-1.0, 1.6, -1.4, 2.0, 0.6, 2.4, pal["plate"], "chrome")],
+                pivot=(0, 5, 0), rot=(-74, 0, 0), parent=2, anim={"type": "pump", "x": -18})
+    piston = part([box(-0.3, 0, -0.3, 0.6, 4.5, 0.6, pal["rod"], "chrome")], pivot=(0, 1.0, 1.6), rot=(14, 0, 0), parent=1,
+                  anim={"type": "pump", "x": 8})
+    lights = glow(part([box(-0.45, 0.6, 1.25, 0.9, 1.2, 0.2, pal["neon"], "neon")], parent=1))
+    return limb_pair([thigh, knee, strut, spur, piston, lights], "right_leg", "left_leg")
+
+
+def cyber_optics(pal):
+    """A chrome frame over the right eye with a glowing lens, wired back to a socket behind the ear."""
+    frame = part([box(-3.6, -5.1, -4.4, 3.2, 3.2, 0.35, pal["frame"], "chrome"),
+                  box(-4.35, -4.6, -4.2, 0.35, 1.0, 4.2, pal["frame"], "chrome"),
+                  box(-4.5, -5.2, -0.6, 0.5, 2.2, 2.2, pal["socket"], "carbon")])
+    lens = glow(part([box(-3.1, -4.6, -4.6, 2.2, 2.2, 0.25, pal["lens"], "neon"),
+                      box(-4.62, -4.4, 0.2, 0.15, 0.6, 0.6, pal["lens"], "neon")]))
+    return [frame, lens]
+
+
+CYBER_HEAD = {
+    "cyber_optics": dict(name="Cyber Optics", res=4,
+                         parts=cyber_optics({"frame": ("#eef1f6", "#7a8190"), "socket": ("#2b2e37", "#101116"), "lens": ("#ff8a8a", "#ff1f3d")})),
+}
+
+CYBER_BACK = {
+    "chrono_spine": dict(name="Chrono Spine", res=4, afterimage=True,
+                         parts=chrono_spine({"core": ("#2a2d36", "#121318"), "plate": ("#e9edf5", "#7c8494"), "neon": ("#9dffcf", "#21e6a0")})),
+}
+
+ARMS = {
+    "arm_blades": dict(name="Arm Blades", res=4,
+                       parts=arm_blades({"housing": ("#33363f", "#15161b"), "blade": ("#ffe9f4", "#c43a7a"), "neon": ("#ff7ad9", "#ff2f9a")})),
+}
+
+LEGS = {
+    "leaper_legs": dict(name="Leaper Legs", res=4,
+                        parts=leaper_legs({"plate": ("#f1f3f8", "#8a91a0"), "joint": ("#2b2e37", "#101116"), "rod": ("#ffd27a", "#b07a1e"),
+                                           "neon": ("#ffd84a", "#ff8a1a")})),
+}
+
 # --------------------------------------------------------------------------------------------- uv
 
 def footprint(c):
@@ -495,25 +612,30 @@ def pack(parts):
 
 def main():
     spec = json.load(open(SPEC))
-    for group, items in (("back", WINGS), ("head", HATS)):
+    for g in ("arms", "legs"):
+        spec.setdefault(g, {})
+        spec["order"].setdefault(g, [])
+    for group, items in (("back", WINGS), ("back", CYBER_BACK), ("head", HATS), ("head", CYBER_HEAD), ("arms", ARMS), ("legs", LEGS)):
         for key, w in items.items():
             entry = {"name": w["name"]}
             entry["texture"] = pack(w["parts"])
             if w.get("res", 1) > 1:
                 entry["res"] = w["res"]
-            for k in ("beat", "glow"):
+            for k in ("beat", "glow", "afterimage"):
                 if k in w:
                     entry[k] = w[k]
             entry["parts"] = w["parts"]
             spec[group][key] = entry
             if key not in spec["order"][group]:
                 spec["order"][group].append(key)
-    spec["order"]["back"] = ["angel_wings", "phoenix_wings", "raven_wings", "retro_wings", "demon_wings", "dragon_wings", "fairy_wings", "butterfly_wings", "mech_wings", "backpack"]
-    spec["order"]["head"] = ["tophat", "crown", "halo", "witch_hat", "wizard_hat", "beanie", "cowboy_hat", "viking_helmet", "flower_crown", "propeller_cap", "cat_ears", "bunny_ears", "horns", "party_hat", "headphones"]
+    spec["order"]["back"] = ["angel_wings", "phoenix_wings", "raven_wings", "retro_wings", "demon_wings", "dragon_wings", "fairy_wings", "butterfly_wings", "mech_wings", "chrono_spine", "backpack"]
+    spec["order"]["arms"] = list(ARMS)
+    spec["order"]["legs"] = list(LEGS)
+    spec["order"]["head"] = ["tophat", "crown", "halo", "witch_hat", "wizard_hat", "beanie", "cowboy_hat", "viking_helmet", "flower_crown", "propeller_cap", "cat_ears", "bunny_ears", "horns", "party_hat", "headphones", "cyber_optics"]
     with open(SPEC, "w") as f:
         json.dump(spec, f, indent=2)
         f.write("\n")
-    print(f"wrote {len(WINGS)} wings and {len(HATS)} hats")
+    print(f"wrote {len(WINGS)} wings, {len(HATS)} hats and {len(CYBER_BACK) + len(ARMS) + len(LEGS)} cyberware")
 
 
 if __name__ == "__main__":

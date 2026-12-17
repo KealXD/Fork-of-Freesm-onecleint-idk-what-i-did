@@ -32,6 +32,8 @@
 #include <QtMath>
 
 #include <algorithm>
+#include <cmath>
+#include <deque>
 #include <optional>
 
 namespace {
@@ -43,7 +45,8 @@ constexpr float kGravity = 460.0f;
 constexpr float kWalkSpeed = 32.0f;
 constexpr float kMaxThrow = 420.0f;
 constexpr float kTagHeight = 35.0f;
-constexpr float kFlopLie = 2.6f;  // seconds a right-clicked character lies on the floor before getting up
+constexpr float kFlopLie = 2.6f;
+constexpr float kGhostLife = 0.5f;  // seconds an afterimage takes to fade  // seconds a right-clicked character lies on the floor before getting up
 const QVector3D kLight = QVector3D(-0.35f, 0.85f, 0.45f).normalized();
 
 struct Spring {
@@ -117,15 +120,44 @@ struct Part {
     // cosmetics move on top of the body part they're worn on
     int cosmetic = -1;  // index into Actor::cosmetics
     bool behindBody = false;
+    bool glow = false;  // always at full brightness
 };
 
 void addCosmetics(QList<Part>& parts, const QList<CosmeticMesh::Piece>& pieces)
 {
+    // limb pieces move with that limb: same kind, same pivot
+    auto limb = [&parts](PartKind kind) {
+        for (const auto& p : parts)
+            if (p.kind == kind && p.cosmetic < 0)
+                return p.pivot;
+        return QVector3D(0, 24, 0);
+    };
     for (int i = 0; i < pieces.size(); i++) {
         const auto& piece = pieces[i];
         if (piece.quads.isEmpty())
             continue;
-        Part p{ piece.onHead ? PartKind::Head : PartKind::Body, {}, QVector3D(0, 24, 0), piece.center };
+        PartKind kind = PartKind::Body;
+        switch (piece.attach) {
+            case CosmeticMesh::Attach::Head:
+                kind = PartKind::Head;
+                break;
+            case CosmeticMesh::Attach::ArmR:
+                kind = PartKind::ArmR;
+                break;
+            case CosmeticMesh::Attach::ArmL:
+                kind = PartKind::ArmL;
+                break;
+            case CosmeticMesh::Attach::LegR:
+                kind = PartKind::LegR;
+                break;
+            case CosmeticMesh::Attach::LegL:
+                kind = PartKind::LegL;
+                break;
+            default:
+                break;
+        }
+        Part p{ kind, {}, kind == PartKind::Head || kind == PartKind::Body ? QVector3D(0, 24, 0) : limb(kind), piece.center };
+        p.glow = piece.glow;
         for (const auto& q : piece.quads) {
             Face f;
             for (int k = 0; k < 4; k++)
@@ -288,6 +320,17 @@ struct LobbyScene::Actor {
     bool flopLanded = false;
     float lookYaw = 0, lookPitch = 0, lookTimer = 0;
     float alpha = 1;
+    // cyberware: arm blades out (0..1); the spine accelerator's quick spin and the afterimages it leaves
+    float deploy = 0;
+    bool afterimage = false;
+    float dash = -1;        // seconds into the spin; < 0 when not spinning
+    float dashTimer = 6;    // seconds until the next one, while standing idle
+    float lastGhost = -1;   // m_time the last afterimage was taken
+    struct Ghost {
+        float time;
+        QPainterPath shape;
+    };
+    std::deque<Ghost> ghosts;
     float personal = 0;  // offsets this actor's idle rhythm from the others
 
     // filled in while painting
@@ -450,15 +493,19 @@ void LobbyScene::setMembers(const QList<Member>& members)
         }
         actor->member = m;
         const qint64 key = m.skin.cacheKey();
-        const QString cosmetics = m.cape + "|" + m.head + "|" + m.back;
+        const QString cosmetics = QStringList{ m.cape, m.head, m.back, m.arms, m.legs }.join('|');
         if (fresh || m.slim != actor->slim || cosmetics != actor->cosmeticsKey || (key != actor->skinKey && m.skin != actor->skinImage)) {
             actor->skinImage = m.skin;
             actor->skinKey = key;
             actor->slim = m.slim;
             actor->cosmeticsKey = cosmetics;
             actor->parts = buildMesh(m.skin, m.slim);
-            actor->cosmetics = actor->parts.isEmpty() ? QList<CosmeticMesh::Piece>() : CosmeticMesh::build(m.cape, QImage(), m.head, m.back);
+            actor->cosmetics =
+                actor->parts.isEmpty() ? QList<CosmeticMesh::Piece>() : CosmeticMesh::build(m.cape, QImage(), m.head, m.back, m.arms, m.legs);
             addCosmetics(actor->parts, actor->cosmetics);
+            actor->afterimage = CosmeticMesh::hasAfterimage(actor->cosmetics);
+            if (!actor->afterimage)
+                actor->ghosts.clear();
         }
         if (fresh && m_initialised && !m.me) {
             actor->waveOnArrival = true;
@@ -995,6 +1042,23 @@ void LobbyScene::step(float dt)
         a.armRz.x = qBound(-175.0f, a.armRz.x, 40.0f);
         a.armLz.x = qBound(-40.0f, a.armLz.x, 175.0f);
 
+        // ---- cyberware: the spine accelerator now and then spins its wearer round in a blur of afterimages
+        // (also when picked up or thrown); arm blades come out for it
+        const bool idle = a.mode == Actor::Mode::Stand && a.flopTime < 0 && a.topple == 0 && online && m_animated;
+        if (a.dash >= 0) {
+            a.dash += dt;
+            if (a.dash > 0.7f)
+                a.dash = -1;
+        } else if (a.afterimage && idle) {
+            a.dashTimer -= dt;
+            if (a.dashTimer <= 0) {
+                a.dash = 0;
+                a.dashTimer = rnd(9.0f, 15.0f);
+            }
+        }
+        const bool fighting = held || a.mode == Actor::Mode::Air || a.dash >= 0;
+        a.deploy += ((fighting ? 1.0f : 0.0f) - a.deploy) * qMin(1.0f, dt * (fighting ? 14.0f : 5.0f));
+
         // ---- where the head looks: the mouse, otherwise around now and then
         float lookYaw = 0, lookPitch = 0;
         if (lying) {
@@ -1086,6 +1150,42 @@ void LobbyScene::paintEvent(QPaintEvent*)
         QList<DrawPart> parts;
     };
     QList<DrawActor> draws;
+    // The spine accelerator's afterimages: the character's outline, every few frames while it moves, left
+    // behind in shifting colours and fading out.
+    auto recordAfterimage = [this](Actor& a, const DrawActor& da) {
+        while (!a.ghosts.empty() && m_time - a.ghosts.front().time > kGhostLife)
+            a.ghosts.pop_front();
+        if (!a.afterimage || !m_animated)
+            return;
+        const bool moving = a.mode != Actor::Mode::Stand || a.dash >= 0 || a.topple != 0 || a.wave > 0 || qAbs(a.yawVel) > 40 ||
+                            qAbs(a.swingX.v) + qAbs(a.swingZ.v) > 30;
+        if (!moving || (a.lastGhost >= 0 && m_time - a.lastGhost < 0.045f && m_time >= a.lastGhost))
+            return;
+        a.lastGhost = m_time;
+        QPainterPath shape;
+        shape.setFillRule(Qt::WindingFill);
+        for (const auto& dp : da.parts)
+            for (const auto& df : dp.faces) {
+                shape.addPolygon(df.poly);
+                shape.closeSubpath();
+            }
+        a.ghosts.push_back({ m_time, shape });
+    };
+    auto paintAfterimages = [this](QPainter& p, const Actor& a) {
+        if (a.ghosts.empty())
+            return;
+        p.save();
+        p.setRenderHint(QPainter::Antialiasing, true);
+        for (const auto& g : a.ghosts) {
+            const float age = (m_time - g.time) / kGhostLife;
+            if (age < 0 || age >= 1)
+                continue;
+            const float hue = std::fmod(g.time * 1.7f + a.personal, 1.0f);
+            p.setOpacity(a.alpha * 0.5f * (1 - age) * (1 - age));
+            p.fillPath(g.shape, QColor::fromHsvF(hue, 0.8f, 1.0f));
+        }
+        p.restore();
+    };
     for (auto& ap : m_actors) {
         Actor& a = *ap;
         QMatrix4x4 model;
@@ -1097,6 +1197,11 @@ void LobbyScene::paintEvent(QPaintEvent*)
             model.translate(0, -a.hang, 0);
         }
         model.rotate(a.yaw, 0, 1, 0);
+        if (a.dash >= 0) {
+            // one fast turn, quick off the mark and easing to a stop
+            const float s = qBound(0.0f, a.dash / 0.55f, 1.0f);
+            model.rotate(360.0f * (1.0f - (1.0f - s) * (1.0f - s) * (1.0f - s)), 0, 1, 0);
+        }
         if (a.topple != 0) {
             // lift by half the body's depth as it goes over, so they lie on the floor rather than in it
             model.translate(0, 2.2f * qAbs(qSin(qDegreesToRadians(a.topple))), 0);
@@ -1120,7 +1225,8 @@ void LobbyScene::paintEvent(QPaintEvent*)
                                ? qBound(0.0f, QVector2D(a.vel.x(), a.vel.z()).length() / kWalkSpeed, 1.0f)
                                : 0.0f;
         // a cape hangs straight down whichever way the body leans
-        const auto cosmeticPoses = CosmeticMesh::poses(a.cosmetics, m_time + a.personal, walk, a.lean.x);
+        const auto cosmeticPoses =
+            CosmeticMesh::poses(a.cosmetics, m_time + a.personal, walk, a.lean.x, a.deploy, -qSin(a.walkPhase) * walk);
         for (const auto& part : a.parts) {
             QMatrix4x4 local;
             switch (part.kind) {
@@ -1178,7 +1284,8 @@ void LobbyScene::paintEvent(QPaintEvent*)
                 const QVector3D w0 = world.map(face.c[0]);
                 const QVector3D wn = QVector3D::crossProduct(world.map(face.c[3]) - w0, world.map(face.c[1]) - w0).normalized();
                 const float light = 0.62f + 0.38f * qMax(0.0f, QVector3D::dotProduct(wn, kLight));
-                const int level = qBound(0, qRound((light - kShadeMin) / (1.0f - kShadeMin) * (kShades - 1)), kShades - 1);
+                const int level =
+                    part.glow ? kShades - 1 : qBound(0, qRound((light - kShadeMin) / (1.0f - kShadeMin) * (kShades - 1)), kShades - 1);
                 DrawFace df{ -middle.z(), face.overlay ? 1 : 0, &face.shades[level], {} };
                 df.poly << project(c[0]) << project(c[1]) << project(c[2]) << project(c[3]);
                 bounds = bounds.united(df.poly.boundingRect());
@@ -1196,6 +1303,7 @@ void LobbyScene::paintEvent(QPaintEvent*)
         const QVector3D tag = view.map(model.map(QVector3D(0, kTagHeight, 0)));
         a.tagPos = project(tag);
         a.tagScale = focalLength() / qMax(1.0f, -tag.z());
+        recordAfterimage(a, da);
         draws.append(da);
     }
     std::sort(draws.begin(), draws.end(), [](const DrawActor& x, const DrawActor& y) { return x.depth > y.depth; });
@@ -1244,6 +1352,7 @@ void LobbyScene::paintEvent(QPaintEvent*)
     const QTransform base = out.transform();
     for (const auto& da : draws) {
         const Actor& a = *da.actor;
+        paintAfterimages(out, a);
         out.setOpacity(a.alpha * (a.member.online ? 1.0 : 0.55));
         for (const auto& dp : da.parts) {
             for (const auto& df : dp.faces) {

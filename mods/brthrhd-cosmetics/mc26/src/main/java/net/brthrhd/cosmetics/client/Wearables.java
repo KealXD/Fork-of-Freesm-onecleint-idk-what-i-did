@@ -31,10 +31,13 @@ import net.minecraft.util.Mth;
 
 /** Builds the wearable models from assets/brthrhd_cosmetics/wearables.json. */
 public final class Wearables {
-    public record Wearable(WearableModel model, Identifier texture, boolean glow) {}
+    /** glowModel, if not null, holds the parts marked "glow" (drawn at full brightness); model then leaves them out. */
+    public record Wearable(WearableModel model, Identifier texture, boolean glow, WearableModel glowModel) {}
 
     private static final Map<String, Wearable> HEAD = new HashMap<>();
     private static final Map<String, Wearable> BACK = new HashMap<>();
+    private static final Map<String, Wearable> ARMS = new HashMap<>();
+    private static final Map<String, Wearable> LEGS = new HashMap<>();
     private static final Map<String, ClientAsset.Texture> CAPES = new HashMap<>();
     private static boolean loaded;
 
@@ -51,6 +54,20 @@ public final class Wearables {
     public static Wearable back(String id) {
         load();
         Wearable w = BACK.get(id);
+        if (w != null) ModTextures.ensure(w.texture());
+        return w;
+    }
+
+    public static Wearable arms(String id) {
+        load();
+        Wearable w = ARMS.get(id);
+        if (w != null) ModTextures.ensure(w.texture());
+        return w;
+    }
+
+    public static Wearable legs(String id) {
+        load();
+        Wearable w = LEGS.get(id);
         if (w != null) ModTextures.ensure(w.texture());
         return w;
     }
@@ -97,28 +114,34 @@ public final class Wearables {
                 NAMES.put("cape:" + id, spec.getAsJsonObject("capes").get(id).getAsString() + " cape");
                 CAPES.put(id, new ClientAsset.ResourceTexture(Identifier.fromNamespaceAndPath(BrthrhdCosmeticsCommon.MOD_ID, "cape/" + id)));
             }
-            for (String g : new String[] { "head", "back" })
-                for (Map.Entry<String, JsonElement> e : spec.getAsJsonObject(g).entrySet())
+            for (String g : new String[] { "head", "back", "arms", "legs" })
+                if (spec.has(g)) for (Map.Entry<String, JsonElement> e : spec.getAsJsonObject(g).entrySet())
                     if (e.getValue().isJsonObject() && e.getValue().getAsJsonObject().has("name"))
                         NAMES.put(g + ":" + e.getKey(), e.getValue().getAsJsonObject().get("name").getAsString());
             build(spec.getAsJsonObject("head"), "head", HEAD);
-            build(spec.getAsJsonObject("back"), "body", BACK);
+            build(spec.getAsJsonObject("back"), "back", BACK);
+            if (spec.has("arms")) build(spec.getAsJsonObject("arms"), "arms", ARMS);
+            if (spec.has("legs")) build(spec.getAsJsonObject("legs"), "legs", LEGS);
         } catch (Exception e) {
             BrthrhdCosmeticsCommon.LOG.error("BRTHRHD Cosmetics: couldn't load wearables", e);
         }
     }
 
-    private static void build(JsonObject group, String attach, Map<String, Wearable> out) {
-        String kind = attach.equals("head") ? "head" : "back";
+    /** Body parts a wearable's pieces can sit on (the player model's own part names). */
+    private static final List<String> LIMBS = List.of("head", "body", "right_arm", "left_arm", "right_leg", "left_leg");
+
+    private static void build(JsonObject group, String kind, Map<String, Wearable> out) {
+        String defaultAttach = kind.equals("head") ? "head" : "body";
         for (Map.Entry<String, JsonElement> e : group.entrySet()) {
             try {
                 JsonObject w = e.getValue().getAsJsonObject();
                 int size = w.has("texture") ? w.get("texture").getAsInt() : 64;
                 MeshDefinition mesh = PlayerModel.createMesh(CubeDeformation.NONE, false);
                 PartDefinition root = mesh.getRoot().clearRecursively();
-                PartDefinition attachDef = root.getChild(attach);
                 List<PartDefinition> defs = new ArrayList<>();
                 List<Integer> parents = new ArrayList<>();
+                List<String> attaches = new ArrayList<>();
+                List<Boolean> glows = new ArrayList<>();
                 List<Anim> anims = new ArrayList<>();
                 JsonArray parts = w.getAsJsonArray("parts");
                 for (int i = 0; i < parts.size(); i++) {
@@ -140,16 +163,25 @@ public final class Wearables {
                     // jointed pieces (a wing's forearm, its tip...) hang off an earlier part and move with it
                     int parent = p.has("parent") ? p.get("parent").getAsInt() : -1;
                     if (parent >= i) throw new IllegalArgumentException("part " + i + " must come after its parent");
-                    PartDefinition on = parent < 0 ? attachDef : defs.get(parent);
+                    // limb pieces (arm blades, leg struts) hang off that limb and so swing with it
+                    String attach = parent >= 0 ? attaches.get(parent) : p.has("attach") ? p.get("attach").getAsString() : defaultAttach;
+                    if (!LIMBS.contains(attach)) throw new IllegalArgumentException("part " + i + " can't attach to " + attach);
+                    PartDefinition on = parent < 0 ? root.getChild(attach) : defs.get(parent);
                     defs.add(on.addOrReplaceChild("brthrhd_" + i, cubes, pose));
                     parents.add(parent);
+                    attaches.add(attach);
+                    glows.add(p.has("glow") && p.get("glow").getAsBoolean());
                     anims.add(Anim.parse(p.get("anim")));
                 }
-                ModelPart baked = LayerDefinition.create(mesh, size, size).bakeRoot();
+                LayerDefinition layer = LayerDefinition.create(mesh, size, size);
                 float beat = w.has("beat") ? w.get("beat").getAsFloat() : 1.6f;
-                WearableModel model = new WearableModel(baked, attach, parents, anims, beat);
+                boolean anyGlow = glows.contains(true);
+                // with glowing parts, the same model is baked twice: once without them, once with only them
+                WearableModel model = new WearableModel(layer.bakeRoot(), attaches, parents, anims, beat, glows, anyGlow ? 1 : 0);
+                WearableModel glowModel = anyGlow ? new WearableModel(layer.bakeRoot(), attaches, parents, anims, beat, glows, 2) : null;
                 boolean glow = w.has("glow") && w.get("glow").getAsBoolean();
-                out.put(e.getKey(), new Wearable(model, Identifier.fromNamespaceAndPath(BrthrhdCosmeticsCommon.MOD_ID, "textures/" + kind + "/" + e.getKey() + ".png"), glow));
+                String folder = kind.equals("head") ? "head" : kind;
+                out.put(e.getKey(), new Wearable(model, Identifier.fromNamespaceAndPath(BrthrhdCosmeticsCommon.MOD_ID, "textures/" + folder + "/" + e.getKey() + ".png"), glow, glowModel));
             } catch (Exception ex) {
                 BrthrhdCosmeticsCommon.LOG.error("BRTHRHD Cosmetics: bad wearable {}", e.getKey(), ex);
             }
@@ -186,16 +218,24 @@ public final class Wearables {
         /** The wing's bones (parts that flap), which straighten out when gliding. Feathers and membranes just follow. */
         private final boolean[] bone;
         private final boolean wings;
+        /** -1 for parts on the left arm or leg, which swing opposite to the right ones. */
+        private final float[] limbSign;
 
-        WearableModel(ModelPart root, String attach, List<Integer> parents, List<Anim> anims, float beatSeconds) {
+        /** drawMode: 0 every part, 1 all but the glowing parts, 2 only the glowing parts. */
+        WearableModel(ModelPart root, List<String> attaches, List<Integer> parents, List<Anim> anims, float beatSeconds, List<Boolean> glows,
+                      int drawMode) {
             super(root, false);
             this.anims = anims;
             this.beatTicks = Math.max(2f, beatSeconds * 20f);
-            ModelPart attachPart = root.getChild(attach);
             for (int i = 0; i < anims.size(); i++) {
                 int parent = parents.get(i);
-                parts.add((parent < 0 ? attachPart : parts.get(parent)).getChild("brthrhd_" + i));
+                ModelPart part = (parent < 0 ? root.getChild(attaches.get(i)) : parts.get(parent)).getChild("brthrhd_" + i);
+                // a skipped part still carries its children
+                part.skipDraw = drawMode == 1 ? glows.get(i) : drawMode == 2 && !glows.get(i);
+                parts.add(part);
             }
+            limbSign = new float[parts.size()];
+            for (int i = 0; i < parts.size(); i++) limbSign[i] = attaches.get(i).startsWith("left_") ? -1f : 1f;
             side = new float[parts.size()];
             bone = new boolean[parts.size()];
             boolean any = false;
@@ -229,6 +269,9 @@ public final class Wearables {
             float t = state.ageInTicks;
             float moving = Math.min(1f, state.walkAnimationSpeed * 2f);
             float beat = t / beatTicks;
+            float deploy = state instanceof CosmeticsHolder h ? h.brthrhd$deploy() : 0f;
+            // leg struts pump with the stride
+            float stride = Mth.sin(state.walkAnimationPos * 0.6662f) * Math.min(1f, state.walkAnimationSpeed * 1.5f);
             // With an elytra on, the wings are the elytra: they follow vanilla's elytra animation, which eases
             // between rest, gliding (wide open), diving (folding shut) and crouching.
             float spread = 0f, fold = 0f, tuck = 0f;
@@ -274,6 +317,17 @@ public final class Wearables {
                         p.zRot += a.z() * k;
                     }
                     case "spin" -> p.yRot += t * (a.y() == 0 ? 0.6f : a.y() * Mth.DEG_TO_RAD);
+                    case "blade" -> {
+                        p.xRot += a.x() * deploy * Mth.DEG_TO_RAD;
+                        p.yRot += a.y() * deploy * Mth.DEG_TO_RAD;
+                        p.zRot += a.z() * deploy * Mth.DEG_TO_RAD;
+                    }
+                    case "pump" -> {
+                        float k = (stride * limbSign[i] + 0.15f * Mth.sin(t * 0.1f + i)) * Mth.DEG_TO_RAD;
+                        p.xRot += a.x() * k;
+                        p.yRot += a.y() * k;
+                        p.zRot += a.z() * k;
+                    }
                     case "halo" -> {
                         p.y += Mth.sin(t * 0.08f) * 0.6f;
                         p.yRot += t * 0.03f;

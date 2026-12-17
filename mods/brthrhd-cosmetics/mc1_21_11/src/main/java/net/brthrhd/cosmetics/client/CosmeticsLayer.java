@@ -14,7 +14,7 @@ import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.component.DataComponents;
 
-/** Draws the head and back wearables, posed with the player like vanilla's deadmau5 ears. */
+/** Draws the head, back, arm and leg wearables, posed with the player like vanilla's deadmau5 ears. */
 public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
     public CosmeticsLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent) {
         super(parent);
@@ -42,6 +42,9 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
             if (back != null && (back.model().isWings() || !state.chestEquipment.has(DataComponents.GLIDER)))
                 draw(back, poseStack, collector, light, overlay, state);
         }
+        // cyberware on the arms and legs rides on those limbs
+        if (!sel.arms().isEmpty()) draw(Wearables.arms(sel.arms()), poseStack, collector, light, overlay, state);
+        if (!sel.legs().isEmpty()) draw(Wearables.legs(sel.legs()), poseStack, collector, light, overlay, state);
     }
 
     private static void draw(Wearables.Wearable w, PoseStack poseStack, SubmitNodeCollector collector, int light, int overlay, AvatarRenderState state) {
@@ -49,5 +52,6 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
         // glowing pieces are drawn solid at full brightness: the additive "eyes" type washes out on bright skies and shaders drop it
         RenderType type = RenderTypes.entityCutout(w.texture());
         collector.submitModel(w.model(), state, poseStack, type, w.glow() ? 0xF000F0 : light, overlay, state.outlineColor, null);
+        if (w.glowModel() != null) collector.submitModel(w.glowModel(), state, poseStack, type, 0xF000F0, overlay, state.outlineColor, null);
     }
 }

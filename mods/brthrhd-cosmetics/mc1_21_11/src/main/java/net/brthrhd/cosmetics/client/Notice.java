@@ -40,6 +40,8 @@ public final class Notice {
         if (!sel.head().isEmpty()) worn.add(Wearables.name("head", sel.head()));
         if (!sel.cape().isEmpty()) worn.add(Wearables.name("cape", sel.cape()));
         if (!sel.back().isEmpty()) worn.add(Wearables.name("back", sel.back()));
+        if (!sel.arms().isEmpty()) worn.add(Wearables.name("arms", sel.arms()));
+        if (!sel.legs().isEmpty()) worn.add(Wearables.name("legs", sel.legs()));
         chat("[BRTHRHD] Wearing " + String.join(", ", worn) + ". Press F5 to see yourself.");
     }
 }

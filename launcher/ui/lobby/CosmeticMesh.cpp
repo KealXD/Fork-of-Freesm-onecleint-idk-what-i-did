@@ -117,6 +117,10 @@ Motion motionFor(const QJsonValue& v, QVector3D& amount, float& lag)
             return Motion::Sway;
         if (type == "spin")
             return Motion::Spin;
+        if (type == "blade")
+            return Motion::Blade;
+        if (type == "pump")
+            return Motion::Pump;
         return Motion::Flap;
     }
     const QString s = v.toString();
@@ -137,6 +141,40 @@ Motion motionFor(const QJsonValue& v, QVector3D& amount, float& lag)
     return Motion::None;
 }
 
+Attach attachFor(const QString& name, Attach fallback)
+{
+    if (name == "head")
+        return Attach::Head;
+    if (name == "body")
+        return Attach::Body;
+    if (name == "right_arm")
+        return Attach::ArmR;
+    if (name == "left_arm")
+        return Attach::ArmL;
+    if (name == "right_leg")
+        return Attach::LegR;
+    if (name == "left_leg")
+        return Attach::LegL;
+    return fallback;
+}
+
+/** The limb's pivot in Minecraft model space (PlayerModel's own offsets). */
+QVector3D minecraftPivot(Attach attach)
+{
+    switch (attach) {
+        case Attach::ArmR:
+            return { -5, 2, 0 };
+        case Attach::ArmL:
+            return { 5, 2, 0 };
+        case Attach::LegR:
+            return { -1.9f, 12, 0 };
+        case Attach::LegL:
+            return { 1.9f, 12, 0 };
+        default:
+            return {};
+    }
+}
+
 void addWearable(QList<Piece>& out, const QString& kind, const QString& id)
 {
     const auto w = spec().value(kind).toObject().value(id).toObject();
@@ -149,6 +187,9 @@ void addWearable(QList<Piece>& out, const QString& kind, const QString& id)
     const int size = w.value("texture").toInt(64);
     const int res = qMax(1, tex.width() / qMax(1, size));
     const float beat = static_cast<float>(w.value("beat").toDouble(1.6));
+    const bool wholeGlow = w.value("glow").toBool();
+    const bool afterimage = w.value("afterimage").toBool();
+    const Attach defaultAttach = kind == "head" ? Attach::Head : Attach::Body;
     auto num = [](const QJsonArray& a, int i) { return static_cast<float>(a.at(i).toDouble()); };
     const int first = out.size();
     const auto parts = w.value("parts").toArray();
@@ -157,12 +198,15 @@ void addWearable(QList<Piece>& out, const QString& kind, const QString& id)
         const auto pivot = p.value("pivot").toArray();
         const auto rot = p.value("rot").toArray();
         Piece piece;
-        piece.onHead = kind == "head";
         piece.behindBody = kind == "back";
         piece.index = i;
         piece.beat = beat;
         const int parent = p.value("parent").toInt(-1);
         piece.parent = parent >= 0 && parent < i ? first + parent : -1;
+        piece.attach = piece.parent >= 0 ? out[piece.parent].attach : attachFor(p.value("attach").toString(), defaultAttach);
+        piece.onHead = piece.attach == Attach::Head;
+        piece.glow = wholeGlow || p.value("glow").toBool();
+        piece.afterimage = afterimage;
         piece.pivot = pivot.size() == 3 ? QVector3D(num(pivot, 0), num(pivot, 1), num(pivot, 2)) : QVector3D();
         piece.rot = rot.size() == 3 ? QVector3D(num(rot, 0), num(rot, 1), num(rot, 2)) : QVector3D();
         piece.motion = motionFor(p.value("anim"), piece.amount, piece.lag);
@@ -209,7 +253,7 @@ bool shrinks(const QImage& tex, const QPolygonF& poly)
     return std::abs(area) / 2 < tex.width() * tex.height();
 }
 
-QList<Piece> build(const QString& cape, const QImage& capeImage, const QString& head, const QString& back)
+QList<Piece> build(const QString& cape, const QImage& capeImage, const QString& head, const QString& back, const QString& arms, const QString& legs)
 {
     QList<Piece> out;
     if (!cape.isEmpty() || !capeImage.isNull())
@@ -218,7 +262,19 @@ QList<Piece> build(const QString& cape, const QImage& capeImage, const QString& 
         addWearable(out, "head", head);
     if (!back.isEmpty())
         addWearable(out, "back", back);
+    if (!arms.isEmpty())
+        addWearable(out, "arms", arms);
+    if (!legs.isEmpty())
+        addWearable(out, "legs", legs);
     return out;
+}
+
+bool hasAfterimage(const QList<Piece>& pieces)
+{
+    for (const auto& p : pieces)
+        if (p.afterimage)
+            return true;
+    return false;
 }
 
 namespace {
@@ -234,7 +290,7 @@ float wave(float phase)
 }
 }  // namespace
 
-QVector<QMatrix4x4> poses(const QList<Piece>& pieces, float t, float walk, float capeTilt)
+QVector<QMatrix4x4> poses(const QList<Piece>& pieces, float t, float walk, float capeTilt, float deploy, float stride)
 {
     // Minecraft model space (y down, front is -z, neck at the origin) to ours (y up from the feet, front is +z)
     QMatrix4x4 fromMinecraft;
@@ -288,10 +344,23 @@ QVector<QMatrix4x4> poses(const QList<Piece>& pieces, float t, float walk, float
                 rot.setY(rot.y() + (p.motion == Motion::FlutterRight ? -a : a));
                 break;
             }
+            case Motion::Blade:
+                rot += p.amount * deploy;
+                break;
+            case Motion::Pump: {
+                // as in the mod: with the stride (the left leg swings the other way), plus a slight idle hum
+                const float side = p.attach == Attach::LegL || p.attach == Attach::ArmL ? -1.0f : 1.0f;
+                rot += p.amount * (stride * side + 0.15f * qSin(ticks * 0.1f + p.index));
+                break;
+            }
             default:
                 break;
         }
-        QMatrix4x4 m = p.parent >= 0 && p.parent < i ? chain[p.parent] : QMatrix4x4();
+        QMatrix4x4 m;
+        if (p.parent >= 0 && p.parent < i)
+            m = chain[p.parent];
+        else
+            m.translate(minecraftPivot(p.attach));  // a limb piece starts from its limb's joint
         m.translate(offset);
         m.rotate(rot.z(), 0, 0, 1);
         m.rotate(rot.y(), 0, 1, 0);

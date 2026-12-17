@@ -8,4 +8,9 @@ public interface CosmeticsHolder {
     Selection brthrhd$cosmetics();
 
     void brthrhd$setCosmetics(Selection selection);
+
+    /** How far arm blades are out: 0 folded, 1 fully deployed (they come out when the player swings). */
+    float brthrhd$deploy();
+
+    void brthrhd$setDeploy(float deploy);
 }

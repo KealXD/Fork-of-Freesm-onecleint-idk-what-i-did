@@ -80,6 +80,8 @@ const QList<Key>& keys()
         { "CosmeticCape", "", false },
         { "CosmeticHead", "", false },
         { "CosmeticBack", "", false },
+        { "CosmeticArms", "", false },
+        { "CosmeticLegs", "", false },
         { "CosmeticsInGame", true, false },
         { "CosmeticsShowOthers", true, false },
     };

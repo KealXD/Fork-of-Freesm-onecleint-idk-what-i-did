@@ -48,7 +48,7 @@ public final class Status {
     /** The local player was drawn (third person, inventory) with this on. */
     public static void selfDrawn(Selection sel) {
         long now = System.currentTimeMillis();
-        String w = sel.cape() + "," + sel.head() + "," + sel.back();
+        String w = sel.cape() + "," + sel.head() + "," + sel.back() + "," + sel.arms() + "," + sel.legs();
         if (now - selfDrawn > 10_000 || !w.equals(wearing)) {
             selfDrawn = now;
             wearing = w;

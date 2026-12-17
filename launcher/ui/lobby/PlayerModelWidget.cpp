@@ -21,6 +21,7 @@
 #include "CosmeticMesh.h"
 
 #include <QFile>
+#include <cmath>
 #include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -96,20 +97,22 @@ void PlayerModelWidget::setCapeImage(const QImage& texture)
     update();
 }
 
-void PlayerModelWidget::setCosmetics(const QString& cape, const QString& head, const QString& back)
+void PlayerModelWidget::setCosmetics(const QString& cape, const QString& head, const QString& back, const QString& arms, const QString& legs)
 {
-    if (cape == m_cape && head == m_head && back == m_back)
+    if (cape == m_cape && head == m_head && back == m_back && arms == m_arms && legs == m_legs)
         return;
     m_cape = cape;
     m_head = head;
     m_back = back;
+    m_arms = arms;
+    m_legs = legs;
     rebuild();
     update();
 }
 
 void PlayerModelWidget::addCosmetics()
 {
-    m_cosmetics = CosmeticMesh::build(m_cape, m_capeImage, m_head, m_back);
+    m_cosmetics = CosmeticMesh::build(m_cape, m_capeImage, m_head, m_back, m_arms, m_legs);
     for (int i = 0; i < m_cosmetics.size(); i++) {
         const auto& piece = m_cosmetics[i];
         if (piece.quads.isEmpty())
@@ -125,6 +128,23 @@ void PlayerModelWidget::addCosmetics()
         part.center = piece.center;
         part.cosmetic = i;
         part.behindBody = piece.behindBody;
+        // rebuild() adds head, body, right arm, left arm, right leg, left leg in that order
+        switch (piece.attach) {
+            case CosmeticMesh::Attach::ArmR:
+                part.limb = 2;
+                break;
+            case CosmeticMesh::Attach::ArmL:
+                part.limb = 3;
+                break;
+            case CosmeticMesh::Attach::LegR:
+                part.limb = 4;
+                break;
+            case CosmeticMesh::Attach::LegL:
+                part.limb = 5;
+                break;
+            default:
+                break;
+        }
         m_parts.append(part);
     }
 }
@@ -383,16 +403,31 @@ void PlayerModelWidget::paintEvent(QPaintEvent*)
         QList<Drawable> faces;
     };
     QList<PartDraw> parts;
-    const auto cosmeticPoses = CosmeticMesh::poses(m_cosmetics, m_animated ? t : 0.0f);
+    // arm blades flick out now and then (and stay out on a still picture, which shows them best)
+    float deploy = 1;
+    if (m_animated) {
+        const float cycle = std::fmod(t, 6.0f);
+        deploy = qBound(0.0f, qMin((cycle - 3.0f) / 0.18f, (5.4f - cycle) / 0.4f), 1.0f);
+    }
+    const auto cosmeticPoses = CosmeticMesh::poses(m_cosmetics, m_animated ? t : 0.0f, 0, 0, deploy);
+    auto limbPose = [&](const Part& limb) {
+        QMatrix4x4 m;
+        if (limb.swing != 0.0f || limb.spread != 0.0f) {
+            m.translate(limb.pivot);
+            m.rotate(limb.spread, 0, 0, 1);
+            m.rotate(limb.swing * breathe * (limb.phase > 0 ? -0.5f : 0.5f), 1, 0, 0);
+            m.translate(-limb.pivot);
+        }
+        return m;
+    };
     for (const auto& part : m_parts) {
         QMatrix4x4 local;
         if (part.cosmetic >= 0 && part.cosmetic < cosmeticPoses.size()) {
-            local = cosmeticPoses[part.cosmetic];
-        } else if (part.swing != 0.0f || part.spread != 0.0f) {
-            local.translate(part.pivot);
-            local.rotate(part.spread, 0, 0, 1);
-            local.rotate(part.swing * breathe * (part.phase > 0 ? -0.5f : 0.5f), 1, 0, 0);
-            local.translate(-part.pivot);
+            if (part.limb >= 0 && part.limb < m_parts.size())
+                local = limbPose(m_parts[part.limb]);
+            local = local * cosmeticPoses[part.cosmetic];
+        } else {
+            local = limbPose(part);
         }
         const QMatrix4x4 m = view * local;
         PartDraw pd;

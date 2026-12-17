@@ -306,6 +306,32 @@ def solid(style, name, tx, ty, px, py, a, b, args):
         return a if int(tx * 4 + (0 if name in ("front", "back") else 2)) % 2 == 0 else b
     if style == "propeller":
         return a if tx < 0.5 else b
+    # cyberware
+    if style == "carbon":
+        weave = ((px // 2) + (py // 2)) % 2
+        c = mix(a, b, 0.35 + 0.4 * weave + 0.15 * ty)
+        return shade(c, 1.25) if (px + py) % 9 == 0 else c
+    if style == "chrome":
+        # polished metal: a bright reflection band high up, a dark one below it, seams every few pixels
+        c = mix(a, b, 0.15 + 0.7 * ty)
+        if 0.18 < ty < 0.3:
+            c = mix(c, (255, 255, 255), 0.55)
+        elif 0.55 < ty < 0.62:
+            c = shade(c, 0.7)
+        if name in ("front", "back", "left", "right") and px % 12 == 0:
+            c = shade(c, 0.8)
+        return c
+    if style == "neon":
+        edge = min(tx, 1 - tx, ty, 1 - ty)
+        return mix(b, a, min(1.0, edge * 5)) if edge < 0.2 else mix(a, (255, 255, 255), 0.35)
+    if style == "edge":
+        # a blade: bright steel with a coloured sheen toward the cutting edge and a fuller groove down the middle
+        c = mix(a, b, tx * 0.8)
+        if name in ("left", "right") and 0.42 < tx < 0.5:
+            c = shade(c, 0.72)
+        if name in ("left", "right") and 0.5 < tx < 0.56:
+            c = mix(c, (255, 255, 255), 0.5)
+        return c
     return None
 
 
@@ -440,7 +466,7 @@ def paint_cape(key):
 def main():
     spec = json.load(open(os.path.join(ASSETS, "wearables.json")))
     n = 0
-    for kind in ("head", "back"):
+    for kind in ("head", "back", "arms", "legs"):
         for key, w in spec[kind].items():
             paint_wearable(kind, key, w)
             n += 1

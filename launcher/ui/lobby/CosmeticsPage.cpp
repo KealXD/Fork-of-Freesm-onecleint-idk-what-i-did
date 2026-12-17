@@ -66,7 +66,7 @@ CosmeticsPage::CosmeticsPage(PartyClient* party, QWidget* parent) : QWidget(pare
     auto titles = new QVBoxLayout();
     titles->setSpacing(2);
     titles->addWidget(LobbyUtils::label(tr("Cosmetics"), "title", this));
-    auto intro = LobbyUtils::label(tr("Capes, hats and wings you wear in game. Everyone with BRTHRHD Cosmetics sees them, and the "
+    auto intro = LobbyUtils::label(tr("Capes, hats, wings and cyberware you wear in game. Everyone with BRTHRHD Cosmetics sees them, and the "
                                       "launcher adds the mod to supported Fabric instances when they start."),
                                    "muted", this);
     intro->setWordWrap(true);
@@ -137,7 +137,7 @@ CosmeticsPage::CosmeticsPage(PartyClient* party, QWidget* parent) : QWidget(pare
     auto hostCol = new QVBoxLayout(host);
     hostCol->setContentsMargins(0, 0, 6, 0);
     hostCol->setSpacing(8);
-    for (auto slot : { Cosmetics::Slot::Cape, Cosmetics::Slot::Head, Cosmetics::Slot::Back }) {
+    for (auto slot : Cosmetics::kSlots) {
         hostCol->addWidget(LobbyUtils::label(Cosmetics::slotName(slot), "subtitle", host));
         auto grid = new QGridLayout();
         grid->setSpacing(8);
@@ -333,9 +333,9 @@ void CosmeticsPage::updateTiles()
 
 void CosmeticsPage::updatePreview()
 {
-    m_preview->setCosmetics(m_selection.cape, m_selection.head, m_selection.back);
+    m_preview->setCosmetics(m_selection.cape, m_selection.head, m_selection.back, m_selection.arms, m_selection.legs);
     QStringList worn;
-    for (auto slot : { Cosmetics::Slot::Cape, Cosmetics::Slot::Head, Cosmetics::Slot::Back })
+    for (auto slot : Cosmetics::kSlots)
         for (const auto& item : Cosmetics::items(slot))
             if (item.id == m_selection[slot])
                 worn << item.name;
@@ -391,7 +391,7 @@ void CosmeticsPage::renderIcons()
     for (const auto& t : m_tiles) {
         if (t.id == kDrawTile || m_icons.contains(key(t.slot, t.id)))
             continue;
-        QString cape, head, back;
+        QString cape, head, back, arms, legs;
         switch (t.slot) {
             case Cosmetics::Slot::Cape:
                 cape = t.id;
@@ -405,8 +405,16 @@ void CosmeticsPage::renderIcons()
                 back = t.id;
                 model.setView(200, 8, 0.78f, 21.0f);
                 break;
+            case Cosmetics::Slot::Arms:
+                arms = t.id;
+                model.setView(-35, 6, 1.3f, 15.0f);
+                break;
+            case Cosmetics::Slot::Legs:
+                legs = t.id;
+                model.setView(150, 8, 1.3f, 9.0f);
+                break;
         }
-        model.setCosmetics(cape, head, back);
+        model.setCosmetics(cape, head, back, arms, legs);
         const qreal dpr = devicePixelRatioF();
         QPixmap pix(kIconSize * dpr);
         pix.setDevicePixelRatio(dpr);

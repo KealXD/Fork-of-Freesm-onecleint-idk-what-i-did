@@ -12,6 +12,19 @@ public class AvatarRenderStateMixin implements CosmeticsHolder {
     @Unique
     private Selection brthrhd$selection = Selection.NONE;
 
+    @Unique
+    private float brthrhd$deploy;
+
+    @Override
+    public float brthrhd$deploy() {
+        return brthrhd$deploy;
+    }
+
+    @Override
+    public void brthrhd$setDeploy(float deploy) {
+        brthrhd$deploy = deploy;
+    }
+
     @Override
     public Selection brthrhd$cosmetics() {
         return brthrhd$selection;

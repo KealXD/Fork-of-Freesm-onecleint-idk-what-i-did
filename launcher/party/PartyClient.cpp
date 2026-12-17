@@ -859,7 +859,8 @@ void PartyClient::fetchMemberCosmetics()
         bool changed = false;
         for (const auto& uuid : uuids) {
             const auto o = all.value(uuid).toObject();
-            Cosmetics::Selection sel{ o.value("cape").toString(), o.value("head").toString(), o.value("back").toString() };
+            Cosmetics::Selection sel{ o.value("cape").toString(), o.value("head").toString(), o.value("back").toString(),
+                                      o.value("arms").toString(), o.value("legs").toString() };
             // someone's drawn cape: fetch the picture once
             if (Cosmetics::isCustomCape(sel.cape) && !QFileInfo::exists(Cosmetics::capeTexturePath(sel.cape))) {
                 const QString id = sel.cape;

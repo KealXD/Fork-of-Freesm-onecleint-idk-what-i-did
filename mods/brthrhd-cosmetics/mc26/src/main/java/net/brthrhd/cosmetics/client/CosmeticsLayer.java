@@ -17,7 +17,7 @@ import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.component.DataComponents;
 
-/** Draws the head and back wearables, posed with the player like vanilla's deadmau5 ears. */
+/** Draws the head, back, arm and leg wearables, posed with the player like vanilla's deadmau5 ears. */
 public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
     public CosmeticsLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent) {
         super(parent);
@@ -45,6 +45,9 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
             if (back != null && (back.model().isWings() || !state.chestEquipment.has(DataComponents.GLIDER)))
                 draw(back, poseStack, collector, light, overlay, state);
         }
+        // cyberware on the arms and legs rides on those limbs
+        if (!sel.arms().isEmpty()) draw(Wearables.arms(sel.arms()), poseStack, collector, light, overlay, state);
+        if (!sel.legs().isEmpty()) draw(Wearables.legs(sel.legs()), poseStack, collector, light, overlay, state);
     }
 
     // 26.3+ has submitModel(model, state, pose, type, light, overlay, outline); 26.1 and 26.2 take a crumbling overlay too
@@ -55,7 +58,11 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
         if (w == null) return;
         // glowing pieces are drawn solid at full brightness: the additive "eyes" type washes out on bright skies and shaders drop it
         RenderType type = RenderTypes.entityCutout(w.texture());
-        int l = w.glow() ? 0xF000F0 : light;
+        submit(w.model(), type, w.glow() ? 0xF000F0 : light, poseStack, collector, overlay, state);
+        if (w.glowModel() != null) submit(w.glowModel(), type, 0xF000F0, poseStack, collector, overlay, state);
+    }
+
+    private static void submit(Wearables.WearableModel model, RenderType type, int l, PoseStack poseStack, SubmitNodeCollector collector, int overlay, AvatarRenderState state) {
         if (shortSubmit == null) {
             try {
                 OrderedSubmitNodeCollector.class.getMethod("submitModel", Model.class, Object.class, PoseStack.class, RenderType.class, int.class, int.class, int.class);
@@ -68,10 +75,10 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
             }
         }
         if (shortSubmit) {
-            collector.submitModel(w.model(), state, poseStack, type, l, overlay, state.outlineColor);
+            collector.submitModel(model, state, poseStack, type, l, overlay, state.outlineColor);
         } else if (longSubmit != null) {
             try {
-                longSubmit.invoke(collector, w.model(), state, poseStack, type, l, overlay, state.outlineColor, null);
+                longSubmit.invoke(collector, model, state, poseStack, type, l, overlay, state.outlineColor, null);
             } catch (ReflectiveOperationException e) {
                 longSubmit = null;
             }

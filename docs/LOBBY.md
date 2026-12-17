@@ -113,9 +113,9 @@ The party works like OneClient's:
 
 The **Cosmetics** tab picks what you wear in game: a cape, a hat (top hat, crown, halo, witch and wizard
 hats, beanie, cowboy hat, viking helmet, flower crown, propeller cap, cat or bunny ears, horns, party hat,
-headphones) and a back item (angel, phoenix, raven, pixel, demon, dragon, fairy, butterfly or mech wings,
-a backpack). All the art is
-original to BRTHRHD. The preview shows your own skin.
+headphones, cyber optics), a back item (angel, phoenix, raven, pixel, demon, dragon, fairy, butterfly or mech
+wings, a backpack, the Chrono Spine) and cyberware for the arms (Arm Blades) and legs (Leaper Legs). All the
+art is original to BRTHRHD. The preview shows your own skin.
 
 - When a **Fabric or Quilt instance on Minecraft 1.21.11 or 26.1–26.4** starts, the launcher puts the
   BRTHRHD Cosmetics mod (`brthrhd-cosmetics.jar`) in its mods folder and writes
@@ -131,6 +131,11 @@ original to BRTHRHD. The preview shows your own skin.
   texture pixels than the model's UV layout); others keep the game's blocky look. The models come from
   `mods/brthrhd-cosmetics/designs.py` (jointed parts, packed UVs) and `paint.py` (textures); parts can
   name a `parent` part and an `anim` (`flap`, `sway`, `spin`...), and a wearable's `res` is its texture detail.
+- **Cyberware**: arm and leg pieces sit on that limb (`"attach": "right_arm"` and so on) and swing with it.
+  Arm Blades fold along the forearm and snap out when you swing (and in the lobby when picked up, thrown or
+  spinning); Leaper Legs' struts pump with your stride. Parts marked `"glow"` are drawn at full brightness.
+  The Chrono Spine (`"afterimage": true`) leaves a trail of colour-shifting afterimages behind a moving
+  character in the lobby, and now and then spins its wearer round in a blur.
 - **Draw a cape**: the "+ Draw a cape" tile opens a pixel editor for the cape's outside and inside
   (pencil, fill, colour picker, undo) with a live preview, or imports a picture. A full cape texture
   (twice as wide as tall, 64–512 px wide) is used as it is; any other picture becomes the outside. Drawn

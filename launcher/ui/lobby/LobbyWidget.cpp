@@ -230,7 +230,7 @@ void LobbyWidget::buildTopBar(QVBoxLayout* root)
     m_navBrowse->setToolTip(tr("Find modpacks, mods, resource packs and shaders on Modrinth"));
     m_navBrowse->setCheckable(true);
     m_navCosmetics = LobbyUtils::button(tr("Cosmetics"), this, "lobbyNav");
-    m_navCosmetics->setToolTip(tr("Capes, hats and wings to wear in game, plus emotes and other extras"));
+    m_navCosmetics->setToolTip(tr("Capes, hats, wings and cyberware to wear in game, plus emotes and other extras"));
     m_navCosmetics->setCheckable(true);
     bar->addWidget(m_navLobby);
     bar->addWidget(m_navLibrary);
@@ -1111,6 +1111,8 @@ void LobbyWidget::refreshScene()
     me.cape = worn.cape;
     me.head = worn.head;
     me.back = worn.back;
+    me.arms = worn.arms;
+    me.legs = worn.legs;
     QList<LobbyScene::Member> stage;
     const bool showParty =
         APPLICATION->settings()->get("LobbyShowPartyInScene").toBool() && m_party->isConnected() && m_party->inParty();
@@ -1137,6 +1139,8 @@ void LobbyWidget::refreshScene()
                 x.cape = theirs.cape;
                 x.head = theirs.head;
                 x.back = theirs.back;
+                x.arms = theirs.arms;
+                x.legs = theirs.legs;
             }
             x.skin = PlayerSkins::instance()->skin(m.name, m.provider, m.skinUrl);
             if (x.skin.isNull()) {
