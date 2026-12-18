@@ -114,7 +114,7 @@ The party works like OneClient's:
 The **Cosmetics** tab picks what you wear in game: a cape, a hat (top hat, crown, halo, witch and wizard
 hats, beanie, cowboy hat, viking helmet, flower crown, propeller cap, cat or bunny ears, horns, party hat,
 headphones, cyber optics), a back item (angel, phoenix, raven, pixel, demon, dragon, fairy, butterfly or mech
-wings, a backpack, the Sandevistan) and cyberware for the arms (Mantis Blades) and legs (Reinforced Tendons). All the
+wings, a backpack, the Sandevistan) and cyberware for the arms (Mantis Blades, Cyberarms) and legs (Reinforced Tendons, Cyberlegs), plus a Jaw Plate for the head. All the
 art is original to BRTHRHD. The preview shows your own skin.
 
 - When a **Fabric or Quilt instance on Minecraft 1.21.11 or 26.1–26.4** starts, the launcher puts the

@@ -554,9 +554,58 @@ def cyber_optics(pal):
     return [frame, lens]
 
 
+# Original full-replacement chrome (a jaw plate, cyberarms and cyberlegs), loosely inspired by cyberpunk anime.
+# Clean white corporate plating with dark joints and pink light.
+
+def jaw_plate(pal):
+    """A metal faceplate over the mouth and jaw with a split, mandible-like seam and hinges by the ears."""
+    plate = part([box(-3.2, -3.0, -4.7, 6.4, 3.2, 0.6, pal["plate"], "chrome"),
+                  box(-4.6, -3.0, -4.3, 0.6, 2.8, 4.0, pal["plate"], "chrome"),
+                  box(4.0, -3.0, -4.3, 0.6, 2.8, 4.0, pal["plate"], "chrome"),
+                  box(-2.8, -1.8, -4.85, 2.4, 0.4, 0.2, pal["joint"], "carbon"),
+                  box(0.4, -1.8, -4.85, 2.4, 0.4, 0.2, pal["joint"], "carbon"),
+                  box(-4.75, -3.3, -1.0, 0.3, 1.0, 1.0, pal["joint"], "carbon"),
+                  box(4.45, -3.3, -1.0, 0.3, 1.0, 1.0, pal["joint"], "carbon")])
+    seam = glow(part([box(-0.2, -2.8, -4.85, 0.4, 2.6, 0.2, pal["neon"], "neon"),
+                      box(-4.62, -2.2, -3.6, 0.15, 0.5, 2.4, pal["neon"], "neon"),
+                      box(4.47, -2.2, -3.6, 0.15, 0.5, 2.4, pal["neon"], "neon")]))
+    return [plate, seam]
+
+
+def cyber_arms(pal):
+    """Whole replacement arms: shoulder cap, upper arm, elbow, forearm and wrist in plated chrome."""
+    shell = part([box(-3.5, -2.5, -2.5, 4.5, 3.0, 5.0, pal["plate"], "chrome"),
+                  box(-3.3, 0.5, -2.3, 4.3, 3.5, 4.6, pal["joint"], "carbon"),
+                  box(-3.4, 4.0, -2.4, 4.4, 1.4, 4.8, pal["plate"], "chrome"),
+                  box(-3.3, 5.4, -2.3, 4.3, 4.0, 4.6, pal["plate"], "chrome"),
+                  box(-3.2, 9.4, -2.2, 4.2, 0.9, 4.4, pal["joint"], "carbon")])
+    lights = glow(part([box(-3.45, 6.0, -0.3, 0.15, 3.0, 0.6, pal["neon"], "neon"),
+                        box(-3.65, -1.8, -0.4, 0.15, 1.6, 0.8, pal["neon"], "neon"),
+                        box(-1.5, 4.3, -2.55, 1.0, 0.8, 0.15, pal["neon"], "neon")], parent=0))
+    return limb_pair([shell, lights], "right_arm", "left_arm")
+
+
+def cyber_legs(pal):
+    """Whole mechanical legs: thigh and shin shells, a knee joint and cap, a calf piston and ankle collar."""
+    shell = part([box(-2.4, 0.5, -2.4, 4.4, 5.0, 4.8, pal["plate"], "chrome"),
+                  box(-2.2, 5.5, -2.2, 4.2, 1.7, 4.4, pal["joint"], "carbon"),
+                  box(-1.4, 5.2, -2.9, 2.8, 2.2, 0.8, pal["plate"], "chrome"),
+                  box(-2.4, 7.2, -2.4, 4.4, 3.8, 4.8, pal["plate"], "chrome"),
+                  box(-2.4, 11.0, -2.6, 4.4, 1.0, 5.0, pal["joint"], "carbon"),
+                  box(-0.4, 6.8, 2.4, 0.8, 4.0, 0.6, pal["rod"], "chrome")])
+    lights = glow(part([box(-0.3, 1.0, -2.55, 0.6, 4.0, 0.15, pal["neon"], "neon"),
+                        box(-2.55, 7.6, -0.3, 0.15, 3.0, 0.6, pal["neon"], "neon")], parent=0))
+    return limb_pair([shell, lights], "right_leg", "left_leg")
+
+
+TALIA = {"plate": ("#f4f5f9", "#8d93a3"), "joint": ("#2b2e37", "#101116"), "rod": ("#d7dbe4", "#6d7383"),
+         "neon": ("#ffa3e2", "#ff3fb4")}
+
+
 CYBER_HEAD = {
     "cyber_optics": dict(name="Kiroshi Optics", res=4,
                          parts=cyber_optics({"frame": ("#eef1f6", "#7a8190"), "socket": ("#2b2e37", "#101116"), "lens": ("#ff8a8a", "#ff1f3d")})),
+    "jaw_plate": dict(name="Jaw Plate", res=4, parts=jaw_plate(TALIA)),
 }
 
 CYBER_BACK = {
@@ -567,12 +616,14 @@ CYBER_BACK = {
 ARMS = {
     "arm_blades": dict(name="Mantis Blades", res=4,
                        parts=arm_blades({"housing": ("#33363f", "#15161b"), "blade": ("#ffe9f4", "#c43a7a"), "neon": ("#ff7ad9", "#ff2f9a")})),
+    "cyber_arms": dict(name="Cyberarms", res=4, parts=cyber_arms(TALIA)),
 }
 
 LEGS = {
     "leaper_legs": dict(name="Reinforced Tendons", res=4,
                         parts=leaper_legs({"plate": ("#f1f3f8", "#8a91a0"), "joint": ("#2b2e37", "#101116"), "rod": ("#ffd27a", "#b07a1e"),
                                            "neon": ("#ffd84a", "#ff8a1a")})),
+    "cyber_legs": dict(name="Cyberlegs", res=4, parts=cyber_legs(TALIA)),
 }
 
 # --------------------------------------------------------------------------------------------- uv
@@ -631,7 +682,7 @@ def main():
     spec["order"]["back"] = ["angel_wings", "phoenix_wings", "raven_wings", "retro_wings", "demon_wings", "dragon_wings", "fairy_wings", "butterfly_wings", "mech_wings", "chrono_spine", "backpack"]
     spec["order"]["arms"] = list(ARMS)
     spec["order"]["legs"] = list(LEGS)
-    spec["order"]["head"] = ["tophat", "crown", "halo", "witch_hat", "wizard_hat", "beanie", "cowboy_hat", "viking_helmet", "flower_crown", "propeller_cap", "cat_ears", "bunny_ears", "horns", "party_hat", "headphones", "cyber_optics"]
+    spec["order"]["head"] = ["tophat", "crown", "halo", "witch_hat", "wizard_hat", "beanie", "cowboy_hat", "viking_helmet", "flower_crown", "propeller_cap", "cat_ears", "bunny_ears", "horns", "party_hat", "headphones", "cyber_optics", "jaw_plate"]
     with open(SPEC, "w") as f:
         json.dump(spec, f, indent=2)
         f.write("\n")

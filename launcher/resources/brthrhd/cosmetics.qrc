@@ -23,6 +23,9 @@
         <file alias="textures/back/chrono_spine.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/back/chrono_spine.png</file>
         <file alias="textures/arms/arm_blades.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/arms/arm_blades.png</file>
         <file alias="textures/legs/leaper_legs.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/legs/leaper_legs.png</file>
+        <file alias="textures/head/jaw_plate.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/head/jaw_plate.png</file>
+        <file alias="textures/arms/cyber_arms.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/arms/cyber_arms.png</file>
+        <file alias="textures/legs/cyber_legs.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/legs/cyber_legs.png</file>
         <file alias="textures/back/butterfly_wings.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/back/butterfly_wings.png</file>
         <file alias="textures/back/demon_wings.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/back/demon_wings.png</file>
         <file alias="textures/back/dragon_wings.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/back/dragon_wings.png</file>
