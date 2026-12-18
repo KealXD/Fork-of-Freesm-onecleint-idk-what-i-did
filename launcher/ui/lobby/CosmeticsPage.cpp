@@ -112,8 +112,8 @@ CosmeticsPage::CosmeticsPage(PartyClient* party, QWidget* parent) : QWidget(pare
         Cosmetics::refreshRunningGames();
     });
     left->addWidget(m_showOthers);
-    auto smear = new QCheckBox(tr("Chrono Spine: afterimages when sprinting"), this);
-    smear->setToolTip(tr("While you sprint in game wearing the Chrono Spine, you leave a trail of glowing afterimages "
+    auto smear = new QCheckBox(tr("Sandevistan: afterimages when sprinting"), this);
+    smear->setToolTip(tr("While you sprint in game wearing the Sandevistan, you leave a trail of glowing afterimages "
                          "(also for other players wearing it). Applies to running games straight away."));
     smear->setChecked(settings->get("CosmeticsSprintSmear").toBool());
     connect(smear, &QCheckBox::toggled, this, [](bool on) {

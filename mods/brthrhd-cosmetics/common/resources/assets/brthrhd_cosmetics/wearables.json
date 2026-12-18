@@ -2352,7 +2352,7 @@
       ]
     },
     "cyber_optics": {
-      "name": "Cyber Optics",
+      "name": "Kiroshi Optics",
       "texture": 32,
       "res": 4,
       "parts": [
@@ -7963,7 +7963,7 @@
       ]
     },
     "chrono_spine": {
-      "name": "Chrono Spine",
+      "name": "Sandevistan",
       "texture": 32,
       "res": 4,
       "afterimage": true,
@@ -8764,7 +8764,7 @@
   },
   "arms": {
     "arm_blades": {
-      "name": "Arm Blades",
+      "name": "Mantis Blades",
       "texture": 32,
       "res": 4,
       "parts": [
@@ -9162,7 +9162,7 @@
   },
   "legs": {
     "leaper_legs": {
-      "name": "Leaper Legs",
+      "name": "Reinforced Tendons",
       "texture": 32,
       "res": 4,
       "parts": [

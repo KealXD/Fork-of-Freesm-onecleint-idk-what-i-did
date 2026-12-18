@@ -555,22 +555,22 @@ def cyber_optics(pal):
 
 
 CYBER_HEAD = {
-    "cyber_optics": dict(name="Cyber Optics", res=4,
+    "cyber_optics": dict(name="Kiroshi Optics", res=4,
                          parts=cyber_optics({"frame": ("#eef1f6", "#7a8190"), "socket": ("#2b2e37", "#101116"), "lens": ("#ff8a8a", "#ff1f3d")})),
 }
 
 CYBER_BACK = {
-    "chrono_spine": dict(name="Chrono Spine", res=4, afterimage=True,
+    "chrono_spine": dict(name="Sandevistan", res=4, afterimage=True,
                          parts=chrono_spine({"core": ("#2a2d36", "#121318"), "plate": ("#e9edf5", "#7c8494"), "neon": ("#9dffcf", "#21e6a0")})),
 }
 
 ARMS = {
-    "arm_blades": dict(name="Arm Blades", res=4,
+    "arm_blades": dict(name="Mantis Blades", res=4,
                        parts=arm_blades({"housing": ("#33363f", "#15161b"), "blade": ("#ffe9f4", "#c43a7a"), "neon": ("#ff7ad9", "#ff2f9a")})),
 }
 
 LEGS = {
-    "leaper_legs": dict(name="Leaper Legs", res=4,
+    "leaper_legs": dict(name="Reinforced Tendons", res=4,
                         parts=leaper_legs({"plate": ("#f1f3f8", "#8a91a0"), "joint": ("#2b2e37", "#101116"), "rod": ("#ffd27a", "#b07a1e"),
                                            "neon": ("#ffd84a", "#ff8a1a")})),
 }

@@ -114,7 +114,7 @@ The party works like OneClient's:
 The **Cosmetics** tab picks what you wear in game: a cape, a hat (top hat, crown, halo, witch and wizard
 hats, beanie, cowboy hat, viking helmet, flower crown, propeller cap, cat or bunny ears, horns, party hat,
 headphones, cyber optics), a back item (angel, phoenix, raven, pixel, demon, dragon, fairy, butterfly or mech
-wings, a backpack, the Chrono Spine) and cyberware for the arms (Arm Blades) and legs (Leaper Legs). All the
+wings, a backpack, the Sandevistan) and cyberware for the arms (Mantis Blades) and legs (Reinforced Tendons). All the
 art is original to BRTHRHD. The preview shows your own skin.
 
 - When a **Fabric or Quilt instance on Minecraft 1.21.11 or 26.1–26.4** starts, the launcher puts the
@@ -132,13 +132,13 @@ art is original to BRTHRHD. The preview shows your own skin.
   `mods/brthrhd-cosmetics/designs.py` (jointed parts, packed UVs) and `paint.py` (textures); parts can
   name a `parent` part and an `anim` (`flap`, `sway`, `spin`...), and a wearable's `res` is its texture detail.
 - **Cyberware**: arm and leg pieces sit on that limb (`"attach": "right_arm"` and so on) and swing with it.
-  Arm Blades fold along the forearm and snap out when you swing (and in the lobby when picked up, thrown or
-  spinning); Leaper Legs' struts pump with your stride. Parts marked `"glow"` are drawn at full brightness.
-  The Chrono Spine (`"afterimage": true`) leaves a trail of colour-shifting afterimages behind a moving
+  Mantis Blades fold along the forearm and snap out when you swing (and in the lobby when picked up, thrown or
+  spinning); Reinforced Tendons' struts pump with your stride. Parts marked `"glow"` are drawn at full brightness.
+  The Sandevistan (`"afterimage": true`) leaves a trail of colour-shifting afterimages behind a moving
   character in the lobby, and now and then spins its wearer round in a blur. In game it is hidden under a
   chestplate (any chest armour), and sprinting with it on
   leaves glowing, colour-shifting afterimages behind you (seen by you in third person and by other players);
-  "Chrono Spine: afterimages when sprinting" on the Cosmetics tab turns that off (`"sprint_smear"` in the
+  "Sandevistan: afterimages when sprinting" on the Cosmetics tab turns that off (`"sprint_smear"` in the
   mod's config).
 - **Draw a cape**: the "+ Draw a cape" tile opens a pixel editor for the cape's outside and inside
   (pencil, fill, colour picker, undo) with a live preview, or imports a picture. A full cape texture
@@ -147,7 +147,7 @@ art is original to BRTHRHD. The preview shows your own skin.
   you wear one, the launcher uploads it with `PUT /v1/cosmetics/capes` (raw PNG, at most 16 KB, 2:1,
   10 per player) and everyone fetches it from `GET /v1/cosmetics/capes/<id>.png`.
 - The lobby stage shows what you and your party members wear.
-- In game the mod says in chat what you're wearing when you join, and writes
+- In game the mod stays quiet in chat; it writes
   `config/brthrhd-cosmetics-status.json`. The Cosmetics tab shows it as "Last game: …", including any
   error, so it's clear whether the mod ran and drew your cosmetics.
 
