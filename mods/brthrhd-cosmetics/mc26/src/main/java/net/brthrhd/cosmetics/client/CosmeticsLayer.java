@@ -50,29 +50,24 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
         // drawn with the "eyes" type, which is never written to the depth buffer, so an afterimage can't hide
         // water, glass, armour or anything else see-through that is drawn after it; walls still hide it
         RenderType type = RenderTypes.eyes(white);
+        // the whole transform the renderer gave this frame's body (turn, elytra and swimming tilt, riptide spin,
+        // scale), relative to where the player stands; each afterimage keeps the one it was taken with
+        Matrix4f base = Afterimages.base(state);
+        if (base == null) return;
+        Matrix4f body = new Matrix4f(base).invert().mul(poseStack.last().pose());
         for (Afterimages.Ghost g : ghosts) {
+            if (g.pose().m33() == 0f) g.pose().set(body);
             float age = (now - g.time()) / (float) g.life();
             double dx = g.x() - state.x, dy = g.y() - state.y, dz = g.z() - state.z;
             // one right where the player is would just tint them
             if (age >= 1f || dx * dx + dy * dy + dz * dz < 0.09) continue;
-            float s = state.scale;
-            poseStack.pushPose();
-            // undo LivingEntityRenderer's body transform for this frame...
-            poseStack.translate(0f, 1.501f, 0f);
-            poseStack.scale(-1f / 0.9375f, -1f / 0.9375f, 1f / 0.9375f);
-            poseStack.mulPose(new Matrix4f().rotationY((float) Math.toRadians(-(180f - state.bodyRot))));
-            poseStack.scale(1f / s, 1f / s, 1f / s);
-            // ...then redo it where the afterimage was, turned the way it was
-            poseStack.translate(dx, dy, dz);
-            poseStack.scale(s, s, s);
-            poseStack.mulPose(new Matrix4f().rotationY((float) Math.toRadians(180f - g.state().bodyRot)));
-            poseStack.scale(-0.9375f, -0.9375f, 0.9375f);
-            // a surge afterimage swells out from the body's middle as it fades
+            // where the player stood then, posed as they were then; a surge afterimage swells out from the body's
+            // middle as it fades (in model space y = 0 is the neck and down is positive)
             float grow = 1f + g.swell() * age;
-            // (here y = 0 is the feet and up is negative, so the body's middle is at y = -0.9)
-            poseStack.translate(0f, -0.9f, 0f);
-            poseStack.scale(grow, grow, grow);
-            poseStack.translate(0f, 0.9f - 1.501f, 0f);
+            Matrix4f there = new Matrix4f(base).translate((float) dx, (float) dy, (float) dz).mul(g.pose())
+                                 .translate(0f, 0.6f, 0f).scale(grow).translate(0f, -0.6f, 0f);
+            poseStack.pushPose();
+            poseStack.mulPose(new Matrix4f(poseStack.last().pose()).invert().mul(there));
             // surge afterimages hold their brightness longer before fading
             float fade = g.swell() > 0f ? 1f - age * age : (1f - age) * (1f - age);
             int tint = ((int) (g.alpha() * fade) << 24) | Afterimages.colour(g.time());

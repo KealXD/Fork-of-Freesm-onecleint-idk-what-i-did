@@ -31,9 +31,26 @@ public final class Afterimages {
 
     /**
      * One afterimage: where the player was and a copy of their render state at that moment, plus how it is
-     * drawn: how long it lasts, its starting opacity (0-255) and how much it swells by the time it is gone.
+     * drawn: how long it lasts, its starting opacity (0-255), how much it swells by the time it is gone, and the
+     * body's full pose relative to where they stood (filled in when it is first drawn; all zero until then).
      */
-    public record Ghost(long time, double x, double y, double z, AvatarRenderState state, long life, int alpha, float swell) {}
+    public record Ghost(long time, double x, double y, double z, AvatarRenderState state, long life, int alpha, float swell,
+                        org.joml.Matrix4f pose) {}
+
+    /** Per frame: the renderer's pose for the player being drawn, before it turns and tilts their body. */
+    private static AvatarRenderState baseOf;
+    private static final org.joml.Matrix4f BASE = new org.joml.Matrix4f();
+
+    /** Called as a player's drawing starts (the pose stack is then just "where they stand"). */
+    public static void begin(AvatarRenderState state, org.joml.Matrix4f pose) {
+        baseOf = state;
+        BASE.set(pose);
+    }
+
+    /** The pose begin() saw for this player in this frame, or null. */
+    public static org.joml.Matrix4f base(AvatarRenderState state) {
+        return baseOf == state ? BASE : null;
+    }
 
     private static final Map<Entity, Deque<Ghost>> TRAILS = new WeakHashMap<>();
     /** Per player: { last tick seen, smoothed ground speed }. */
@@ -75,8 +92,8 @@ public final class Afterimages {
         if (active && (trail.isEmpty() || now - trail.peekLast().time() >= every)) {
             AvatarRenderState copy = copy(state);
             if (copy != null) {
-                trail.addLast(surge ? new Ghost(now, state.x, state.y, state.z, copy, SURGE_LIFE_MS, 170, 0.12f)
-                                    : new Ghost(now, state.x, state.y, state.z, copy, LIFE_MS, 130, 0f));
+                trail.addLast(surge ? new Ghost(now, state.x, state.y, state.z, copy, SURGE_LIFE_MS, 170, 0.12f, new org.joml.Matrix4f().zero())
+                                    : new Ghost(now, state.x, state.y, state.z, copy, LIFE_MS, 130, 0f, new org.joml.Matrix4f().zero()));
             }
         }
         if (trail.isEmpty()) {
