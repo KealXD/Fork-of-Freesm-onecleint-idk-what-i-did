@@ -148,6 +148,13 @@ export class Hub extends DurableObject {
             CREATE INDEX IF NOT EXISTS messages_pair ON messages(src, dst, id);
             CREATE INDEX IF NOT EXISTS messages_unread ON messages(dst, seen);
         `);
+        // offline-mode / LAN worlds use name-based UUIDs, so picks are also findable by player name
+        const cols = this.rows('PRAGMA table_info(cosmetics)').map((c) => c.name);
+        if (!cols.includes('name_lc')) {
+            this.sql.exec('ALTER TABLE cosmetics ADD COLUMN name_lc TEXT');
+            this.sql.exec('UPDATE cosmetics SET name_lc = (SELECT name_lc FROM players WHERE players.id = cosmetics.player)');
+        }
+        this.sql.exec('CREATE INDEX IF NOT EXISTS cosmetics_name ON cosmetics(name_lc)');
     }
 
     // ------------------------------------------------------------------ small sql helpers
@@ -759,10 +766,12 @@ export class Hub extends DurableObject {
             this.sql.exec('DELETE FROM cosmetics WHERE uuid = ?', p.uuid);
         } else {
             this.sql.exec(
-                `INSERT INTO cosmetics(uuid, player, data, updated) VALUES (?, ?, ?, ?)
-                 ON CONFLICT(uuid) DO UPDATE SET player = excluded.player, data = excluded.data, updated = excluded.updated`,
+                `INSERT INTO cosmetics(uuid, player, name_lc, data, updated) VALUES (?, ?, ?, ?, ?)
+                 ON CONFLICT(uuid) DO UPDATE SET player = excluded.player, name_lc = excluded.name_lc,
+                     data = excluded.data, updated = excluded.updated`,
                 p.uuid,
                 me,
+                p.name_lc,
                 JSON.stringify(data),
                 Date.now(),
             );
@@ -835,9 +844,10 @@ export class Hub extends DurableObject {
         });
     }
 
-    lookupCosmetics(list) {
+    lookupCosmetics(list, nameList = '') {
         const ids = [...new Set(list.split(',').map((x) => normalizeUuid(x.trim())).filter(Boolean))];
-        if (ids.length > MAX_COSMETIC_LOOKUP) {
+        const names = [...new Set(nameList.split(',').map((x) => x.trim().toLowerCase()).filter((x) => /^[a-z0-9_]{1,16}$/.test(x)))];
+        if (ids.length > MAX_COSMETIC_LOOKUP || names.length > MAX_COSMETIC_LOOKUP) {
             throw new ApiError(400, 'too_many', `Ask about at most ${MAX_COSMETIC_LOOKUP} players at once.`);
         }
         const out = {};
@@ -851,7 +861,22 @@ export class Hub extends DurableObject {
                 }
             }
         }
-        return new Response(JSON.stringify({ cosmetics: out }), {
+        const byName = {};
+        if (names.length) {
+            // oldest first so the most recently updated account with that name wins
+            const rows = this.rows(
+                `SELECT name_lc, data FROM cosmetics WHERE name_lc IN (${names.map(() => '?').join(',')}) ORDER BY updated ASC`,
+                ...names,
+            );
+            for (const r of rows) {
+                try {
+                    byName[r.name_lc] = JSON.parse(r.data);
+                } catch {
+                    // skip
+                }
+            }
+        }
+        return new Response(JSON.stringify({ cosmetics: out, by_name: byName }), {
             status: 200,
             headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=60' },
         });
@@ -991,7 +1016,7 @@ export class Hub extends DurableObject {
 
         // ---- cosmetics lookup: public, the in-game mod asks about the players it can see
         if (method === 'GET' && path === '/v1/cosmetics') {
-            return this.lookupCosmetics(url.searchParams.get('uuids') || '');
+            return this.lookupCosmetics(url.searchParams.get('uuids') || '', url.searchParams.get('names') || '');
         }
         const capeImage = method === 'GET' && path.match(/^\/v1\/cosmetics\/capes\/([a-z0-9_]+)\.png$/);
         if (capeImage) {

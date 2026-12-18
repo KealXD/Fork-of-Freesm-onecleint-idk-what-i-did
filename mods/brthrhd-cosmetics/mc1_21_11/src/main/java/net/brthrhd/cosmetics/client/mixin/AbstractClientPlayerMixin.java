@@ -28,7 +28,7 @@ public abstract class AbstractClientPlayerMixin {
             if (store == null || skin == null) return;
             AbstractClientPlayer self = (AbstractClientPlayer) (Object) this;
             if (self instanceof LocalPlayer) store.setSelf(self.getUUID());
-            Selection sel = store.get(self.getUUID());
+            Selection sel = store.get(self.getUUID(), self.getName().getString());
             if (sel.cape().isEmpty()) return;
             ClientAsset.Texture cape = Wearables.cape(sel.cape());
             if (cape != null && cape != skin.cape())

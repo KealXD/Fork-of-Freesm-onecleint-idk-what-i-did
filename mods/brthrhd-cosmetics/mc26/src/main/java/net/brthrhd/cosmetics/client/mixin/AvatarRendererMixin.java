@@ -50,7 +50,7 @@ public abstract class AvatarRendererMixin extends LivingEntityRenderer<Avatar, A
         Selection sel = Selection.NONE;
         if (entity instanceof AbstractClientPlayer player && BrthrhdCosmeticsCommon.store() != null) {
             if (player instanceof LocalPlayer) BrthrhdCosmeticsCommon.store().setSelf(player.getUUID());
-            sel = BrthrhdCosmeticsCommon.store().get(player.getUUID());
+            sel = BrthrhdCosmeticsCommon.store().get(player.getUUID(), player.getName().getString());
         }
         ((CosmeticsHolder) state).brthrhd$setCosmetics(sel);
         ((CosmeticsHolder) state).brthrhd$setDeploy(sel.arms().isEmpty() ? 0f : BladeDeploy.of(entity));

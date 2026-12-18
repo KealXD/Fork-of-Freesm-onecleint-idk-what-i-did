@@ -19,10 +19,11 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Who wears what. The render thread only ever reads the map; one background thread asks the party server
- * about players it sees (in batches, at most once every few minutes per player) and re-reads the config.
+ * about players it sees (in batches, at most once a minute per player) and re-reads the config. Offline-mode and
+ * LAN worlds give players name-based UUIDs that the party server never saw, so for those the name is asked about too.
  */
 public final class CosmeticsStore {
-    private static final long FRESH_MS = 5 * 60_000;
+    private static final long FRESH_MS = 60_000;
     private static final long RETRY_MS = 60_000;
     private static final int BATCH = 64;
 
@@ -30,6 +31,7 @@ public final class CosmeticsStore {
 
     private final Map<UUID, Entry> cache = new ConcurrentHashMap<>();
     private final Set<UUID> wanted = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, String> offlineNames = new ConcurrentHashMap<>();
     private final CosmeticsConfig config;
     private final HttpClient http = HttpClient.newBuilder().proxy(java.net.ProxySelector.getDefault()).connectTimeout(Duration.ofSeconds(8)).build();
     private volatile UUID selfId;
@@ -66,13 +68,17 @@ public final class CosmeticsStore {
     }
 
     /** Called from the render thread for every player being drawn: must be cheap. */
-    public Selection get(UUID id) {
+    public Selection get(UUID id, String name) {
         if (!config.enabled || id == null) return Selection.NONE;
         if (id.equals(selfId)) return config.self;
         if (!config.showOthers) return Selection.NONE;
         Entry e = cache.get(id);
         long now = System.currentTimeMillis();
-        if (e == null || now - e.fetched > FRESH_MS) wanted.add(id);
+        if (e == null || now - e.fetched > FRESH_MS) {
+            // version 3 = UUID made from "OfflinePlayer:<name>" (offline-mode servers, LAN, party worlds)
+            if (id.version() == 3 && name != null && !name.isEmpty()) offlineNames.put(id, name);
+            wanted.add(id);
+        }
         return e == null ? Selection.NONE : e.selection;
     }
 
@@ -111,13 +117,19 @@ public final class CosmeticsStore {
 
     private void fetch(List<UUID> batch) {
         StringBuilder ids = new StringBuilder();
+        StringBuilder names = new StringBuilder();
         for (UUID id : batch) {
             if (ids.length() > 0) ids.append(',');
             ids.append(id.toString().replace("-", ""));
+            String n = offlineNames.get(id);
+            if (n != null && n.matches("[A-Za-z0-9_]{1,16}")) {
+                if (names.length() > 0) names.append(',');
+                names.append(n.toLowerCase(java.util.Locale.ROOT));
+            }
         }
         long now = System.currentTimeMillis();
         try {
-            HttpRequest req = HttpRequest.newBuilder(URI.create(config.server + "/v1/cosmetics?uuids=" + ids))
+            HttpRequest req = HttpRequest.newBuilder(URI.create(config.server + "/v1/cosmetics?uuids=" + ids + (names.length() > 0 ? "&names=" + names : "")))
                                   .timeout(Duration.ofSeconds(10))
                                   .header("User-Agent", "BRTHRHD-Cosmetics/1")
                                   .GET()
@@ -125,9 +137,13 @@ public final class CosmeticsStore {
             HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
             if (res.statusCode() != 200) throw new IllegalStateException("HTTP " + res.statusCode());
             Status.server(true, "");
-            JsonObject all = JsonParser.parseString(res.body()).getAsJsonObject().getAsJsonObject("cosmetics");
+            JsonObject body = JsonParser.parseString(res.body()).getAsJsonObject();
+            JsonObject all = body.getAsJsonObject("cosmetics");
+            JsonObject byName = body.has("by_name") && body.get("by_name").isJsonObject() ? body.getAsJsonObject("by_name") : null;
             for (UUID id : batch) {
                 JsonElement el = all == null ? null : all.get(id.toString().replace("-", ""));
+                String n = offlineNames.get(id);
+                if ((el == null || !el.isJsonObject()) && byName != null && n != null) el = byName.get(n.toLowerCase(java.util.Locale.ROOT));
                 Selection s = el != null && el.isJsonObject() ? Selection.fromJson(el.getAsJsonObject()) : Selection.NONE;
                 cache.put(id, new Entry(s, now));
             }

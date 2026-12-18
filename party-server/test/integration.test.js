@@ -371,6 +371,10 @@ test('cosmetics: players save their own picks, anyone can look them up by accoun
     res = await api(null, 'GET', `/v1/cosmetics?uuids=${dashed},00000000000000000000000000000001`);
     assert.equal(res.status, 200);
     assert.deepEqual(res.body.cosmetics, { [uuid]: { cape: 'ember', head: 'tophat', back: 'angel_wings' } });
+    // offline-mode worlds only know the player's name
+    res = await api(null, 'GET', `/v1/cosmetics?uuids=00000000000000000000000000000002&names=dressy,Nobody`);
+    assert.deepEqual(res.body.cosmetics, {});
+    assert.deepEqual(res.body.by_name, { dressy: { cape: 'ember', head: 'tophat', back: 'angel_wings' } });
 
     res = await api(token, 'GET', '/v1/cosmetics/me');
     assert.equal(res.body.cosmetics.head, 'tophat');
