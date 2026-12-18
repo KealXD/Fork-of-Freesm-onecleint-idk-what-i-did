@@ -139,7 +139,9 @@ art is original to BRTHRHD. The preview shows your own skin.
   chestplate (any chest armour), and sprinting with it on
   leaves glowing, colour-shifting afterimages behind you (seen by you in third person and by other players);
   "Sandevistan: afterimages when sprinting" on the Cosmetics tab turns that off (`"sprint_smear"` in the
-  mod's config).
+  mod's config). Below it, **Style** picks Classic (a short trail) or Surge (a longer, denser, brighter trail
+  whose afterimages hang and swell as they fade; `"smear_style"`), and "Only when sprinting fast (Speed II)"
+  limits afterimages to fast sprints (`"smear_fast_only"`: your own Speed II effect, or other players' speed).
 - **Draw a cape**: the "+ Draw a cape" tile opens a pixel editor for the cape's outside and inside
   (pencil, fill, colour picker, undo) with a live preview, or imports a picture. A full cape texture
   (twice as wide as tall, 64–512 px wide) is used as it is; any other picture becomes the outside. Drawn

@@ -51,7 +51,7 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
         // water, glass, armour or anything else see-through that is drawn after it; walls still hide it
         RenderType type = RenderTypes.eyes(white);
         for (Afterimages.Ghost g : ghosts) {
-            float age = (now - g.time()) / (float) Afterimages.LIFE_MS;
+            float age = (now - g.time()) / (float) g.life();
             double dx = g.x() - state.x, dy = g.y() - state.y, dz = g.z() - state.z;
             // one right where the player is would just tint them
             if (age >= 1f || dx * dx + dy * dy + dz * dz < 0.09) continue;
@@ -67,9 +67,15 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
             poseStack.scale(s, s, s);
             poseStack.mulPose(new Matrix4f().rotationY((float) Math.toRadians(180f - g.state().bodyRot)));
             poseStack.scale(-0.9375f, -0.9375f, 0.9375f);
-            poseStack.translate(0f, -1.501f, 0f);
-            float fade = (1f - age) * (1f - age);
-            int tint = ((int) (130 * fade) << 24) | Afterimages.colour(g.time());
+            // a surge afterimage swells out from the body's middle as it fades
+            float grow = 1f + g.swell() * age;
+            // (here y = 0 is the feet and up is negative, so the body's middle is at y = -0.9)
+            poseStack.translate(0f, -0.9f, 0f);
+            poseStack.scale(grow, grow, grow);
+            poseStack.translate(0f, 0.9f - 1.501f, 0f);
+            // surge afterimages hold their brightness longer before fading
+            float fade = g.swell() > 0f ? 1f - age * age : (1f - age) * (1f - age);
+            int tint = ((int) (g.alpha() * fade) << 24) | Afterimages.colour(g.time());
             submitTinted(collector, model, g.state(), poseStack, type, tint);
             poseStack.popPose();
         }

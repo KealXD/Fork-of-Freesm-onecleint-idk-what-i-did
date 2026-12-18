@@ -85,6 +85,8 @@ const QList<Key>& keys()
         { "CosmeticsInGame", true, false },
         { "CosmeticsShowOthers", true, false },
         { "CosmeticsSprintSmear", true, false },  // Sandevistan afterimages while sprinting in game
+        { "CosmeticsSmearStyle", QString("classic"), false },  // "classic" or "surge"
+        { "CosmeticsSmearFastOnly", false, false },  // afterimages only when sprinting with Speed II or so
     };
     return s_keys;
 }

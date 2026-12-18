@@ -13,25 +13,56 @@ import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.world.entity.Entity;
 
 /**
- * The Chrono Spine's sprint smear: while a player wearing it sprints, a copy of how they looked is kept every
- * few frames and drawn behind them as a glowing, colour-shifting afterimage that fades out within half a second.
+ * The Sandevistan's sprint smear: while a player wearing it sprints, a copy of how they looked is kept every
+ * few frames and drawn behind them as a glowing, colour-shifting afterimage. Classic fades out within half a
+ * second; Surge leaves a longer, denser, brighter trail.
  */
 public final class Afterimages {
-    /** How often a new afterimage is taken while sprinting. */
+    /** Classic: a short, light trail. How often a new afterimage is taken, and how long one takes to fade. */
     static final long EVERY_MS = 55;
-    /** How long one takes to fade. */
     public static final long LIFE_MS = 420;
+    /** Surge: a long, dense, bright trail that hangs in the air and swells as it fades. */
+    static final long SURGE_EVERY_MS = 40;
+    static final long SURGE_LIFE_MS = 1300;
 
-    /** One afterimage: where the player was and a copy of their render state at that moment. */
-    public record Ghost(long time, double x, double y, double z, AvatarRenderState state) {}
+    /** Smoothed ground speed (blocks per tick) above which a sprint counts as "fast": plain sprinting, and
+     * sprint-jumping, stay below it; sprinting with Speed II (or Speed I while sprint-jumping) gets above it. */
+    static final double FAST = 0.375;
+
+    /**
+     * One afterimage: where the player was and a copy of their render state at that moment, plus how it is
+     * drawn: how long it lasts, its starting opacity (0-255) and how much it swells by the time it is gone.
+     */
+    public record Ghost(long time, double x, double y, double z, AvatarRenderState state, long life, int alpha, float swell) {}
 
     private static final Map<Entity, Deque<Ghost>> TRAILS = new WeakHashMap<>();
+    /** Per player: { last tick seen, smoothed ground speed }. */
+    private static final Map<Entity, double[]> SPEED = new WeakHashMap<>();
+
+    /**
+     * Whether this player is moving fast enough for the "fast sprint only" option: the local player by their
+     * real Speed effect (Speed II or more), anyone else by how fast they actually move (the game doesn't tell
+     * clients about other players' effects).
+     */
+    public static boolean fast(Entity entity) {
+        if (entity instanceof net.minecraft.client.player.LocalPlayer me) {
+            net.minecraft.world.effect.MobEffectInstance speed = me.getEffect(net.minecraft.world.effect.MobEffects.SPEED);
+            if (speed != null && speed.getAmplifier() >= 1) return true;
+        }
+        double[] s = SPEED.computeIfAbsent(entity, e -> new double[] { -1, 0 });
+        if (s[0] != entity.tickCount) {
+            s[0] = entity.tickCount;
+            double dx = entity.getX() - entity.xo, dz = entity.getZ() - entity.zo;
+            s[1] = s[1] * 0.8 + Math.min(Math.sqrt(dx * dx + dz * dz), 2.0) * 0.2;
+        }
+        return s[1] > FAST;
+    }
     private static List<Field> fields;
 
     private Afterimages() {}
 
     /** Called each frame for every player drawn: takes a new afterimage when active, and returns the live ones. */
-    public static List<Ghost> update(Entity entity, AvatarRenderState state, boolean active) {
+    public static List<Ghost> update(Entity entity, AvatarRenderState state, boolean active, boolean surge) {
         Deque<Ghost> trail = TRAILS.get(entity);
         if (trail == null) {
             if (!active) return List.of();
@@ -39,10 +70,14 @@ public final class Afterimages {
             TRAILS.put(entity, trail);
         }
         long now = System.currentTimeMillis();
-        while (!trail.isEmpty() && now - trail.peekFirst().time() > LIFE_MS) trail.pollFirst();
-        if (active && (trail.isEmpty() || now - trail.peekLast().time() >= EVERY_MS)) {
+        trail.removeIf(g -> now - g.time() > g.life());
+        long every = surge ? SURGE_EVERY_MS : EVERY_MS;
+        if (active && (trail.isEmpty() || now - trail.peekLast().time() >= every)) {
             AvatarRenderState copy = copy(state);
-            if (copy != null) trail.addLast(new Ghost(now, state.x, state.y, state.z, copy));
+            if (copy != null) {
+                trail.addLast(surge ? new Ghost(now, state.x, state.y, state.z, copy, SURGE_LIFE_MS, 170, 0.12f)
+                                    : new Ghost(now, state.x, state.y, state.z, copy, LIFE_MS, 130, 0f));
+            }
         }
         if (trail.isEmpty()) {
             TRAILS.remove(entity);

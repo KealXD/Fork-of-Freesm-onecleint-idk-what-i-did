@@ -19,6 +19,7 @@
 #include "CosmeticsPage.h"
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QDateTime>
@@ -121,6 +122,41 @@ CosmeticsPage::CosmeticsPage(PartyClient* party, QWidget* parent) : QWidget(pare
         Cosmetics::refreshRunningGames();
     });
     left->addWidget(smear);
+    auto styleRow = new QHBoxLayout();
+    styleRow->setContentsMargins(22, 0, 0, 0);
+    auto styleLabel = LobbyUtils::label(tr("Style"), "muted", this);
+    auto style = new QComboBox(this);
+    style->addItem(tr("Classic (short trail)"), "classic");
+    style->addItem(tr("Surge (long, bright trail)"), "surge");
+    style->setToolTip(tr("Classic leaves a short, light trail that fades in under half a second. Surge leaves a "
+                         "longer, denser and brighter trail whose afterimages hang in the air and swell as they fade."));
+    style->setCurrentIndex(qMax(0, style->findData(settings->get("CosmeticsSmearStyle").toString())));
+    connect(style, &QComboBox::currentIndexChanged, this, [style](int) {
+        APPLICATION->settings()->set("CosmeticsSmearStyle", style->currentData().toString());
+        Cosmetics::refreshRunningGames();
+    });
+    styleRow->addWidget(styleLabel);
+    styleRow->addWidget(style, 1);
+    left->addLayout(styleRow);
+    auto fastOnly = new QCheckBox(tr("Only when sprinting fast (Speed II)"), this);
+    fastOnly->setToolTip(tr("Afterimages only appear while sprinting with Speed II or faster, not on every sprint. "
+                            "Other players count when they run about that fast."));
+    fastOnly->setChecked(settings->get("CosmeticsSmearFastOnly").toBool());
+    connect(fastOnly, &QCheckBox::toggled, this, [](bool on) {
+        APPLICATION->settings()->set("CosmeticsSmearFastOnly", on);
+        Cosmetics::refreshRunningGames();
+    });
+    auto fastRow = new QHBoxLayout();
+    fastRow->setContentsMargins(22, 0, 0, 0);
+    fastRow->addWidget(fastOnly);
+    left->addLayout(fastRow);
+    auto syncSmear = [smear, style, styleLabel, fastOnly] {
+        style->setEnabled(smear->isChecked());
+        styleLabel->setEnabled(smear->isChecked());
+        fastOnly->setEnabled(smear->isChecked());
+    };
+    connect(smear, &QCheckBox::toggled, this, syncSmear);
+    syncSmear();
     m_sync = LobbyUtils::label(QString(), "muted", this);
     m_sync->setWordWrap(true);
     m_sync->setFixedWidth(220);

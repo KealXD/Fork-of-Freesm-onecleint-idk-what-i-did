@@ -311,6 +311,8 @@ static void writeConfig(MinecraftInstance* instance)
         { "enabled", true },
         { "show_others", APPLICATION->settings()->get("CosmeticsShowOthers").toBool() },
         { "sprint_smear", APPLICATION->settings()->get("CosmeticsSprintSmear").toBool() },
+        { "smear_style", APPLICATION->settings()->get("CosmeticsSmearStyle").toString() },
+        { "smear_fast_only", APPLICATION->settings()->get("CosmeticsSmearFastOnly").toBool() },
         { "server", PartyClient::configuredUrl().toString(QUrl::StripTrailingSlash) },
         { "self", current().toJson() },
     };

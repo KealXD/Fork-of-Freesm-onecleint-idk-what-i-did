@@ -9,7 +9,7 @@ import java.nio.file.Path;
 
 /**
  * config/brthrhd-cosmetics.json, written by the BRTHRHD Client launcher each time it starts the game:
- * { "enabled": true, "show_others": true, "sprint_smear": true, "server": "https://...", "self": { "cape": "ember", "head": "", "back": "" } }
+ * { "enabled": true, "show_others": true, "sprint_smear": true, "smear_style": "classic" | "surge", "smear_fast_only": false, "server": "https://...", "self": { "cape": "ember", "head": "", "back": "" } }
  * Re-read when it changes, so picking a cosmetic in the launcher shows up in a running game within a few seconds.
  */
 final class CosmeticsConfig {
@@ -19,6 +19,10 @@ final class CosmeticsConfig {
     volatile boolean showOthers = true;
     /** Afterimages behind players who sprint wearing the Chrono Spine. */
     volatile boolean sprintSmear = true;
+    /** The long, bright "surge" trail instead of the classic short one. */
+    volatile boolean smearSurge = false;
+    /** Afterimages only when sprinting fast (Speed II or so), not on every sprint. */
+    volatile boolean smearFastOnly = false;
     volatile String server = DEFAULT_SERVER;
     volatile Selection self = Selection.NONE;
     /** Your own drawn cape, read from the file the launcher names ("self_cape_file"). */
@@ -42,6 +46,8 @@ final class CosmeticsConfig {
             enabled = !o.has("enabled") || o.get("enabled").getAsBoolean();
             showOthers = !o.has("show_others") || o.get("show_others").getAsBoolean();
             sprintSmear = !o.has("sprint_smear") || o.get("sprint_smear").getAsBoolean();
+            smearSurge = o.has("smear_style") && "surge".equals(o.get("smear_style").getAsString());
+            smearFastOnly = o.has("smear_fast_only") && o.get("smear_fast_only").getAsBoolean();
             String s = o.has("server") ? o.get("server").getAsString().trim() : "";
             server = s.startsWith("https://") || s.startsWith("http://127.0.0.1") || s.startsWith("http://localhost") ? s.replaceAll("/+$", "")
                                                                                                                        : DEFAULT_SERVER;
