@@ -58,7 +58,7 @@ public abstract class AvatarRendererMixin extends LivingEntityRenderer<Avatar, A
         // last, so the afterimage copies the finished state
         boolean smear = !sel.back().isEmpty() && entity.isSprinting() && Wearables.afterimage(sel.back()) && BrthrhdCosmeticsCommon.store() != null
                         && BrthrhdCosmeticsCommon.store().sprintSmear()
-                        && (!BrthrhdCosmeticsCommon.store().smearFastOnly() || Afterimages.fast(entity));
+                        && (!sel.fastOnly() || Afterimages.fast(entity));
         if (!sel.cape().isEmpty()) {
             ClientAsset.Texture cape = Wearables.cape(sel.cape());
             if (cape != null) {
@@ -66,6 +66,6 @@ public abstract class AvatarRendererMixin extends LivingEntityRenderer<Avatar, A
                 state.skin = new PlayerSkin(skin.body(), cape, cape, skin.model(), skin.secure());
             }
         }
-        ((CosmeticsHolder) state).brthrhd$setGhosts(Afterimages.update(entity, state, smear, BrthrhdCosmeticsCommon.store() != null && BrthrhdCosmeticsCommon.store().smearSurge()));
+        ((CosmeticsHolder) state).brthrhd$setGhosts(Afterimages.update(entity, state, smear, sel.surge()));
     }
 }

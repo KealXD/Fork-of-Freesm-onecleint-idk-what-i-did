@@ -62,16 +62,6 @@ public final class CosmeticsStore {
         return config.enabled && config.sprintSmear;
     }
 
-    /** Whether afterimages use the long, bright "surge" trail (a launcher option). */
-    public boolean smearSurge() {
-        return config.smearSurge;
-    }
-
-    /** Whether afterimages only appear when sprinting fast, around Speed II (a launcher option). */
-    public boolean smearFastOnly() {
-        return config.smearFastOnly;
-    }
-
     /** The local player, whose pick comes straight from the launcher's config (works offline too). */
     public void setSelf(UUID id) {
         selfId = id;

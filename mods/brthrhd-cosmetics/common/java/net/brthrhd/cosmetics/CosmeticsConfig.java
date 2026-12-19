@@ -19,7 +19,7 @@ final class CosmeticsConfig {
     volatile boolean showOthers = true;
     /** Afterimages behind players who sprint wearing the Chrono Spine. */
     volatile boolean sprintSmear = true;
-    /** The long, bright "surge" trail instead of the classic short one. */
+    /** Your own afterimage style (others' comes with their picks): the long, bright "surge" trail. */
     volatile boolean smearSurge = false;
     /** Afterimages only when sprinting fast (Speed II or so), not on every sprint. */
     volatile boolean smearFastOnly = false;
@@ -52,6 +52,7 @@ final class CosmeticsConfig {
             server = s.startsWith("https://") || s.startsWith("http://127.0.0.1") || s.startsWith("http://localhost") ? s.replaceAll("/+$", "")
                                                                                                                        : DEFAULT_SERVER;
             self = o.has("self") && o.get("self").isJsonObject() ? Selection.fromJson(o.getAsJsonObject("self")) : Selection.NONE;
+            if (!self.isEmpty()) self = self.withSmear(smearSurge, smearFastOnly);
             selfCapePng = null;
             if (CustomCapes.isCustom(self.cape()) && o.has("self_cape_file")) {
                 Path png = Path.of(o.get("self_cape_file").getAsString());

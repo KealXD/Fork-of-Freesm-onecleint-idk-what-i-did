@@ -129,21 +129,26 @@ CosmeticsPage::CosmeticsPage(PartyClient* party, QWidget* parent) : QWidget(pare
     style->addItem(tr("Classic (short trail)"), "classic");
     style->addItem(tr("Surge (long, bright trail)"), "surge");
     style->setToolTip(tr("Classic leaves a short, light trail that fades in under half a second. Surge leaves a "
-                         "longer, denser and brighter trail whose afterimages hang in the air and swell as they fade."));
+                         "longer, denser and brighter trail whose afterimages hang in the air and swell as they fade. "
+                         "Other players see your trail in the style you pick here."));
     style->setCurrentIndex(qMax(0, style->findData(settings->get("CosmeticsSmearStyle").toString())));
     connect(style, &QComboBox::currentIndexChanged, this, [style](int) {
         APPLICATION->settings()->set("CosmeticsSmearStyle", style->currentData().toString());
+        if (auto party = APPLICATION->party())
+            party->pushCosmetics();
         Cosmetics::refreshRunningGames();
     });
     styleRow->addWidget(styleLabel);
     styleRow->addWidget(style, 1);
     left->addLayout(styleRow);
     auto fastOnly = new QCheckBox(tr("Only when sprinting fast (Speed II)"), this);
-    fastOnly->setToolTip(tr("Afterimages only appear while sprinting with Speed II or faster, not on every sprint. "
-                            "Other players count when they run about that fast."));
+    fastOnly->setToolTip(tr("Your afterimages only appear while you sprint with Speed II or faster, not on every "
+                            "sprint. Other players see it the same way."));
     fastOnly->setChecked(settings->get("CosmeticsSmearFastOnly").toBool());
     connect(fastOnly, &QCheckBox::toggled, this, [](bool on) {
         APPLICATION->settings()->set("CosmeticsSmearFastOnly", on);
+        if (auto party = APPLICATION->party())
+            party->pushCosmetics();
         Cosmetics::refreshRunningGames();
     });
     auto fastRow = new QHBoxLayout();

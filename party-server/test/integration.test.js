@@ -363,6 +363,13 @@ test('cosmetics: players save their own picks, anyone can look them up by accoun
     // cyberware sits on the arms and legs
     res = await api(token, 'PUT', '/v1/cosmetics/me', { cape: 'ember', head: 'tophat', back: 'chrono_spine', arms: 'arm_blades', legs: 'leaper_legs' });
     assert.deepEqual(res.body.cosmetics, { cape: 'ember', head: 'tophat', back: 'chrono_spine', arms: 'arm_blades', legs: 'leaper_legs' });
+    // the wearer's afterimage style travels with their picks
+    res = await api(token, 'PUT', '/v1/cosmetics/me', { back: 'chrono_spine', smear: 'surge', smear_fast: true });
+    assert.deepEqual(res.body.cosmetics, { back: 'chrono_spine', smear: 'surge', smear_fast: true });
+    res = await api(token, 'PUT', '/v1/cosmetics/me', { back: 'chrono_spine', smear: 'classic', smear_fast: 'yes' });
+    assert.deepEqual(res.body.cosmetics, { back: 'chrono_spine' });
+    res = await api(token, 'PUT', '/v1/cosmetics/me', { smear: 'surge' });
+    assert.deepEqual(res.body.cosmetics, {});
     res = await api(token, 'PUT', '/v1/cosmetics/me', { cape: 'ember', head: 'tophat', back: 'angel_wings' });
     res = await api(null, 'PUT', '/v1/cosmetics/me', { cape: 'ember' });
     assert.equal(res.status, 401);

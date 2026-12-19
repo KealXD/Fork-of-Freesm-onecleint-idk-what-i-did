@@ -3,9 +3,20 @@ package net.brthrhd.cosmetics;
 
 import com.google.gson.JsonObject;
 
-/** What one player wears. Empty strings mean nothing in that slot. */
-public record Selection(String cape, String head, String back, String arms, String legs) {
+/**
+ * What one player wears. Empty strings mean nothing in that slot. surge and fastOnly are how their Sandevistan
+ * afterimages look (the Surge style; only on fast sprints): the wearer picks them, so everyone sees the same.
+ */
+public record Selection(String cape, String head, String back, String arms, String legs, boolean surge, boolean fastOnly) {
     public static final Selection NONE = new Selection("", "", "", "", "");
+
+    public Selection(String cape, String head, String back, String arms, String legs) {
+        this(cape, head, back, arms, legs, false, false);
+    }
+
+    Selection withSmear(boolean surge, boolean fastOnly) {
+        return new Selection(cape, head, back, arms, legs, surge, fastOnly);
+    }
 
     public boolean isEmpty() {
         return cape.isEmpty() && head.isEmpty() && back.isEmpty() && arms.isEmpty() && legs.isEmpty();
@@ -13,7 +24,10 @@ public record Selection(String cape, String head, String back, String arms, Stri
 
     static Selection fromJson(JsonObject o) {
         if (o == null) return NONE;
-        return new Selection(str(o, "cape"), str(o, "head"), str(o, "back"), str(o, "arms"), str(o, "legs"));
+        boolean surge = "surge".equals(str(o, "smear"));
+        boolean fast = o.has("smear_fast") && o.get("smear_fast").isJsonPrimitive() && o.get("smear_fast").getAsJsonPrimitive().isBoolean()
+                       && o.get("smear_fast").getAsBoolean();
+        return new Selection(str(o, "cape"), str(o, "head"), str(o, "back"), str(o, "arms"), str(o, "legs"), surge, fast);
     }
 
     private static String str(JsonObject o, String key) {

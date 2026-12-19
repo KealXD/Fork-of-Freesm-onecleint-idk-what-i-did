@@ -762,7 +762,11 @@ export class Hub extends DurableObject {
             }
             data[slot] = v;
         }
-        if (Object.keys(data).length === 0) {
+        const worn = Object.keys(data).length;
+        // how your Sandevistan afterimages look to everyone
+        if (worn && b.smear === 'surge') data.smear = 'surge';
+        if (worn && b.smear_fast === true) data.smear_fast = true;
+        if (worn === 0) {
             this.sql.exec('DELETE FROM cosmetics WHERE uuid = ?', p.uuid);
         } else {
             this.sql.exec(

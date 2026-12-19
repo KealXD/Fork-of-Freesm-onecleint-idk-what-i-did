@@ -802,7 +802,11 @@ void PartyClient::pushCosmetics()
     if (!isConnected() || (!m_me.verified && !m_allowOffline))
         return;
     const auto sel = Cosmetics::current();
-    auto save = [this, sel] { call("PUT", "/v1/cosmetics/me", sel.toJson(), true, [](bool, const QJsonObject&, const QString&) {}); };
+    // the afterimage style is the wearer's: everyone sees your trail the way you picked it
+    QJsonObject body = sel.toJson();
+    body["smear"] = APPLICATION->settings()->get("CosmeticsSmearStyle").toString() == "surge" ? "surge" : "classic";
+    body["smear_fast"] = APPLICATION->settings()->get("CosmeticsSmearFastOnly").toBool();
+    auto save = [this, body] { call("PUT", "/v1/cosmetics/me", body, true, [](bool, const QJsonObject&, const QString&) {}); };
     if (!Cosmetics::isCustomCape(sel.cape) || m_uploadedCapes.contains(sel.cape)) {
         save();
         return;
