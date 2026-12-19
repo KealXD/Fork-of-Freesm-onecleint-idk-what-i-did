@@ -1,0 +1,24 @@
+{
+  "build": 53,
+  "version": "alpha1.10.5.0",
+  "date": "2026-12-19",
+  "notes": [
+    "- Your Sandevistan afterimage Style (Classic or Surge) and \"Only when sprinting fast\" now show the same for everyone: other players see your trail the way you set it.",
+    "- Turning afterimages off still only hides them on your own screen."
+  ],
+  "page": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/tree/downloads",
+  "downloads": {
+    "linux-flatpak": {
+      "url": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/raw/downloads/BRTHRHD-Client.flatpak",
+      "sha256": "5e5fa74d1bd057ededd4532f457b3fe8202345d4fab55be22cf0646683062d3f"
+    },
+    "windows-installer": {
+      "url": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/raw/downloads/BRTHRHD-Client-Windows-Setup.exe",
+      "sha256": "2478e18a63862d6130a28c760aade46322a0d0d79fb1843ad9bfbea76f1754bc"
+    },
+    "windows-portable": {
+      "url": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/raw/downloads/BRTHRHD-Client-Windows-Portable.zip",
+      "sha256": "f644d1258699a913500467e61c4f7b605d509986902e92a1cf5b57df09f437bb"
+    }
+  }
+}
