@@ -46,7 +46,9 @@ constexpr float kWalkSpeed = 32.0f;
 constexpr float kMaxThrow = 420.0f;
 constexpr float kTagHeight = 35.0f;
 constexpr float kFlopLie = 2.6f;
-constexpr float kGhostLife = 0.5f;  // seconds an afterimage takes to fade  // seconds a right-clicked character lies on the floor before getting up
+constexpr float kGhostLife = 0.5f;    // seconds an afterimage takes to fade
+constexpr float kGhostEvery = 0.05f;  // seconds between afterimages while moving
+constexpr size_t kGhostMax = 10;      // afterimages kept per character at most
 const QVector3D kLight = QVector3D(-0.35f, 0.85f, 0.45f).normalized();
 
 struct Spring {
@@ -328,7 +330,8 @@ struct LobbyScene::Actor {
     float lastGhost = -1;   // m_time the last afterimage was taken
     struct Ghost {
         float time;
-        QPainterPath shape;
+        QImage image;    // the outline, already in its colour, at the screen's pixel density
+        QPointF origin;  // where its top left goes, in widget coordinates
     };
     std::deque<Ghost> ghosts;
     float personal = 0;  // offsets this actor's idle rhythm from the others
@@ -1159,30 +1162,46 @@ void LobbyScene::paintEvent(QPaintEvent*)
             return;
         const bool moving = a.mode != Actor::Mode::Stand || a.dash >= 0 || a.topple != 0 || a.wave > 0 || qAbs(a.yawVel) > 40 ||
                             qAbs(a.swingX.v) + qAbs(a.swingZ.v) > 30;
-        if (!moving || (a.lastGhost >= 0 && m_time - a.lastGhost < 0.045f && m_time >= a.lastGhost))
+        if (!moving || (a.lastGhost >= 0 && m_time - a.lastGhost < kGhostEvery && m_time >= a.lastGhost))
             return;
         a.lastGhost = m_time;
-        QPainterPath shape;
-        shape.setFillRule(Qt::WindingFill);
+        // drawn once, here, into a small image in its own colour; every frame after that is just a copy of it
+        // (filling hundreds of faces for each afterimage on every frame made the lobby stutter)
+        QRectF bounds;
         for (const auto& dp : da.parts)
-            for (const auto& df : dp.faces) {
-                shape.addPolygon(df.poly);
-                shape.closeSubpath();
-            }
-        a.ghosts.push_back({ m_time, shape });
+            for (const auto& df : dp.faces)
+                bounds |= df.poly.boundingRect();
+        bounds = bounds.toAlignedRect();
+        if (bounds.isEmpty() || bounds.width() > 2000 || bounds.height() > 2000)
+            return;
+        const qreal dpr = devicePixelRatioF();
+        QImage image((bounds.size() * dpr).toSize(), QImage::Format_ARGB32_Premultiplied);
+        image.setDevicePixelRatio(dpr);
+        image.fill(Qt::transparent);
+        {
+            QPainter ip(&image);
+            ip.setRenderHint(QPainter::Antialiasing, true);
+            ip.translate(-bounds.topLeft());
+            ip.setPen(Qt::NoPen);
+            ip.setBrush(QColor::fromHsvF(std::fmod(m_time * 1.7f + a.personal, 1.0f), 0.8f, 1.0f));
+            for (const auto& dp : da.parts)
+                for (const auto& df : dp.faces)
+                    ip.drawPolygon(df.poly);
+        }
+        a.ghosts.push_back({ m_time, std::move(image), bounds.topLeft() });
+        while (a.ghosts.size() > kGhostMax)
+            a.ghosts.pop_front();
     };
     auto paintAfterimages = [this](QPainter& p, const Actor& a) {
         if (a.ghosts.empty())
             return;
         p.save();
-        p.setRenderHint(QPainter::Antialiasing, true);
         for (const auto& g : a.ghosts) {
             const float age = (m_time - g.time) / kGhostLife;
             if (age < 0 || age >= 1)
                 continue;
-            const float hue = std::fmod(g.time * 1.7f + a.personal, 1.0f);
             p.setOpacity(a.alpha * 0.5f * (1 - age) * (1 - age));
-            p.fillPath(g.shape, QColor::fromHsvF(hue, 0.8f, 1.0f));
+            p.drawImage(g.origin, g.image);
         }
         p.restore();
     };
