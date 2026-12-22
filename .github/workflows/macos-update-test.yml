@@ -1,0 +1,66 @@
+name: macOS update test
+
+# Checks the launcher's macOS self-update on a real Mac: installs the published app, runs the exact update
+# script the launcher writes (taken from launcher/brthrhd/AutoUpdater.cpp) against the published disk image,
+# and checks the app was replaced, un-quarantined, still correctly signed, and starts.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Download the published disk image and feed
+        run: |
+          curl -fsSL -o update.dmg "https://github.com/${GITHUB_REPOSITORY}/raw/downloads/BRTHRHD-Client-macOS.dmg"
+          curl -fsSL -o latest.json "https://github.com/${GITHUB_REPOSITORY}/raw/downloads/latest.json"
+          want=$(python3 -c "import json;print(json.load(open('latest.json'))['downloads']['macos-update']['sha256'])")
+          got=$(shasum -a 256 update.dmg | cut -d' ' -f1)
+          echo "feed sha256 $want / file $got"; [ "$want" = "$got" ]
+
+      - name: Install an "old" copy of the app, as a user would
+        run: |
+          mkdir -p "$HOME/Applications" mnt
+          hdiutil attach -nobrowse -readonly -mountpoint mnt update.dmg
+          ls -la mnt
+          ditto "mnt/BRTHRHD Client.app" "$HOME/Applications/BRTHRHD Client.app"
+          hdiutil detach mnt
+          APP="$HOME/Applications/BRTHRHD Client.app"
+          echo old > "$APP/old-marker"
+          xattr -w com.apple.quarantine "0081;00000000;Safari;" "$APP"
+          defaults read "$APP/Contents/Info" CFBundleShortVersionString
+          defaults read "$APP/Contents/Info" CFBundleVersion
+
+      - name: Run the launcher's update script
+        run: |
+          APP="$HOME/Applications/BRTHRHD Client.app"
+          python3 - "$APP" "$PWD/update.dmg" > apply-update.sh <<'PY'
+          import ast, re, sys
+          src = open("launcher/brthrhd/AutoUpdater.cpp").read()
+          seg = src[src.index('f.write(QString("#!/bin/sh'):]
+          seg = seg[:seg.index(".arg(QString::number(QCoreApplication::applicationPid())")]
+          script = "".join(ast.literal_eval('"' + l + '"') for l in re.findall(r'"((?:[^"\\]|\\.)*)"', seg))
+          q = lambda s: "'" + s.replace("'", "'\\''") + "'"
+          sys.stdout.write(script.replace("%1", "999999").replace("%2", q(sys.argv[1])).replace("%3", q(sys.argv[2])))
+          PY
+          cat apply-update.sh
+          /bin/sh apply-update.sh
+          sleep 8
+
+      - name: Check the result
+        run: |
+          APP="$HOME/Applications/BRTHRHD Client.app"
+          ls "$HOME/Applications"
+          [ ! -e "$APP/old-marker" ] || { echo "app was not replaced"; exit 1; }
+          [ ! -e "$APP.old" ] || { echo "old copy left behind"; exit 1; }
+          if xattr -p com.apple.quarantine "$APP" 2>/dev/null; then echo "still quarantined"; exit 1; fi
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          defaults read "$APP/Contents/Info" CFBundleShortVersionString
+          pgrep -fl "BRTHRHD Client.app/Contents/MacOS/brthrhd" || { echo "the app didn't start"; exit 1; }
+          echo "update OK: replaced, un-quarantined, signature valid, app running"
+          pkill -f "BRTHRHD Client.app/Contents/MacOS/brthrhd" || true
