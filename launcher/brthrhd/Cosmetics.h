@@ -94,6 +94,11 @@ QString prepareInstance(MinecraftInstance* instance);
 /** Rewrites the mod's config in games that are running now (picks, "show others"). */
 void refreshRunningGames();
 /**
+ * Picks up changes made in game (the V Config page writes config/brthrhd-cosmetics-ingame.json): saves them as the
+ * launcher's settings and rewrites the running games' config. Returns true when something changed.
+ */
+bool collectInGameChanges();
+/**
  * Hands a friend's message to every running game that has the BRTHRHD Cosmetics mod, which shows it as a toast
  * (config/brthrhd-messages.json in the instance). Returns how many games got it.
  */

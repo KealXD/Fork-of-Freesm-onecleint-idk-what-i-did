@@ -62,6 +62,66 @@ public final class CosmeticsStore {
         return config.enabled && config.sprintSmear;
     }
 
+    // ---- for the in-game settings page (V Config)
+
+    public boolean showOthers() {
+        return config.showOthers;
+    }
+
+    public boolean sprintSmearSetting() {
+        return config.sprintSmear;
+    }
+
+    public boolean smearSurgeSetting() {
+        return config.smearSurge;
+    }
+
+    public boolean smearFastOnlySetting() {
+        return config.smearFastOnly;
+    }
+
+    /** Your picks as the launcher last gave them (or as changed in game since). */
+    public Selection selfPicks() {
+        return config.self;
+    }
+
+    /** Run after the launcher's config is re-read (so an open settings page can show the new values). */
+    public volatile Runnable onReload = () -> {};
+
+    /**
+     * A change made in game: takes effect straight away, and is handed to the launcher (which saves it, sends your
+     * picks to the party server so others see them, and writes the config back) through brthrhd-cosmetics-ingame.json.
+     */
+    public synchronized void applyInGame(Selection picks, boolean showOthers, boolean smear, boolean surge, boolean fastOnly) {
+        config.showOthers = showOthers;
+        config.sprintSmear = smear;
+        config.smearSurge = surge;
+        config.smearFastOnly = fastOnly;
+        config.self = picks.isEmpty() ? Selection.NONE : picks.withSmear(surge, fastOnly);
+        if (!showOthers) cache.clear();
+        JsonObject self = new JsonObject();
+        self.addProperty("cape", picks.cape());
+        self.addProperty("head", picks.head());
+        self.addProperty("back", picks.back());
+        self.addProperty("arms", picks.arms());
+        self.addProperty("legs", picks.legs());
+        JsonObject o = new JsonObject();
+        o.addProperty("at", System.currentTimeMillis());
+        o.add("self", self);
+        o.addProperty("show_others", showOthers);
+        o.addProperty("sprint_smear", smear);
+        o.addProperty("smear_style", surge ? "surge" : "classic");
+        o.addProperty("smear_fast_only", fastOnly);
+        try {
+            Path out = config.file().resolveSibling("brthrhd-cosmetics-ingame.json");
+            Path tmp = out.resolveSibling(out.getFileName() + ".tmp");
+            java.nio.file.Files.writeString(tmp, o.toString(), java.nio.charset.StandardCharsets.UTF_8);
+            java.nio.file.Files.move(tmp, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        } catch (Exception e) {
+            BrthrhdCosmeticsCommon.LOG.warn("BRTHRHD Cosmetics: couldn't save the change for the launcher: {}", e.toString());
+        }
+    }
+
     /** The local player, whose pick comes straight from the launcher's config (works offline too). */
     public void setSelf(UUID id) {
         selfId = id;
@@ -93,6 +153,11 @@ public final class CosmeticsStore {
                     if (config.reload()) {
                         cache.clear();
                         if (config.selfCapePng != null) capes.putLocal(config.self.cape(), config.selfCapePng);
+                        try {
+                            onReload.run();
+                        } catch (Throwable t) {
+                            BrthrhdCosmeticsCommon.LOG.debug("BRTHRHD Cosmetics: {}", t.toString());
+                        }
                     }
                     Status.writeIfDirty();
                 }

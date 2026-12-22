@@ -157,6 +157,8 @@ class PartyClient : public QObject {
     void notice(const QString& text, const QString& kind, const QJsonObject& data);
     void partyLaunchRequested(const PartyLaunchRequest& request);
     void hostedWorldChanged();
+    /** Cosmetics were changed in a running game (V Config) and are now the launcher's settings. */
+    void cosmeticsChangedInGame();
     /** New answers for memberCosmetics(). */
     void memberCosmeticsChanged();
     void commandFailed(const QString& message);
@@ -214,6 +216,7 @@ class PartyClient : public QObject {
     QTimer m_reconnectTimer;
     QTimer m_presenceTimer;
     QTimer m_pingTimer;
+    QTimer m_inGameCosmeticsTimer;
     PartySocket* m_socket = nullptr;
     QString m_expectLeave;  // the reason of a PartyLeft we caused ourselves ("left", "disbanded")
 

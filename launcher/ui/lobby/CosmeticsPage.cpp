@@ -19,6 +19,7 @@
 #include "CosmeticsPage.h"
 
 #include <QCheckBox>
+#include <QSignalBlocker>
 #include <QComboBox>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -162,6 +163,17 @@ CosmeticsPage::CosmeticsPage(PartyClient* party, QWidget* parent) : QWidget(pare
     };
     connect(smear, &QCheckBox::toggled, this, syncSmear);
     syncSmear();
+    if (m_party)
+        connect(m_party, &PartyClient::cosmeticsChangedInGame, this, [this, smear, style, fastOnly, syncSmear] {
+            auto settings = APPLICATION->settings();
+            const QSignalBlocker b1(smear), b2(style), b3(fastOnly), b4(m_showOthers);
+            smear->setChecked(settings->get("CosmeticsSprintSmear").toBool());
+            style->setCurrentIndex(qMax(0, style->findData(settings->get("CosmeticsSmearStyle").toString())));
+            fastOnly->setChecked(settings->get("CosmeticsSmearFastOnly").toBool());
+            syncSmear();
+            refresh();
+            emit selectionChanged();
+        });
     m_sync = LobbyUtils::label(QString(), "muted", this);
     m_sync->setWordWrap(true);
     m_sync->setFixedWidth(220);

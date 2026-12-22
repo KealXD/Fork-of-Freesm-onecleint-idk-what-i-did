@@ -337,6 +337,61 @@ void refreshRunningGames()
     }
 }
 
+bool collectInGameChanges()
+{
+    bool changed = false;
+    auto list = APPLICATION->instances();
+    for (int i = 0; i < list->count(); i++) {
+        auto mc = dynamic_cast<MinecraftInstance*>(list->at(i));
+        if (!mc || !mc->isRunning())
+            continue;
+        const QString path = FS::PathCombine(mc->gameRoot(), "config", "brthrhd-cosmetics-ingame.json");
+        QFile f(path);
+        if (!f.open(QIODevice::ReadOnly))
+            continue;
+        const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
+        f.close();
+        QFile::remove(path);
+        if (o.isEmpty())
+            continue;
+        auto settings = APPLICATION->settings();
+        const QJsonObject self = o.value("self").toObject();
+        Selection sel = current();
+        for (auto slot : kSlots) {
+            const QString key = slot == Slot::Cape ? "cape" : slot == Slot::Head ? "head" : slot == Slot::Back ? "back" : slot == Slot::Arms ? "arms" : "legs";
+            if (!self.contains(key))
+                continue;
+            const QString id = self.value(key).toString();
+            bool known = id.isEmpty() || (slot == Slot::Cape && isCustomCape(id) && customCapes().contains(id));
+            for (const auto& item : catalogue())
+                known = known || (item.slot == slot && item.id == id);
+            if (known)
+                sel[slot] = id;
+        }
+        if (!(sel == current())) {
+            setCurrent(sel);
+            changed = true;
+        }
+        auto setBool = [&](const char* key, const char* setting) {
+            if (o.contains(key) && settings->get(setting).toBool() != o.value(key).toBool()) {
+                settings->set(setting, o.value(key).toBool());
+                changed = true;
+            }
+        };
+        setBool("show_others", "CosmeticsShowOthers");
+        setBool("sprint_smear", "CosmeticsSprintSmear");
+        setBool("smear_fast_only", "CosmeticsSmearFastOnly");
+        const QString style = o.value("smear_style").toString();
+        if ((style == "classic" || style == "surge") && settings->get("CosmeticsSmearStyle").toString() != style) {
+            settings->set("CosmeticsSmearStyle", style);
+            changed = true;
+        }
+    }
+    if (changed)
+        refreshRunningGames();
+    return changed;
+}
+
 int deliverToGames(qint64 id, const QString& from, const QString& text)
 {
     int delivered = 0;

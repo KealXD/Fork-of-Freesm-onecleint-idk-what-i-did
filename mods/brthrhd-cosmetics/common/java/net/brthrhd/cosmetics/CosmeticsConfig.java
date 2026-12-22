@@ -35,6 +35,10 @@ final class CosmeticsConfig {
         this.file = file;
     }
 
+    Path file() {
+        return file;
+    }
+
     /** Returns true when the file changed since the last call. */
     synchronized boolean reload() {
         try {

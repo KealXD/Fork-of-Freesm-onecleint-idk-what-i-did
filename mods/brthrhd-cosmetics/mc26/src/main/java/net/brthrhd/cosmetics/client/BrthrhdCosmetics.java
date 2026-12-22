@@ -14,5 +14,13 @@ public final class BrthrhdCosmetics implements ClientModInitializer {
         FabricLoader loader = FabricLoader.getInstance();
         Status.versions(loader.getModContainer("minecraft").map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse(""),
                         loader.getModContainer(BrthrhdCosmeticsCommon.MOD_ID).map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse(""));
+        if (loader.isModLoaded("oneconfig")) {
+            try {
+                // its own class, so the mod still loads without V Config
+                Class.forName("net.brthrhd.cosmetics.vconfig.CosmeticsVConfig").getMethod("register").invoke(null);
+            } catch (Throwable t) {
+                BrthrhdCosmeticsCommon.LOG.warn("BRTHRHD Cosmetics: no V Config page ({})", t.toString());
+            }
+        }
     }
 }

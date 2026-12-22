@@ -72,6 +72,16 @@ PartyClient::PartyClient(QObject* parent) : QObject(parent)
             m_socket->sendText(QStringLiteral("ping"));
     });
 
+    // picks and settings changed in game (V Config's BRTHRHD Cosmetics page)
+    m_inGameCosmeticsTimer.setInterval(1500);
+    connect(&m_inGameCosmeticsTimer, &QTimer::timeout, this, [this] {
+        if (Cosmetics::collectInGameChanges()) {
+            pushCosmetics();
+            emit cosmeticsChangedInGame();
+        }
+    });
+    m_inGameCosmeticsTimer.start();
+
     connect(m_activity, &GameActivityMonitor::activityChanged, this, [this] { m_presenceTimer.start(); });
     connect(m_activity, &GameActivityMonitor::lanWorldOpened, this, &PartyClient::onLanWorldOpened);
     connect(m_activity, &GameActivityMonitor::lanWorldClosed, this, &PartyClient::onLanWorldClosed);

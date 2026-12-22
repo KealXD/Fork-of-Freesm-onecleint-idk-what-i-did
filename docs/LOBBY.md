@@ -144,6 +144,12 @@ art is original to BRTHRHD. The preview shows your own skin.
   limits afterimages to fast sprints (`"smear_fast_only"`: Speed II for you, a matching speed when others
   watch you). Both are the wearer's choice: they are sent with your picks (`"smear"`, `"smear_fast"`), so other
   players see your trail as you set it; turning afterimages off only hides them on your own screen.
+- **In game (V Config)**: with V Config installed, its Mods list has a **BRTHRHD Cosmetics** page (Right
+  Shift, or the V button in the pause menu) with the same choices: what you wear in each slot, showing
+  others' cosmetics, and the Sandevistan afterimage options. A change there applies at once; the mod hands
+  it to the launcher in `config/brthrhd-cosmetics-ingame.json`, which saves it as your launcher settings,
+  sends your picks to the server (so others see them) and updates the Cosmetics tab. Changes made in the
+  launcher show on the page too. Drawn capes can't be picked there (pick them in the launcher), but stay on.
 - **Draw a cape**: the "+ Draw a cape" tile opens a pixel editor for the cape's outside and inside
   (pencil, fill, colour picker, undo) with a live preview, or imports a picture. A full cape texture
   (twice as wide as tall, 64–512 px wide) is used as it is; any other picture becomes the outside. Drawn

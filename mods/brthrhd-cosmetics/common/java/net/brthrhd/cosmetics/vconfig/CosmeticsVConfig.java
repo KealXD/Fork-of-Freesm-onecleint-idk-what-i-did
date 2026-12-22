@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package net.brthrhd.cosmetics.vconfig;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.brthrhd.cosmetics.BrthrhdCosmeticsCommon;
+import net.brthrhd.cosmetics.Catalogue;
+import net.brthrhd.cosmetics.CosmeticsStore;
+import net.brthrhd.cosmetics.Selection;
+import org.polyfrost.oneconfig.api.config.v1.Config;
+import org.polyfrost.oneconfig.api.config.v1.Property;
+import org.polyfrost.oneconfig.api.config.v1.Tree;
+import org.polyfrost.oneconfig.api.config.v1.annotations.Dropdown;
+import org.polyfrost.oneconfig.api.config.v1.annotations.Switch;
+
+/**
+ * The "BRTHRHD Cosmetics" page in V Config. Only loaded when V Config (or OneConfig) is installed.
+ * The values mirror the launcher's: a change here takes effect at once and is handed back to the launcher, which keeps
+ * it, shows it in its Cosmetics tab and sends your picks to the server so other players see them.
+ */
+@SuppressWarnings("unused")
+public final class CosmeticsVConfig extends Config {
+    private static final String[] SLOTS = Catalogue.SLOTS;
+
+    @Dropdown(title = "Cape", subcategory = "Wearing", options = { "None" })
+    public static int cape = 0;
+    @Dropdown(title = "Head", subcategory = "Wearing", options = { "None" })
+    public static int head = 0;
+    @Dropdown(title = "Back", description = "Wings also take the place of your elytra.", subcategory = "Wearing", options = { "None" })
+    public static int back = 0;
+    @Dropdown(title = "Arms", subcategory = "Wearing", options = { "None" })
+    public static int arms = 0;
+    @Dropdown(title = "Legs", subcategory = "Wearing", options = { "None" })
+    public static int legs = 0;
+
+    @Switch(title = "Show other players' cosmetics", subcategory = "Display")
+    public static boolean showOthers = true;
+
+    @Switch(title = "Sandevistan afterimages when sprinting", subcategory = "Sandevistan")
+    public static boolean sprintSmear = true;
+    @Dropdown(title = "Afterimage style", description = "Classic: short trail. Surge: long, bright trail.", subcategory = "Sandevistan",
+              options = { "Classic", "Surge" })
+    public static int smearStyle = 0;
+    @Switch(title = "Only when sprinting fast (Speed II)", subcategory = "Sandevistan")
+    public static boolean smearFastOnly = false;
+
+    private static final List<List<Catalogue.Item>> ITEMS = new ArrayList<>();
+    /** Set while values are copied in from the launcher, so that isn't taken as a change made here. */
+    private static volatile boolean syncing;
+
+    public CosmeticsVConfig() {
+        super("brthrhd-cosmetics-vconfig.json", "BRTHRHD Cosmetics", Category.VISUALS);
+    }
+
+    /** Called by the mod when V Config is present. */
+    public static void register() {
+        for (String slot : SLOTS) ITEMS.add(Catalogue.items(slot));
+        new CosmeticsVConfig();
+    }
+
+    @Override
+    protected void initialize(boolean byConfigManager) {
+        super.initialize(byConfigManager);
+        for (String option : new String[] { "cape", "head", "back", "arms", "legs", "showOthers", "sprintSmear", "smearStyle", "smearFastOnly" })
+            addCallback(option, this::changed);
+        addDependency("smearStyle", "sprintSmear");
+        addDependency("smearFastOnly", "sprintSmear");
+        CosmeticsStore store = BrthrhdCosmeticsCommon.store();
+        if (store != null) store.onReload = this::pull;
+    }
+
+    @Override
+    protected void onInitialized(Tree tree) {
+        super.onInitialized(tree);
+        for (int i = 0; i < SLOTS.length; i++) {
+            List<String> names = new ArrayList<>();
+            names.add("None");
+            for (Catalogue.Item item : ITEMS.get(i)) names.add(item.name());
+            Property<?> p = getProperty(SLOTS[i]);
+            if (p != null) p.addMetadata("options", names);
+        }
+        pull();
+    }
+
+    /** Copy the current settings in (at start and whenever the launcher changes them). */
+    private void pull() {
+        CosmeticsStore store = BrthrhdCosmeticsCommon.store();
+        if (store == null || getTree() == null) return;
+        syncing = true;
+        try {
+            Selection s = store.selfPicks();
+            String[] ids = { s.cape(), s.head(), s.back(), s.arms(), s.legs() };
+            for (int i = 0; i < SLOTS.length; i++) quiet(SLOTS[i], index(i, ids[i]));
+            quiet("showOthers", store.showOthers());
+            quiet("sprintSmear", store.sprintSmearSetting());
+            quiet("smearStyle", store.smearSurgeSetting() ? 1 : 0);
+            quiet("smearFastOnly", store.smearFastOnlySetting());
+        } catch (Throwable t) {
+            BrthrhdCosmeticsCommon.LOG.debug("BRTHRHD Cosmetics: V Config sync: {}", t.toString());
+        } finally {
+            syncing = false;
+        }
+    }
+
+    private void quiet(String option, Object value) {
+        Property<?> p = getProperty(option);
+        if (p != null) p.setAsSilently(value);
+    }
+
+    private static int index(int slot, String id) {
+        if (id == null || id.isEmpty()) return 0;
+        List<Catalogue.Item> items = ITEMS.get(slot);
+        for (int i = 0; i < items.size(); i++)
+            if (items.get(i).id().equals(id)) return i + 1;
+        return 0; // a custom cape or something this mod doesn't list: shown as None, left alone unless changed
+    }
+
+    private static String id(int slot, int index, String current) {
+        if (index <= 0) return "";
+        List<Catalogue.Item> items = ITEMS.get(slot);
+        return index - 1 < items.size() ? items.get(index - 1).id() : current;
+    }
+
+    private void changed() {
+        if (syncing) return;
+        CosmeticsStore store = BrthrhdCosmeticsCommon.store();
+        if (store == null) return;
+        Selection now = store.selfPicks();
+        String[] cur = { now.cape(), now.head(), now.back(), now.arms(), now.legs() };
+        int[] picked = { cape, head, back, arms, legs };
+        String[] ids = new String[SLOTS.length];
+        for (int i = 0; i < SLOTS.length; i++)
+            // keep an unlisted pick (your own drawn cape) while its row still reads None
+            ids[i] = picked[i] == 0 && index(i, cur[i]) == 0 ? cur[i] : id(i, picked[i], cur[i]);
+        store.applyInGame(new Selection(ids[0], ids[1], ids[2], ids[3], ids[4]), showOthers, sprintSmear, smearStyle == 1, smearFastOnly);
+    }
+}
