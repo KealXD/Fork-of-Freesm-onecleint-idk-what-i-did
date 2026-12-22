@@ -8,7 +8,7 @@
 #                   cmake -DLauncher_BRTHRHD_BUILD=<build-number> ...
 #   <notes.txt>     one improvement per line; shown to players in the update dialog
 #   <artifacts-dir> holds any of: BRTHRHD-Client-Windows-Setup.exe, BRTHRHD-Client-Windows-Portable.zip,
-#                   BRTHRHD-Client.flatpak, BRTHRHD-Client-macOS.dmg, BRTHRHD-Client-macOS.zip
+#                   BRTHRHD-Client.flatpak, BRTHRHD-Client-macOS.dmg
 #                   (only the ones present are offered; packaging/fetch-macos.sh fetches the macOS ones from CI)
 set -euo pipefail
 BUILD="$1"; NOTES="$(readlink -f "$2")"; ART="$(readlink -f "$3")"
@@ -22,14 +22,15 @@ cd "$WORK"; git init -q -b downloads
 declare -A KIND=( [BRTHRHD-Client-Windows-Setup.exe]=windows-installer
                   [BRTHRHD-Client-Windows-Portable.zip]=windows-portable
                   [BRTHRHD-Client.flatpak]=linux-flatpak
-                  [BRTHRHD-Client-macOS.dmg]=macos-dmg
-                  [BRTHRHD-Client-macOS.zip]=macos )
+                  [BRTHRHD-Client-macOS.dmg]=macos-dmg )
 DOWNLOADS=""
 for f in "${!KIND[@]}"; do
     [ -f "$ART/$f" ] || continue
     cp "$ART/$f" .
     sum="$(sha256sum "$f" | cut -d' ' -f1)"
     DOWNLOADS+="$(printf '"%s": {"url": "%s/%s", "sha256": "%s"},' "${KIND[$f]}" "$RAW" "$f" "$sum")"
+    # the macOS launcher updates itself from the disk image (GitHub keeps files under 100 MB; the zip is bigger)
+    [ "$f" != BRTHRHD-Client-macOS.dmg ] || DOWNLOADS+="$(printf '"macos-update": {"url": "%s/%s", "sha256": "%s"},' "$RAW" "$f" "$sum")"
 done
 [ -n "$DOWNLOADS" ] || { echo "no artifacts found in $ART" >&2; exit 1; }
 python3 - "$BUILD" "$NOTES" "{${DOWNLOADS%,}}" "$WEB/tree/downloads" "$VERSION" > latest.json <<'PY'

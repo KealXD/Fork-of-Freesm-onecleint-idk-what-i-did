@@ -210,8 +210,8 @@ set(Launcher_DISCORD_CLIENT_ID "1378362128125263882" CACHE STRING "Discord appli
 set(Launcher_PARTY_SERVER_URL "https://brthrhd-party.brthrhd-party-server.workers.dev" CACHE STRING "Default party server URL for the lobby party features (empty = user configures it)")
 
 # BRTHRHD Client auto-updates: every published build gets a higher number (see packaging/release.sh)
-set(Launcher_BRTHRHD_VERSION "alpha1.10.6.0" CACHE STRING "BRTHRHD Client version shown to players: <stage><major>.<minor>.<medium>.<patch>")
-set(Launcher_BRTHRHD_BUILD "55" CACHE STRING "BRTHRHD Client build number, compared with the update feed")
+set(Launcher_BRTHRHD_VERSION "alpha1.10.6.1" CACHE STRING "BRTHRHD Client version shown to players: <stage><major>.<minor>.<medium>.<patch>")
+set(Launcher_BRTHRHD_BUILD "56" CACHE STRING "BRTHRHD Client build number, compared with the update feed")
 set(Launcher_BRTHRHD_UPDATE_URL "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/raw/downloads/latest.json" CACHE STRING "BRTHRHD Client update feed (empty = no update checks)")
 
 # Bug tracker URL
@@ -391,9 +391,11 @@ if(UNIX AND APPLE)
     set(MACOSX_BUNDLE_BUNDLE_NAME "${Launcher_DisplayName}")
     set(MACOSX_BUNDLE_INFO_STRING "${Launcher_DisplayName}: A custom launcher for Minecraft that allows you to easily manage multiple installations of Minecraft at once.")
     set(MACOSX_BUNDLE_GUI_IDENTIFIER "${Launcher_AppID}")
-    set(MACOSX_BUNDLE_BUNDLE_VERSION "${Launcher_VERSION_NAME}")
-    set(MACOSX_BUNDLE_SHORT_VERSION_STRING "${Launcher_VERSION_NAME}")
-    set(MACOSX_BUNDLE_LONG_VERSION_STRING "${Launcher_VERSION_NAME}")
+    # Finder's "Version" shows the BRTHRHD version ("alpha1.10.6.0" -> 1.10.6.0); the build number is the bundle version
+    string(REGEX REPLACE "^[^0-9]*" "" BRTHRHD_MAC_VERSION "${Launcher_BRTHRHD_VERSION}")
+    set(MACOSX_BUNDLE_BUNDLE_VERSION "${Launcher_BRTHRHD_BUILD}")
+    set(MACOSX_BUNDLE_SHORT_VERSION_STRING "${BRTHRHD_MAC_VERSION}")
+    set(MACOSX_BUNDLE_LONG_VERSION_STRING "${Launcher_BRTHRHD_VERSION}")
     set(MACOSX_BUNDLE_ICON_FILE ${Launcher_Name}.icns)
     set(MACOSX_BUNDLE_COPYRIGHT "${Launcher_Copyright_Mac}")
     set(MACOSX_SPARKLE_UPDATE_PUBLIC_KEY "v55ZWWD6QlPoXGV6VLzOTZxZUggWeE51X8cRQyQh6vA=" CACHE STRING "Public key for Sparkle update feed")

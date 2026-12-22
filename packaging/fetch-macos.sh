@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fetches the macOS build of a commit from GitHub Actions (the "Build" workflow builds it on a Mac on every
-# push to main) into <artifacts-dir> as BRTHRHD-Client-macOS.dmg and BRTHRHD-Client-macOS.zip.
+# push to main) into <artifacts-dir> as BRTHRHD-Client-macOS.dmg.
 #
 #   usage: packaging/fetch-macos.sh <commit> <artifacts-dir> [timeout-minutes]
 #
@@ -24,8 +24,8 @@ while :; do
     sleep 30
 done
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-gh run download "$run" -R "$REPO" -p "BRTHRHD-Client-macOS-*" -D "$TMP"
-dmg="$(find "$TMP" -name 'BRTHRHD-Client-macOS.dmg' | head -1)"; zip="$(find "$TMP" -name 'BRTHRHD-Client-macOS.zip' | head -1)"
-[ -n "$dmg" ] && [ -n "$zip" ] || { echo "the run has no macOS dmg/zip" >&2; exit 1; }
-cp "$dmg" "$zip" "$OUT/"
+gh run download "$run" -R "$REPO" -p "BRTHRHD-Client-macOS-*.dmg" -D "$TMP"
+dmg="$(find "$TMP" -name 'BRTHRHD-Client-macOS.dmg' | head -1)"
+[ -n "$dmg" ] || { echo "the run has no macOS disk image" >&2; exit 1; }
+cp "$dmg" "$OUT/"
 echo "Fetched the macOS build of $SHA into $OUT"

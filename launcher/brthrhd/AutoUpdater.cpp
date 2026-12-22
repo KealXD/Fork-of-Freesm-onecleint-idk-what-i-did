@@ -92,7 +92,8 @@ QString AutoUpdater::packageKind()
     return DesktopServices::isFlatpak() ? "linux-flatpak" : QString();
 #elif defined(Q_OS_MACOS)
     // only a real app bundle can replace itself
-    return QCoreApplication::applicationDirPath().endsWith(".app/Contents/MacOS") ? "macos" : QString();
+    // the disk image (GitHub doesn't take a zip of the app: it's over 100 MB); only a real app bundle replaces itself
+    return QCoreApplication::applicationDirPath().endsWith(".app/Contents/MacOS") ? "macos-update" : QString();
 #else
     return {};
 #endif
@@ -390,8 +391,8 @@ void AutoUpdater::install(const QString& file, const UpdateInfo& info)
     if (kind == "linux-flatpak")
         started = installFlatpak(file);
 #elif defined(Q_OS_MACOS)
-    if (kind == "macos") {
-        // once we have exited: unpack the new app next to this one, swap them, clear the download
+    if (kind == "macos-update") {
+        // once we have exited: copy the new app off the disk image, swap it in, clear the download
         // quarantine (so Gatekeeper doesn't block the update again) and open the new version
         QDir bundle(QCoreApplication::applicationDirPath());
         bundle.cdUp();
@@ -403,8 +404,13 @@ void AutoUpdater::install(const QString& file, const UpdateInfo& info)
         if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
             f.write(QString("#!/bin/sh\n"
                             "while kill -0 %1 2>/dev/null; do sleep 1; done\n"
-                            "APP=%2; ZIP=%3; TMP=\"$(mktemp -d)\"\n"
-                            "if ditto -x -k \"$ZIP\" \"$TMP\" && NEW=\"$(ls -d \"$TMP\"/*.app | head -1)\" && [ -n \"$NEW\" ]; then\n"
+                            "APP=%2; DMG=%3; TMP=\"$(mktemp -d)\"; MNT=\"$TMP/mnt\"; mkdir -p \"$MNT\"\n"
+                            "if hdiutil attach -nobrowse -readonly -noautoopen -mountpoint \"$MNT\" \"$DMG\" >/dev/null; then\n"
+                            "  SRC=\"$(ls -d \"$MNT\"/*.app | head -1)\"\n"
+                            "  [ -n \"$SRC\" ] && ditto \"$SRC\" \"$TMP/new.app\" && NEW=\"$TMP/new.app\"\n"
+                            "  hdiutil detach \"$MNT\" -force >/dev/null 2>&1\n"
+                            "fi\n"
+                            "if [ -n \"$NEW\" ]; then\n"
                             "  xattr -dr com.apple.quarantine \"$NEW\" 2>/dev/null\n"
                             "  rm -rf \"$APP.old\"\n"
                             "  if mv \"$APP\" \"$APP.old\"; then\n"
@@ -417,7 +423,7 @@ void AutoUpdater::install(const QString& file, const UpdateInfo& info)
                         .toUtf8());
             f.close();
             f.setPermissions(f.permissions() | QFileDevice::ExeOwner);
-            // only when we may replace the app (e.g. not on a read-only disk image); otherwise the zip is shown
+            // only when we may replace the app (e.g. not on a read-only disk image); otherwise the download is shown
             if (QFileInfo(QFileInfo(app).absolutePath()).isWritable())
                 started = QProcess::startDetached("/bin/sh", { script });
         }
