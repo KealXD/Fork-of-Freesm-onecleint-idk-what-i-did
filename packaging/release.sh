@@ -8,7 +8,8 @@
 #                   cmake -DLauncher_BRTHRHD_BUILD=<build-number> ...
 #   <notes.txt>     one improvement per line; shown to players in the update dialog
 #   <artifacts-dir> holds any of: BRTHRHD-Client-Windows-Setup.exe, BRTHRHD-Client-Windows-Portable.zip,
-#                   BRTHRHD-Client.flatpak (only the ones present are offered)
+#                   BRTHRHD-Client.flatpak, BRTHRHD-Client-macOS.dmg, BRTHRHD-Client-macOS.zip
+#                   (only the ones present are offered; packaging/fetch-macos.sh fetches the macOS ones from CI)
 set -euo pipefail
 BUILD="$1"; NOTES="$(readlink -f "$2")"; ART="$(readlink -f "$3")"
 VERSION="$(sed -n 's/^set(Launcher_BRTHRHD_VERSION "\([^"]*\)".*/\1/p' "$(dirname "$(readlink -f "$0")")/../CMakeLists.txt")"
@@ -20,7 +21,9 @@ WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 cd "$WORK"; git init -q -b downloads
 declare -A KIND=( [BRTHRHD-Client-Windows-Setup.exe]=windows-installer
                   [BRTHRHD-Client-Windows-Portable.zip]=windows-portable
-                  [BRTHRHD-Client.flatpak]=linux-flatpak )
+                  [BRTHRHD-Client.flatpak]=linux-flatpak
+                  [BRTHRHD-Client-macOS.dmg]=macos-dmg
+                  [BRTHRHD-Client-macOS.zip]=macos )
 DOWNLOADS=""
 for f in "${!KIND[@]}"; do
     [ -f "$ART/$f" ] || continue

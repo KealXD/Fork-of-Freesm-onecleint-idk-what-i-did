@@ -90,6 +90,9 @@ QString AutoUpdater::packageKind()
     return APPLICATION->isPortable() ? "windows-portable" : "windows-installer";
 #elif defined(Q_OS_LINUX)
     return DesktopServices::isFlatpak() ? "linux-flatpak" : QString();
+#elif defined(Q_OS_MACOS)
+    // only a real app bundle can replace itself
+    return QCoreApplication::applicationDirPath().endsWith(".app/Contents/MacOS") ? "macos" : QString();
 #else
     return {};
 #endif
@@ -386,6 +389,39 @@ void AutoUpdater::install(const QString& file, const UpdateInfo& info)
 #elif defined(Q_OS_LINUX)
     if (kind == "linux-flatpak")
         started = installFlatpak(file);
+#elif defined(Q_OS_MACOS)
+    if (kind == "macos") {
+        // once we have exited: unpack the new app next to this one, swap them, clear the download
+        // quarantine (so Gatekeeper doesn't block the update again) and open the new version
+        QDir bundle(QCoreApplication::applicationDirPath());
+        bundle.cdUp();
+        bundle.cdUp();
+        const auto app = bundle.absolutePath();
+        auto q = [](QString s) { return "'" + s.replace("'", "'\\''") + "'"; };
+        const auto script = QDir(updatesDir()).filePath("apply-update.sh");
+        QFile f(script);
+        if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            f.write(QString("#!/bin/sh\n"
+                            "while kill -0 %1 2>/dev/null; do sleep 1; done\n"
+                            "APP=%2; ZIP=%3; TMP=\"$(mktemp -d)\"\n"
+                            "if ditto -x -k \"$ZIP\" \"$TMP\" && NEW=\"$(ls -d \"$TMP\"/*.app | head -1)\" && [ -n \"$NEW\" ]; then\n"
+                            "  xattr -dr com.apple.quarantine \"$NEW\" 2>/dev/null\n"
+                            "  rm -rf \"$APP.old\"\n"
+                            "  if mv \"$APP\" \"$APP.old\"; then\n"
+                            "    if mv \"$NEW\" \"$APP\"; then rm -rf \"$APP.old\"; else mv \"$APP.old\" \"$APP\"; fi\n"
+                            "  fi\n"
+                            "fi\n"
+                            "rm -rf \"$TMP\"\n"
+                            "open \"$APP\"\n")
+                        .arg(QString::number(QCoreApplication::applicationPid()), q(app), q(file))
+                        .toUtf8());
+            f.close();
+            f.setPermissions(f.permissions() | QFileDevice::ExeOwner);
+            // only when we may replace the app (e.g. not on a read-only disk image); otherwise the zip is shown
+            if (QFileInfo(QFileInfo(app).absolutePath()).isWritable())
+                started = QProcess::startDetached("/bin/sh", { script });
+        }
+    }
 #endif
 
     if (m_progress)

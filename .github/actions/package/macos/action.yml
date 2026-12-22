@@ -1,5 +1,5 @@
 name: Package for macOS
-description: Create a macOS package for Freesm Launcher
+description: Create a macOS package (app, zip and disk image) for BRTHRHD Client
 
 inputs:
   version:
@@ -62,7 +62,11 @@ runs:
         cmake --install ${{ env.BUILD_DIR }} --config ${{ inputs.build-type }}
 
         cd ${{ env.INSTALL_DIR }}
-        chmod +x "FreesmLauncher.app/Contents/MacOS/freesmlauncher"
+        # whatever cmake named the bundle, ship it as "BRTHRHD Client.app"
+        APP="$(ls -d *.app | head -1)"
+        [ "$APP" = "BRTHRHD Client.app" ] || mv "$APP" "BRTHRHD Client.app"
+        APP="BRTHRHD Client.app"
+        chmod +x "$APP/Contents/MacOS/"*
 
         if [ -n '${{ inputs.apple-codesign-id }}' ]; then
           APPLE_CODESIGN_ID='${{ inputs.apple-codesign-id }}'
@@ -72,8 +76,9 @@ runs:
           ENTITLEMENTS_FILE='../program_info/AdhocSignedApp.entitlements'
         fi
 
-        sudo codesign --sign "$APPLE_CODESIGN_ID" --deep --force --entitlements "$ENTITLEMENTS_FILE" --options runtime "FreesmLauncher.app/Contents/MacOS/freesmlauncher"
-        mv "FreesmLauncher.app" "Freesm Launcher.app"
+        # sign everything inside first (frameworks, plugins, helpers), then the bundle itself
+        sudo codesign --sign "$APPLE_CODESIGN_ID" --deep --force --entitlements "$ENTITLEMENTS_FILE" --options runtime "$APP"
+        codesign --verify --deep --strict --verbose=2 "$APP"
 
     - name: Notarize
       shell: bash
@@ -83,18 +88,19 @@ runs:
         cd ${{ env.INSTALL_DIR }}
 
         if [ -n '${{ inputs.apple-notarize-password }}' ]; then
-          ditto -c -k --sequesterRsrc --keepParent "Freesm Launcher.app" ../FreesmLauncher.zip
-          xcrun notarytool submit ../FreesmLauncher.zip \
+          ditto -c -k --sequesterRsrc --keepParent "BRTHRHD Client.app" ../BRTHRHD-Client-macOS.zip
+          xcrun notarytool submit ../BRTHRHD-Client-macOS.zip \
             --wait --progress \
             --apple-id '${{ inputs.apple-notarize-apple-id }}' \
             --team-id '${{ inputs.apple-notarize-team-id }}' \
             --password '${{ inputs.apple-notarize-password }}'
 
-          xcrun stapler staple "Freesm Launcher.app"
+          xcrun stapler staple "BRTHRHD Client.app"
         else
           echo ":warning: Skipping notarization as credentials are not present." >> $GITHUB_STEP_SUMMARY
         fi
-        ditto -c -k --sequesterRsrc --keepParent "Freesm Launcher.app" ../FreesmLauncher.zip
+        # the zip is what the launcher's own updater downloads
+        ditto -c -k --sequesterRsrc --keepParent "BRTHRHD Client.app" ../BRTHRHD-Client-macOS.zip
 
     - name: Create DMG
       shell: bash
@@ -104,23 +110,28 @@ runs:
         cd ${{ env.INSTALL_DIR }}
 
         mkdir -p src
-        cp -R "Freesm Launcher.app" src/
+        cp -R "BRTHRHD Client.app" src/
+        ln -s /Applications src/Applications
+        cp ../packaging/macos/README-first.txt "src/Read me first.txt"
 
-        ln -s /Applications src/
-
-        hdiutil create \
-            -volname "Freesm Launcher ${{ inputs.version }}" \
-            -srcfolder src \
-            -ov -format ULMO \
-            "../FreesmLauncher.dmg"
+        hdiutil create -volname "BRTHRHD Client" -srcfolder src -ov -format UDRW -fs HFS+ rw.dmg
+        # lay the window out: app on the left, Applications on the right
+        DEV=$(hdiutil attach -readwrite -noverify -noautoopen rw.dmg | awk '/Apple_HFS/ {print $1}')
+        sleep 2
+        # Finder can hang on headless runners: give it a minute at most
+        perl -e 'alarm 60; exec @ARGV' osascript ../packaging/macos/dmg-layout.applescript "BRTHRHD Client" || echo "window layout skipped"
+        sync
+        hdiutil detach "$DEV" -force || true
+        hdiutil convert rw.dmg -format ULMO -o ../BRTHRHD-Client-macOS.dmg -ov
+        rm -f rw.dmg
 
     - name: Make Sparkle signature
       shell: bash
       run: |
         if [ '${{ inputs.sparkle-ed25519-key }}' != '' ]; then
           echo '${{ inputs.sparkle-ed25519-key }}' > ed25519-priv.pem
-          signature_zip=$(/opt/homebrew/opt/openssl@3/bin/openssl pkeyutl -sign -rawin -in ${{ github.workspace }}/FreesmLauncher.zip -inkey ed25519-priv.pem | openssl base64 | tr -d \\n)
-          signature_dmg=$(/opt/homebrew/opt/openssl@3/bin/openssl pkeyutl -sign -rawin -in ${{ github.workspace }}/FreesmLauncher.dmg -inkey ed25519-priv.pem | openssl base64 | tr -d \\n) 
+          signature_zip=$(/opt/homebrew/opt/openssl@3/bin/openssl pkeyutl -sign -rawin -in ${{ github.workspace }}/BRTHRHD-Client-macOS.zip -inkey ed25519-priv.pem | openssl base64 | tr -d \\n)
+          signature_dmg=$(/opt/homebrew/opt/openssl@3/bin/openssl pkeyutl -sign -rawin -in ${{ github.workspace }}/BRTHRHD-Client-macOS.dmg -inkey ed25519-priv.pem | openssl base64 | tr -d \\n) 
           rm ed25519-priv.pem
           cat >> $GITHUB_STEP_SUMMARY << EOF
         ### Artifact Information :information_source:
@@ -138,10 +149,10 @@ runs:
       uses: actions/upload-artifact@v7
       with:
         name: BRTHRHD-Client-${{ inputs.artifact-name }}-${{ inputs.version }}-${{ inputs.build-type }}
-        path: FreesmLauncher.zip
+        path: BRTHRHD-Client-macOS.zip
 
     - name: Upload disk image
       uses: actions/upload-artifact@v7
       with:
         name: BRTHRHD-Client-${{ inputs.artifact-name }}-${{ inputs.version }}-${{ inputs.build-type }}.dmg
-        path: FreesmLauncher.dmg
+        path: BRTHRHD-Client-macOS.dmg

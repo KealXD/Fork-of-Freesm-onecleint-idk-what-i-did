@@ -425,7 +425,8 @@ if(UNIX AND APPLE)
             set(XCODE_VERSION 0.0)
         endif()
 
-        if(XCODE_VERSION VERSION_GREATER_EQUAL 26.0)
+        # BRTHRHD Client ships its icon as the .icns above; a Liquid Glass .icon is only compiled when one exists
+        if(XCODE_VERSION VERSION_GREATER_EQUAL 26.0 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${Launcher_Branding_MAC_ICON}")
             set(ASSETS_OUT_DIR "${CMAKE_BINARY_DIR}/program_info")
             set(GENERATED_ASSETS_CAR "${ASSETS_OUT_DIR}/Assets.car")
             set(ICON_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/${Launcher_Branding_MAC_ICON}")
@@ -447,7 +448,7 @@ if(UNIX AND APPLE)
             add_custom_target(compile_assets ALL DEPENDS "${GENERATED_ASSETS_CAR}")
             install(FILES "${GENERATED_ASSETS_CAR}" DESTINATION "${RESOURCES_DEST_DIR}")
         else()
-            message(WARNING "Xcode ${XCODE_VERSION} is too old. Minimum required version is 26.0. Not compiling liquid glass icons.")
+            message(STATUS "No Liquid Glass icon compiled (Xcode ${XCODE_VERSION}, ${Launcher_Branding_MAC_ICON}); the .icns is used.")
         endif()
 
     else()
