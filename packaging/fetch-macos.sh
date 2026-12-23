@@ -4,7 +4,7 @@
 #
 #   usage: packaging/fetch-macos.sh <commit> <artifacts-dir> [timeout-minutes]
 #
-# Waits for the run to finish (default 60 minutes). Exits non-zero, leaving nothing behind, when the macOS
+# Waits for the run to finish (default 60 minutes), running a cancelled macOS job again once. Exits non-zero, leaving nothing behind, when the macOS
 # build failed or didn't finish in time, so a release can go out without it.
 set -euo pipefail
 SHA="$(git rev-parse "$1")"; OUT="$(mkdir -p "$2" && readlink -f "$2")"; LIMIT="${3:-60}"
@@ -17,6 +17,15 @@ while :; do
         job="$(gh run view "$run" -R "$REPO" --json jobs --jq '.jobs[] | select(.name == "Build (macOS)") | .status + " " + (.conclusion // "")')"
         case "$job" in
             "completed success") break ;;
+            "completed cancelled")
+                # usually GitHub had no Mac free ("not acquired by Runner"): once the run is over, run it again once
+                if [ -z "${retried:-}" ] && [ "$(gh api "repos/$REPO/actions/runs/$run" --jq .status)" = completed ]; then
+                    echo "macOS build of $SHA was cancelled; running it again" >&2
+                    gh api -X POST "repos/$REPO/actions/runs/$run/rerun-failed-jobs" >/dev/null && retried=1
+                    sleep 60
+                elif [ -n "${retried:-}" ]; then
+                    echo "macOS build of $SHA was cancelled again" >&2; exit 1
+                fi ;;
             completed*) echo "macOS build of $SHA ended: ${job#completed }" >&2; exit 1 ;;
         esac
     fi
