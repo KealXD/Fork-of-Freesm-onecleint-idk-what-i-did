@@ -44,7 +44,8 @@ public final class CosmeticsVConfig extends Config {
     @Switch(title = "Only when sprinting fast (Speed II)", subcategory = "Sandevistan")
     public static boolean smearFastOnly = false;
 
-    private static final List<List<Catalogue.Item>> ITEMS = new ArrayList<>();
+    // read on the render thread, refreshed on the store thread when the launcher changes your capes
+    private static final List<List<Catalogue.Item>> ITEMS = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Set while values are copied in from the launcher, so that isn't taken as a change made here. */
     private static volatile boolean syncing;
 
@@ -72,6 +73,14 @@ public final class CosmeticsVConfig extends Config {
     @Override
     protected void onInitialized(Tree tree) {
         super.onInitialized(tree);
+        pull();
+    }
+
+    /** The choices per slot: the catalogue, and for capes also your own drawn and imported ones. */
+    private void refreshOptions(CosmeticsStore store) {
+        List<Catalogue.Item> capes = new ArrayList<>(Catalogue.items("cape"));
+        capes.addAll(store.customCapes());
+        ITEMS.set(0, capes);
         for (int i = 0; i < SLOTS.length; i++) {
             List<String> names = new ArrayList<>();
             names.add("None");
@@ -79,7 +88,6 @@ public final class CosmeticsVConfig extends Config {
             Property<?> p = getProperty(SLOTS[i]);
             if (p != null) p.addMetadata("options", names);
         }
-        pull();
     }
 
     /** Copy the current settings in (at start and whenever the launcher changes them). */
@@ -88,6 +96,7 @@ public final class CosmeticsVConfig extends Config {
         if (store == null || getTree() == null) return;
         syncing = true;
         try {
+            refreshOptions(store);
             Selection s = store.selfPicks();
             String[] ids = { s.cape(), s.head(), s.back(), s.arms(), s.legs() };
             for (int i = 0; i < SLOTS.length; i++) quiet(SLOTS[i], index(i, ids[i]));
@@ -112,7 +121,7 @@ public final class CosmeticsVConfig extends Config {
         List<Catalogue.Item> items = ITEMS.get(slot);
         for (int i = 0; i < items.size(); i++)
             if (items.get(i).id().equals(id)) return i + 1;
-        return 0; // a custom cape or something this mod doesn't list: shown as None, left alone unless changed
+        return 0; // something this mod doesn't list (e.g. a cape deleted in the launcher): shown as None, left alone unless changed
     }
 
     private static String id(int slot, int index, String current) {
@@ -130,7 +139,7 @@ public final class CosmeticsVConfig extends Config {
         int[] picked = { cape, head, back, arms, legs };
         String[] ids = new String[SLOTS.length];
         for (int i = 0; i < SLOTS.length; i++)
-            // keep an unlisted pick (your own drawn cape) while its row still reads None
+            // keep an unlisted pick while its row still reads None
             ids[i] = picked[i] == 0 && index(i, cur[i]) == 0 ? cur[i] : id(i, picked[i], cur[i]);
         store.applyInGame(new Selection(ids[0], ids[1], ids[2], ids[3], ids[4]), showOthers, sprintSmear, smearStyle == 1, smearFastOnly);
     }

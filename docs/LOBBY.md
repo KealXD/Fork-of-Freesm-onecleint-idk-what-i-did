@@ -149,7 +149,8 @@ art is original to BRTHRHD. The preview shows your own skin.
   others' cosmetics, and the Sandevistan afterimage options. A change there applies at once; the mod hands
   it to the launcher in `config/brthrhd-cosmetics-ingame.json`, which saves it as your launcher settings,
   sends your picks to the server (so others see them) and updates the Cosmetics tab. Changes made in the
-  launcher show on the page too. Drawn capes can't be picked there (pick them in the launcher), but stay on.
+  launcher show on the page too. Your drawn and imported capes are in the Cape list as "Your cape 1", "Your
+  cape 2" and so on, as in the launcher (the launcher lists them in `"custom_capes"`).
 - **Draw a cape**: the "+ Draw a cape" tile opens a pixel editor for the cape's outside and inside
   (pencil, fill, colour picker, undo) with a live preview, or imports a picture. A full cape texture
   (twice as wide as tall, 64–512 px wide) is used as it is; any other picture becomes the outside. Drawn

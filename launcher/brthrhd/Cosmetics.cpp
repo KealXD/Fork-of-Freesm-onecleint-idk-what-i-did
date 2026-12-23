@@ -318,6 +318,12 @@ static void writeConfig(MinecraftInstance* instance)
     };
     if (isCustomCape(current().cape))
         config.insert("self_cape_file", QDir::toNativeSeparators(customCapeFile(current().cape)));
+    // your drawn and imported capes, named as in the launcher's Cosmetics tab, so they can be picked in game too
+    QJsonArray own;
+    int n = 0;
+    for (const auto& id : customCapes())
+        own.append(QJsonObject{ { "id", id }, { "name", QObject::tr("Your cape %1").arg(++n) }, { "file", QDir::toNativeSeparators(customCapeFile(id)) } });
+    config.insert("custom_capes", own);
     const QString configDir = FS::PathCombine(instance->gameRoot(), "config");
     QDir().mkpath(configDir);
     QSaveFile cfg(FS::PathCombine(configDir, "brthrhd-cosmetics.json"));

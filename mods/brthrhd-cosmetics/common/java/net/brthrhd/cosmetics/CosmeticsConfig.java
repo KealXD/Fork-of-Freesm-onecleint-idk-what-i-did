@@ -27,6 +27,9 @@ final class CosmeticsConfig {
     volatile Selection self = Selection.NONE;
     /** Your own drawn cape, read from the file the launcher names ("self_cape_file"). */
     volatile byte[] selfCapePng;
+    /** Your drawn and imported capes ("custom_capes"), in the launcher's order: id, name and PNG file. */
+    volatile java.util.List<Catalogue.Item> customCapes = java.util.List.of();
+    volatile java.util.Map<String, Path> customCapeFiles = java.util.Map.of();
 
     private final Path file;
     private long lastModified = -1;
@@ -57,15 +60,39 @@ final class CosmeticsConfig {
                                                                                                                        : DEFAULT_SERVER;
             self = o.has("self") && o.get("self").isJsonObject() ? Selection.fromJson(o.getAsJsonObject("self")) : Selection.NONE;
             if (!self.isEmpty()) self = self.withSmear(smearSurge, smearFastOnly);
+            java.util.List<Catalogue.Item> own = new java.util.ArrayList<>();
+            java.util.Map<String, Path> files = new java.util.HashMap<>();
+            if (o.has("custom_capes") && o.get("custom_capes").isJsonArray()) {
+                for (var e : o.getAsJsonArray("custom_capes")) {
+                    if (!e.isJsonObject()) continue;
+                    JsonObject c = e.getAsJsonObject();
+                    String id = c.has("id") ? c.get("id").getAsString() : "";
+                    if (!CustomCapes.isCustom(id) || !c.has("file")) continue;
+                    own.add(new Catalogue.Item(id, c.has("name") ? c.get("name").getAsString() : "Your cape " + (own.size() + 1)));
+                    files.put(id, Path.of(c.get("file").getAsString()));
+                }
+            }
+            customCapes = java.util.List.copyOf(own);
+            customCapeFiles = java.util.Map.copyOf(files);
             selfCapePng = null;
-            if (CustomCapes.isCustom(self.cape()) && o.has("self_cape_file")) {
-                Path png = Path.of(o.get("self_cape_file").getAsString());
-                if (Files.isRegularFile(png) && Files.size(png) <= CustomCapes.MAX_BYTES) selfCapePng = Files.readAllBytes(png);
+            if (CustomCapes.isCustom(self.cape())) {
+                Path png = o.has("self_cape_file") ? Path.of(o.get("self_cape_file").getAsString()) : files.get(self.cape());
+                selfCapePng = readCape(png);
             }
             return true;
         } catch (Exception e) {
             BrthrhdCosmeticsCommon.LOG.warn("BRTHRHD Cosmetics: couldn't read {}: {}", file, e.toString());
             return false;
         }
+    }
+
+    /** A cape PNG from disk, or null when it's missing or too big. */
+    static byte[] readCape(Path png) {
+        try {
+            if (png != null && Files.isRegularFile(png) && Files.size(png) <= CustomCapes.MAX_BYTES) return Files.readAllBytes(png);
+        } catch (Exception e) {
+            BrthrhdCosmeticsCommon.LOG.warn("BRTHRHD Cosmetics: couldn't read the cape {}: {}", png, e.toString());
+        }
+        return null;
     }
 }

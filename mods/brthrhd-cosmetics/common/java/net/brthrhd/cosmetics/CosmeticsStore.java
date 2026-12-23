@@ -80,6 +80,11 @@ public final class CosmeticsStore {
         return config.smearFastOnly;
     }
 
+    /** Your drawn and imported capes, named as in the launcher. */
+    public List<Catalogue.Item> customCapes() {
+        return config.customCapes;
+    }
+
     /** Your picks as the launcher last gave them (or as changed in game since). */
     public Selection selfPicks() {
         return config.self;
@@ -98,6 +103,14 @@ public final class CosmeticsStore {
         config.smearSurge = surge;
         config.smearFastOnly = fastOnly;
         config.self = picks.isEmpty() ? Selection.NONE : picks.withSmear(surge, fastOnly);
+        if (CustomCapes.isCustom(picks.cape())) {
+            // one of your own capes: show it straight away from the file the launcher keeps
+            byte[] png = CosmeticsConfig.readCape(config.customCapeFiles.get(picks.cape()));
+            if (png != null) {
+                config.selfCapePng = png;
+                capes.putLocal(picks.cape(), png);
+            }
+        }
         if (!showOthers) cache.clear();
         JsonObject self = new JsonObject();
         self.addProperty("cape", picks.cape());
