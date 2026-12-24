@@ -28,6 +28,8 @@
 
 #include <memory>
 
+#include "ui/lobby/MeshRaster.h"
+
 /**
  * The lobby's stage: your character and, when you're in a party, everyone else in it, standing
  * together like OneClient's main menu. Software-rendered so it stays transparent over the lobby background.
@@ -108,6 +110,7 @@ class LobbyScene : public QWidget {
     // Windows and smeared enlarged copies of the characters over the side panels). Covers just the group; its
     // top-left corner is at m_overlayOrigin in our coordinates.
     QImage m_overlayImage;
+    MeshRaster m_raster;
     QPoint m_overlayOrigin;
     bool m_overlayActive = false;
 

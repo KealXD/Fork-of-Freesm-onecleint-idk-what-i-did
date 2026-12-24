@@ -30,7 +30,7 @@
         <file alias="libs/common-io-3.15.3-c70f455222.jar">../../../mods/v-config/dist/libs/common-io-3.15.3-c70f455222.jar</file>
         <file alias="libs/common-lang-3.15.3-85d1c0fe2f.jar">../../../mods/v-config/dist/libs/common-lang-3.15.3-85d1c0fe2f.jar</file>
         <file alias="libs/commonmark-0.33.0-e7ee3b156a.jar">../../../mods/v-config/dist/libs/commonmark-0.33.0-e7ee3b156a.jar</file>
-        <file alias="libs/config-1.11.2-4e793dd76b.jar">../../../mods/v-config/dist/libs/config-1.11.2-4e793dd76b.jar</file>
+        <file alias="libs/config-1.11.2-e2cc6e552d.jar">../../../mods/v-config/dist/libs/config-1.11.2-e2cc6e552d.jar</file>
         <file alias="libs/config-impl-1.11.2-2ced6e6987.jar">../../../mods/v-config/dist/libs/config-impl-1.11.2-2ced6e6987.jar</file>
         <file alias="libs/core-3.9.0-5cb0cf1146.jar">../../../mods/v-config/dist/libs/core-3.9.0-5cb0cf1146.jar</file>
         <file alias="libs/design-tokens-0.1.0-05c6c93f50.jar">../../../mods/v-config/dist/libs/design-tokens-0.1.0-05c6c93f50.jar</file>
@@ -46,7 +46,7 @@
         <file alias="libs/imageio-core-3.15.3-ff5f5c1540.jar">../../../mods/v-config/dist/libs/imageio-core-3.15.3-ff5f5c1540.jar</file>
         <file alias="libs/imageio-metadata-3.15.3-a9083917d3.jar">../../../mods/v-config/dist/libs/imageio-metadata-3.15.3-a9083917d3.jar</file>
         <file alias="libs/imageio-webp-3.15.3-8e8429af85.jar">../../../mods/v-config/dist/libs/imageio-webp-3.15.3-8e8429af85.jar</file>
-        <file alias="libs/internal-1.11.2-5829c5896b.jar">../../../mods/v-config/dist/libs/internal-1.11.2-5829c5896b.jar</file>
+        <file alias="libs/internal-1.11.2-c3ff496011.jar">../../../mods/v-config/dist/libs/internal-1.11.2-c3ff496011.jar</file>
         <file alias="libs/java-objc-bridge-1.3.0-b7a41fa7d0.jar">../../../mods/v-config/dist/libs/java-objc-bridge-1.3.0-b7a41fa7d0.jar</file>
         <file alias="libs/json-3.9.0-78ef9f8679.jar">../../../mods/v-config/dist/libs/json-3.9.0-78ef9f8679.jar</file>
         <file alias="libs/mixinsquared-common-0.3.7-beta.1-6000731d25.jar">../../../mods/v-config/dist/libs/mixinsquared-common-0.3.7-beta.1-6000731d25.jar</file>

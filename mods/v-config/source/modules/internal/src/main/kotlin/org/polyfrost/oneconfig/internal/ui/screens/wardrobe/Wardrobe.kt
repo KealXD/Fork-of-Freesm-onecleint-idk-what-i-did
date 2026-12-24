@@ -25,7 +25,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -41,10 +43,14 @@ import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import org.polyfrost.compose.host.controller.isFromController
 import org.polyfrost.compose.text.Font
 import org.polyfrost.design.ui.internal.components.ReducedMotion
 import org.polyfrost.oneconfig.api.config.v1.WardrobePage
+import org.polyfrost.oneconfig.api.platform.v1.Platform
+import org.polyfrost.oneconfig.api.ui.v1.keybind.internal.KeybindCodec
 import org.polyfrost.oneconfig.internal.ui.api.ConfigRegistry
+import org.polyfrost.oneconfig.internal.ui.keybind.KeybindRecordingBus
 import org.polyfrost.oneconfig.internal.ui.navigation.graph.ModConfigRoute
 import org.polyfrost.oneconfig.internal.ui.navigation.graph.ModsGraph
 import org.polyfrost.oneconfig.internal.ui.screens.ConfigPreviewHost
@@ -52,6 +58,7 @@ import org.polyfrost.oneconfig.internal.ui.shell.LocalShell
 import org.polyfrost.oneconfig.internal.ui.shell.ShellController
 import org.polyfrost.oneconfig.internal.ui.sound.UiSoundEvent
 import org.polyfrost.oneconfig.internal.ui.sound.UiSounds
+import java.util.ServiceLoader
 
 /** The wardrobe on screen, for keys that are handled before the interface sees them. */
 object WardrobeHost {
@@ -65,6 +72,26 @@ object WardrobeHost {
 
     /** One step out of whatever is open in the wardrobe; false when there is no wardrobe or nothing open in it. */
     fun stepBack(): Boolean = view?.stepBack() == true
+}
+
+/** Keys by the names they are saved under, which are the same in every Minecraft version. */
+private object KeyNames {
+    private val codec: KeybindCodec? by lazy {
+        runCatching { ServiceLoader.load(KeybindCodec::class.java, KeybindCodec::class.java.classLoader).firstOrNull() }.getOrNull()
+    }
+
+    fun ofKey(code: Int): String? = if (code <= 0) null else codec?.keyName(code)
+
+    fun ofMouse(button: Int): String? = codec?.mouseName(button)
+
+    /** What the keyboard says on it. */
+    fun shown(name: String): String {
+        val keys = Platform.compatibility().keys()
+        val text = runCatching {
+            if (name.startsWith("key.mouse.")) codec?.mouseButton(name)?.let(keys::mouseName) else codec?.keyCode(name)?.let(keys::keyName)
+        }.getOrNull()
+        return text?.takeIf { it.isNotBlank() } ?: name.substringAfterLast('.')
+    }
 }
 
 /** The page the open config shows instead of its options, if it has one. */
@@ -107,10 +134,28 @@ internal fun Wardrobe(page: WardrobePage, visible: Boolean, solid: Boolean, open
             WardrobeHost.covers = false // before the page goes, so the world is back behind the next one
             if (shell.navigation.canGoBack()) shell.navigation.back() else shell.navigation.navigate(ModsGraph)
         }
+        view.keyName = KeyNames::shown
     }
     DisposableEffect(view) {
+        // while the page waits for a key, every key and button is for it: also the ones that would close it
+        val escape: () -> Unit = { view.stopListening() }
+        val mouse: (Int, Boolean) -> Unit = { button, down ->
+            if (down) {
+                if (button == Platform.compatibility().keys().mouseButtonLeft) view.stopListening()
+                else KeyNames.ofMouse(button)?.let(view::heard)
+            }
+        }
+        view.onListening = { on ->
+            KeybindRecordingBus.clearEscapeHandler(escape)
+            KeybindRecordingBus.clearMouseHandler(mouse)
+            if (on) {
+                KeybindRecordingBus.setEscapeHandler(escape)
+                KeybindRecordingBus.setMouseHandler(mouse)
+            }
+        }
         WardrobeHost.view = view
         onDispose {
+            view.stopListening()
             if (WardrobeHost.view === view) {
                 WardrobeHost.view = null
                 WardrobeHost.covers = false
@@ -124,7 +169,7 @@ internal fun Wardrobe(page: WardrobePage, visible: Boolean, solid: Boolean, open
         repeat(2) { withFrameNanos { } } // drawn for certain by now
         WardrobeHost.covers = true
     }
-    LaunchedEffect(view, visible) { if (visible) runCatching { focus.requestFocus() } }
+    LaunchedEffect(view, visible) { if (visible) runCatching { focus.requestFocus() } else view.stopListening() }
     LaunchedEffect(view) {
         var last = 0L
         while (true) withFrameNanos { now ->
@@ -151,6 +196,14 @@ internal fun Wardrobe(page: WardrobePage, visible: Boolean, solid: Boolean, open
                 view.resize(it.width.toFloat(), it.height.toFloat())
             }
             .focusRequester(focus)
+            .onPreviewKeyEvent { event ->
+                if (!view.listening) return@onPreviewKeyEvent false
+                if (event.type == KeyEventType.KeyDown) {
+                    if (event.isFromController || event.key == Key.Escape) view.stopListening()
+                    else KeyNames.ofKey(event.utf16CodePoint)?.let(view::heard)
+                }
+                true
+            }
             .onKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 when (event.key) {

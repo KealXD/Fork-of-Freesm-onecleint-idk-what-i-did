@@ -37,6 +37,7 @@ public final class CosmeticsStore {
     private volatile UUID selfId;
     private volatile long backoffUntil;
     private final CustomCapes capes = new CustomCapes();
+    private final Quickhacks quickhacks;
 
     public CustomCapes capes() {
         return capes;
@@ -47,8 +48,13 @@ public final class CosmeticsStore {
         return config.enabled ? config.self : Selection.NONE;
     }
 
+    public Quickhacks quickhacks() {
+        return quickhacks;
+    }
+
     CosmeticsStore(Path configFile) {
         config = new CosmeticsConfig(configFile);
+        quickhacks = new Quickhacks(config, http);
         config.reload();
         if (config.selfCapePng != null) capes.putLocal(config.self.cape(), config.selfCapePng);
         Thread t = new Thread(this::run, "BRTHRHD Cosmetics");
@@ -107,12 +113,13 @@ public final class CosmeticsStore {
      * A change made in game: takes effect straight away, and is handed to the launcher (which saves it, sends your
      * picks to the party server so others see them, and writes the config back) through brthrhd-cosmetics-ingame.json.
      */
-    public synchronized void applyInGame(Selection picks, boolean showOthers, boolean smear, boolean surge, boolean fastOnly) {
+    public synchronized void applyInGame(Selection picks, boolean showOthers, boolean smear, boolean surge, boolean fastOnly, Quickhacks.Settings quickhack) {
+        config.quickhack = quickhack;
         config.showOthers = showOthers;
         config.sprintSmear = smear;
         config.smearSurge = surge;
         config.smearFastOnly = fastOnly;
-        config.self = picks.isEmpty() ? Selection.NONE : picks.withSmear(surge, fastOnly);
+        config.self = picks.isBare() ? Selection.NONE : picks.withSmear(surge, fastOnly);
         if (CustomCapes.isCustom(picks.cape())) {
             // one of your own capes: show it straight away from the file the launcher keeps
             byte[] png = CosmeticsConfig.readCape(config.customCapeFiles.get(picks.cape()));
@@ -128,6 +135,7 @@ public final class CosmeticsStore {
         self.addProperty("back", picks.back());
         self.addProperty("arms", picks.arms());
         self.addProperty("legs", picks.legs());
+        self.addProperty("neural", picks.neural());
         JsonObject o = new JsonObject();
         o.addProperty("at", System.currentTimeMillis());
         o.add("self", self);
@@ -135,6 +143,7 @@ public final class CosmeticsStore {
         o.addProperty("sprint_smear", smear);
         o.addProperty("smear_style", surge ? "surge" : "classic");
         o.addProperty("smear_fast_only", fastOnly);
+        o.add("quickhack", quickhack.toJson());
         try {
             Path out = config.file().resolveSibling("brthrhd-cosmetics-ingame.json");
             Path tmp = out.resolveSibling(out.getFileName() + ".tmp");
@@ -184,6 +193,7 @@ public final class CosmeticsStore {
                     }
                     Status.writeIfDirty();
                 }
+                quickhacks.network();
                 if (config.enabled) capes.fetchWanted(http, config.server);
                 if (wanted.isEmpty() || now < backoffUntil || !config.enabled || !config.showOthers) continue;
                 List<UUID> batch = new ArrayList<>();

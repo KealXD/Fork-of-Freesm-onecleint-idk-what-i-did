@@ -22,6 +22,7 @@
 
 #include "Application.h"
 #include "FileSystem.h"
+#include "GameKeys.h"
 #include "InstanceList.h"
 #include "launch/LaunchTask.h"
 #include "minecraft/MinecraftInstance.h"
@@ -53,8 +54,30 @@ const char* settingFor(Slot slot)
             return "CosmeticArms";
         case Slot::Legs:
             return "CosmeticLegs";
+        case Slot::Neural:
+            return "CosmeticNeural";
     }
     return "CosmeticCape";
+}
+
+/** What a slot is called in everything that's written down: the mod's config, the server, loadout.json. */
+QString keyFor(Slot slot)
+{
+    switch (slot) {
+        case Slot::Cape:
+            return "cape";
+        case Slot::Head:
+            return "head";
+        case Slot::Back:
+            return "back";
+        case Slot::Arms:
+            return "arms";
+        case Slot::Legs:
+            return "legs";
+        case Slot::Neural:
+            return "neural";
+    }
+    return {};
 }
 
 /** "26.1.2" -> {26, 1}; "1.21.11" -> {1, 21}, patch in third */
@@ -75,7 +98,10 @@ QList<int> versionParts(const QString& version)
 
 QJsonObject Selection::toJson() const
 {
-    return QJsonObject{ { "cape", cape }, { "head", head }, { "back", back }, { "arms", arms }, { "legs", legs } };
+    QJsonObject out;
+    for (auto slot : kSlots)
+        out.insert(keyFor(slot), (*this)[slot]);
+    return out;
 }
 
 QString& Selection::operator[](Slot slot)
@@ -89,6 +115,8 @@ QString& Selection::operator[](Slot slot)
             return arms;
         case Slot::Legs:
             return legs;
+        case Slot::Neural:
+            return neural;
         default:
             return cape;
     }
@@ -126,7 +154,7 @@ const QList<Item>& catalogue()
         for (const auto& id : ordered("capes"))
             out << Item{ Slot::Cape, id, s.value("capes").toObject().value(id).toString(id) };
         for (const auto& [slot, group] : { std::pair{ Slot::Head, "head" }, std::pair{ Slot::Back, "back" }, std::pair{ Slot::Arms, "arms" },
-                                           std::pair{ Slot::Legs, "legs" } })
+                                           std::pair{ Slot::Legs, "legs" }, std::pair{ Slot::Neural, "neural" } })
             for (const auto& id : ordered(group))
                 out << Item{ slot, id, s.value(group).toObject().value(id).toObject().value("name").toString(id) };
         return out;
@@ -156,6 +184,8 @@ QString slotName(Slot slot)
             return tr("Arms");
         case Slot::Legs:
             return tr("Legs");
+        case Slot::Neural:
+            return tr("Neural");
     }
     return {};
 }
@@ -304,6 +334,26 @@ QString supportedVersionsText()
     return tr("Minecraft 1.21.11 and 26.1–26.4 with Fabric or Quilt");
 }
 
+static QString gameTicketFile()
+{
+    return FS::PathCombine(APPLICATION->dataRoot(), "cosmetics", "game-ticket");
+}
+
+void setGameTicket(const QString& ticket)
+{
+    if (ticket.isEmpty()) {
+        QFile::remove(gameTicketFile());
+        return;
+    }
+    QDir().mkpath(QFileInfo(gameTicketFile()).absolutePath());
+    QSaveFile out(gameTicketFile());
+    if (!out.open(QIODevice::WriteOnly))
+        return;
+    out.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    out.write(ticket.toLatin1());
+    out.commit();
+}
+
 static void writeConfig(MinecraftInstance* instance)
 {
     // the mod reads this at start-up and re-reads it whenever it changes
@@ -315,6 +365,10 @@ static void writeConfig(MinecraftInstance* instance)
         { "smear_fast_only", APPLICATION->settings()->get("CosmeticsSmearFastOnly").toBool() },
         { "server", PartyClient::configuredUrl().toString(QUrl::StripTrailingSlash) },
         { "self", current().toJson() },
+        { "quickhack", QJsonObject{ { "key", APPLICATION->settings()->get("CosmeticsHackKey").toString() },
+                                    { "seconds", APPLICATION->settings()->get("CosmeticsHackSeconds").toInt() },
+                                    { "allow", APPLICATION->settings()->get("CosmeticsAllowHacks").toBool() } } },
+        { "ticket_file", QDir::toNativeSeparators(QFileInfo(gameTicketFile()).absoluteFilePath()) },
     };
     if (isCustomCape(current().cape))
         config.insert("self_cape_file", QDir::toNativeSeparators(customCapeFile(current().cape)));
@@ -364,7 +418,7 @@ bool collectInGameChanges()
         const QJsonObject self = o.value("self").toObject();
         Selection sel = current();
         for (auto slot : kSlots) {
-            const QString key = slot == Slot::Cape ? "cape" : slot == Slot::Head ? "head" : slot == Slot::Back ? "back" : slot == Slot::Arms ? "arms" : "legs";
+            const QString key = keyFor(slot);
             if (!self.contains(key))
                 continue;
             const QString id = self.value(key).toString();
@@ -390,6 +444,21 @@ bool collectInGameChanges()
         const QString style = o.value("smear_style").toString();
         if ((style == "classic" || style == "surge") && settings->get("CosmeticsSmearStyle").toString() != style) {
             settings->set("CosmeticsSmearStyle", style);
+            changed = true;
+        }
+        const QJsonObject hack = o.value("quickhack").toObject();
+        const QString key = hack.value("key").toString();
+        if (GameKeys::isValid(key) && settings->get("CosmeticsHackKey").toString() != key) {
+            settings->set("CosmeticsHackKey", key);
+            changed = true;
+        }
+        const int seconds = hack.value("seconds").toInt();
+        if (seconds >= 1 && seconds <= 10 && settings->get("CosmeticsHackSeconds").toInt() != seconds) {
+            settings->set("CosmeticsHackSeconds", seconds);
+            changed = true;
+        }
+        if (hack.contains("allow") && settings->get("CosmeticsAllowHacks").toBool() != hack.value("allow").toBool()) {
+            settings->set("CosmeticsAllowHacks", hack.value("allow").toBool());
             changed = true;
         }
     }

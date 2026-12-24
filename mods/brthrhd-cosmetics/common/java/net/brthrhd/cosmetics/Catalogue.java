@@ -16,12 +16,12 @@ public final class Catalogue {
     /** One choice: its id (what is saved and sent) and its name (what is shown). */
     public record Item(String id, String name) {}
 
-    public static final String[] SLOTS = { "cape", "head", "back", "arms", "legs" };
+    public static final String[] SLOTS = { "cape", "head", "back", "arms", "legs", "neural" };
     private static JsonObject spec;
 
     private Catalogue() {}
 
-    /** The items for "cape", "head", "back", "arms" or "legs". */
+    /** The items for "cape", "head", "back", "arms", "legs" or "neural". */
     public static List<Item> items(String slot) {
         List<Item> out = new ArrayList<>();
         JsonObject s = spec();

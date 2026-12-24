@@ -66,7 +66,10 @@ internal class WardrobePainter(private val view: WardrobeView, private val ink: 
         val home = (1 - view.open * 1.8f).coerceIn(0f, 1f)
         val panel = ((view.open - 0.25f) / 0.75f).coerceIn(0f, 1f)
         if (home > 0) home(home)
-        if (panel > 0) panel(panel)
+        if (panel > 0) {
+            if (view.lastPlace == Place.NEURAL) implant(smooth(panel) * smooth(view.swap * 1.6f - 0.6f))
+            panel(panel)
+        }
         edges(view.boot * 2.4f)
         tip()
         // scan lines over everything, and a bright one rolling down as the screen comes up
@@ -269,6 +272,7 @@ internal class WardrobePainter(private val view: WardrobeView, private val ink: 
     /** Where a place's wire ends on the character. */
     private fun anchorOf(at: Place) = when (at) {
         Place.HEAD -> Anchor(-2.5f, 29.5f, 4f)
+        Place.NEURAL -> Anchor(-4.1f, 26.6f, -1f)
         Place.ARMS -> Anchor(-6.5f, 15f, 2f)
         Place.LEGS -> Anchor(-2.2f, 5f, 2f)
         Place.BACK -> Anchor(4.2f, 21.5f, -2f)
@@ -284,7 +288,7 @@ internal class WardrobePainter(private val view: WardrobeView, private val ink: 
     private fun wire(at: Place, amount: Float) {
         if (amount <= 0) return
         val i = at.ordinal
-        val left = i < 3
+        val left = i < LEFT_PLACES
         val tile = geo.home[i]
         val hover = heatOf(at)
         val end = anchorOf(at).let { view.project(it.x, it.y, it.z) }
@@ -338,6 +342,7 @@ internal class WardrobePainter(private val view: WardrobeView, private val ink: 
         if (amount <= 0.01f) return
         val (low, high) = when (at) {
             Place.HEAD -> Anchor(-5f, 23.5f, -5f) to Anchor(5f, 34f, 5f)
+            Place.NEURAL -> Anchor(-4.6f, 23.5f, -5f) to Anchor(4.6f, 32.5f, 0f)
             Place.ARMS -> Anchor(-9.5f, 11f, -2.5f) to Anchor(9.5f, 24.5f, 2.5f)
             Place.LEGS -> Anchor(-4.5f, -0.5f, -2.5f) to Anchor(4.5f, 12.5f, 2.5f)
             Place.CAPE -> Anchor(-5f, 7f, -5f) to Anchor(5f, 24.5f, -2f)
@@ -357,7 +362,7 @@ internal class WardrobePainter(private val view: WardrobeView, private val ink: 
 
     private fun block(at: Place, hover: Float) {
         val i = at.ordinal
-        val left = i < 3
+        val left = i < LEFT_PLACES
         val block = geo.block[i]
         val tile = geo.home[i]
         val on = if (at == Place.TRAIL) null else view.itemOf(at, view.wornAt(at))
@@ -406,7 +411,7 @@ internal class WardrobePainter(private val view: WardrobeView, private val ink: 
             note = if (!able) "Needs the Sandevistan" else if (s.trail && s.fastOnly) "Speed II sprints" else "When you sprint"
         } else {
             name = on?.name ?: "Empty"
-            note = on?.type ?: "${items.size} available"
+            note = if (at == Place.NEURAL && on != null) "Key ${view.keyName(view.quickhack.key)}, ${view.quickhack.seconds} s" else on?.type ?: "${items.size} available"
         }
         ink.write(box(text.left, text.top + 7 * u, text.width, 28 * u), side, name, Face(23f, 700, 0.2f), mix(if (filled) Text else Muted, Cyan, hover))
         ink.write(box(text.left, text.top + 35 * u, text.width, 20 * u), side, note, Face(15f, 600, 0.2f), if (filled && note == "Cyberware") Yellow else Muted)
@@ -432,7 +437,7 @@ internal class WardrobePainter(private val view: WardrobeView, private val ink: 
         for (at in Place.entries) wire(at, easeOut((view.boot - 0.55f - at.ordinal * 0.05f) / 0.55f) * smooth(amount * 1.6f - 0.6f))
         for (at in Place.entries) {
             val shown = easeOut((view.boot - 0.18f - at.ordinal * 0.06f) / 0.5f) * amount
-            ink.faded(shown) { ink.moved((if (at.ordinal < 3) -1 else 1) * 46 * u * (1 - shown), 0f) { block(at, heatOf(at)) } }
+            ink.faded(shown) { ink.moved((if (at.ordinal < LEFT_PLACES) -1 else 1) * 46 * u * (1 - shown), 0f) { block(at, heatOf(at)) } }
         }
 
         // how many places are filled
@@ -440,8 +445,9 @@ internal class WardrobePainter(private val view: WardrobeView, private val ink: 
         val bar = geo.bar
         ink.faded(easeOut((view.boot - 0.3f) / 0.6f) * amount) {
             val gap = 5 * u
-            val seg = (bar.height - 4 * gap) / 5
-            for (i in 0 until 5) {
+            val places = Place.entries.size - 1 // all but the afterimages
+            val seg = (bar.height - (places - 1) * gap) / places
+            for (i in 0 until places) {
                 val r = box(bar.left, bar.bottom - (i + 1) * seg - i * gap, bar.width, seg)
                 if (i < filled) {
                     ink.fill(r.grow(3 * u, 2 * u), Yellow.fade(0.12f))
@@ -451,7 +457,7 @@ internal class WardrobePainter(private val view: WardrobeView, private val ink: 
                     ink.stroke(r, Line, 1.2f * u)
                 }
             }
-            ink.write(box(bar.left, bar.bottom + 6 * u, 60 * u, 26 * u), Side.Left, "$filled/5", Face(20f, 700), if (filled > 0) Yellow else Muted)
+            ink.write(box(bar.left, bar.bottom + 6 * u, 60 * u, 26 * u), Side.Left, "$filled/$places", Face(20f, 700), if (filled > 0) Yellow else Muted)
         }
     }
 
@@ -473,7 +479,7 @@ internal class WardrobePainter(private val view: WardrobeView, private val ink: 
                 val small = Face(17f, 600, 0.2f)
                 ink.write(box(panel.left + u, panel.top + 34 * u, panel.width - 120 * u, 22 * u), Side.Left, view.page.caption(at), small, Muted)
                 if (at != Place.TRAIL) ink.write(
-                    box(panel.right - 134 * u, panel.top + 34 * u, 120 * u, 22 * u), Side.Right, "${view.items[at].orEmpty().size} items", small, Muted,
+                    box(panel.right - 134 * u, panel.top + 34 * u, 120 * u, 22 * u), Side.Right, view.items[at].orEmpty().size.let { if (it == 1) "1 item" else "$it items" }, small, Muted,
                 )
                 val ruleY = panel.top + 63 * u
                 ink.line(Offset(panel.left, ruleY), Offset(panel.right, ruleY), RedDim, 1.2f * u)
@@ -481,6 +487,7 @@ internal class WardrobePainter(private val view: WardrobeView, private val ink: 
                 if (at == Place.TRAIL) trailPanel()
                 else {
                     items(amount)
+                    if (at == Place.NEURAL) quickhacks()
                     details()
                 }
             }
@@ -527,10 +534,10 @@ internal class WardrobePainter(private val view: WardrobeView, private val ink: 
                         val hover = if (view.place == null) 0f else view.heat(Act.Wear, 0, id)
                         val worn = on == id
                         tile(r, null, hover, worn, item == null, view.focused(Act.Wear, 0, id))
-                        val picture = box(r.left, r.top + 2 * u, r.width, r.width - 8 * u)
+                        val picture = box(r.left, r.top + 2 * u, r.width, r.height - 24 * u)
                         if (item != null) {
                             view.picture(at, item.id)?.let {
-                                ink.grown(1 + 0.08f * hover, picture.center) { ink.picture(it, Rect(picture.center, picture.width / 2 - 11 * u)) }
+                                ink.grown(1 + 0.08f * hover, picture.center) { ink.picture(it, Rect(picture.center, min(picture.width, picture.height + 8 * u) / 2 - 11 * u)) }
                             }
                             if (item.own && !worn) ink.fill(box(r.right - 11 * u, r.top + 5 * u, 6 * u, 6 * u), mix(Red, Cyan, hover))
                         } else {
@@ -626,6 +633,83 @@ internal class WardrobePainter(private val view: WardrobeView, private val ink: 
         switch(geo.trailFast, "Only when sprinting fast (Speed II)", s.fastOnly, view.heat(Act.TrailFast), s.trail, view.focused(Act.TrailFast))
     }
 
+    private fun quickhacks() {
+        val q = view.quickhack
+        ink.write(geo.hacks, Side.Left, "QUICKHACKS", Face(15f, 700, 2f), Red)
+        val ruleX = geo.hacks.left + ink.widthOf("QUICKHACKS", Face(15f, 700, 2f)) + 12 * u
+        ink.line(Offset(ruleX, geo.hacks.center.y + u), Offset(geo.hacks.right, geo.hacks.center.y + u), Line, 1.2f * u)
+        val label = Face(17f, 600, 0.3f)
+        ink.write(Rect(geo.hackKey.left, geo.hackKey.top, geo.hackKeyButton.left - 10 * u, geo.hackKey.bottom), Side.Left, "Quickhack key", label, Text)
+
+        // the key: a cap that lights up while it waits for a new one
+        val r = geo.hackKeyButton
+        val hover = view.heat(Act.HackKey)
+        val wait = view.listening
+        val beat = if (view.animated) 0.5f + 0.5f * sin(view.time * 5f) else 1f
+        val main = if (wait) Cyan else mix(Yellow, Cyan, hover)
+        val path = plate(r, 8 * u)
+        if (wait) for (i in 3 downTo 1) ink.stroke(path, Cyan.fade(0.10f * beat), i * 3 * u)
+        ink.fill(path, (if (wait) Color(0xFF0B3038) else mix(Color(0xFF2A2008), Color(0xFF0B3038), hover)).fade(0.95f))
+        ink.stroke(path, main, 1.3f * u)
+        ink.write(
+            r.grow(-8 * u, 0f), Side.Middle, if (wait) "PRESS A KEY" else view.keyName(q.key).uppercase(), Face(17f, 700, 0.8f),
+            if (wait) Cyan.fade(0.55f + 0.45f * beat) else mix(Yellow, Cyan, hover),
+        )
+        if (view.focused(Act.HackKey)) ink.stroke(plate(r.grow(4 * u), 10 * u), Text, 1.4f * u)
+
+        // how long
+        val first = geo.hackTimes.first()
+        ink.write(Rect(geo.panel.left, first.top, first.left - 10 * u, first.bottom), Side.Left, "Blackout, seconds", label, Text)
+        geo.hackTimes.forEachIndexed { i, c ->
+            val on = view.hackTimes[i] == q.seconds
+            val warm = view.heat(Act.HackTime, i)
+            val shape = plate(c, 7 * u)
+            ink.fill(shape, if (on) mix(Yellow, Cyan, warm) else mix(Color(0xFF240C11), Color(0xFF0B3038), warm).fade(0.95f))
+            ink.stroke(shape, if (on) mix(Yellow, Cyan, warm) else mix(RedDim, Cyan, warm), 1.2f * u)
+            ink.write(c, Side.Middle, view.hackTimes[i].toString(), Face(17f, 700), if (on) InkBlack else mix(Text, Cyan, warm))
+            if (view.focused(Act.HackTime, i)) ink.stroke(plate(c.grow(4 * u), 9 * u), Text, 1.4f * u)
+        }
+        switch(geo.hackAllow, "Others can quickhack you", q.allow, view.heat(Act.HackAllow), true, view.focused(Act.HackAllow))
+    }
+
+    /** An implant can't be seen, so its page shows where it sits: contacts under the skull and leads down the spine. */
+    private fun implant(amount: Float) {
+        if (amount <= 0.01f) return
+        val trying = view.hovered?.takeIf { it.act == Act.Wear }
+        val on = trying?.id ?: view.wornAt(Place.NEURAL)
+        val filled = view.itemOf(Place.NEURAL, on) != null
+        val color = if (!filled) RedDim else if (trying != null && on != view.wornAt(Place.NEURAL)) Cyan else Yellow
+        ink.faded(amount * if (filled) 1f else 0.55f) {
+            fun at(x: Float, y: Float, z: Float) = view.project(x, y, z)
+            val c = at(0f, 26f, -4.3f)
+            val k = view.zoomed.x
+            if (filled) ink.glow(Rect(c, 5.5f * k), color.fade(0.34f))
+            LEADS.forEachIndexed { i, lead ->
+                for (side in if (lead.size > 0 && lead[0] == 0f) ONE_SIDE else BOTH_SIDES) {
+                    val points = (lead.indices step 3).map { at(lead[it] * side, lead[it + 1], lead[it + 2]) }
+                    ink.lines(points, Color(0x96080204), 4 * u)
+                    ink.lines(points, color.fade(0.85f), 1.5f * u)
+                    ink.dot(points.last(), 2.6f * u, color)
+                    if (!filled || !view.animated) continue
+                    // signals running out along the leads
+                    val t = (view.time * 0.55f + i * 0.21f) % 1.4f
+                    if (t >= 1f) continue
+                    val step = t * (points.size - 1)
+                    val from = step.toInt().coerceAtMost(points.size - 2)
+                    val p = points[from] + (points[from + 1] - points[from]) * (step - from)
+                    ink.dot(p, 4.5f * u, color.fade(0.3f))
+                    ink.dot(p, 1.8f * u, mix(color, Color.White, 0.6f))
+                }
+            }
+            val beat = if (view.animated) (view.time * 0.8f) % 1f else 0.4f
+            ink.dot(c, 1.15f * k, Color(0xE6100407))
+            ink.ring(c, 1.15f * k, color, 1.8f * u)
+            ink.ring(c, 0.62f * k, color.fade(0.8f), 1.3f * u)
+            ink.dot(c, 0.3f * k, color)
+            if (filled) ink.ring(c, (1.15f + 1.9f * beat) * k, color.fade(0.55f * (1 - beat)), 1.2f * u)
+        }
+    }
+
     private fun card(r: Rect, act: Act, picture: String, name: String, note: String, on: Boolean) {
         val hover = if (view.settings.trail) view.heat(act) else 0f
         tile(r, null, hover, on, false, view.focused(act))
@@ -711,6 +795,18 @@ internal class WardrobePainter(private val view: WardrobeView, private val ink: 
     }
 
     companion object {
+        private val ONE_SIDE = floatArrayOf(1f)
+        private val BOTH_SIDES = floatArrayOf(1f, -1f)
+
+        /** The implant's leads as x y z along the back of the head and body; those off the middle are on both sides. */
+        private val LEADS = listOf(
+            floatArrayOf(0f, 27.1f, -4.3f, 0f, 30.6f, -4.3f),
+            floatArrayOf(0f, 24.9f, -4.3f, 0f, 24f, -2.4f, 0f, 15.5f, -2.4f),
+            floatArrayOf(0.8f, 26.8f, -4.3f, 1.9f, 27.9f, -4.3f, 1.9f, 29.6f, -4.3f),
+            floatArrayOf(1.1f, 26f, -4.3f, 3.2f, 26f, -4.3f, 4.3f, 26.8f, -3.4f, 4.3f, 27.6f, -1.2f),
+            floatArrayOf(0.8f, 25.2f, -4.3f, 1.5f, 24.4f, -4.3f, 1.5f, 23.4f, -2.4f, 2.6f, 22.2f, -2.4f, 2.6f, 19.5f, -2.4f),
+        )
+
         /** The gradient, measuring grid, darker corners and film grain (which keeps the dark gradients from banding). */
         fun bake(w: Int, h: Int, u: Float): Backdrop {
             val step = 38 * u

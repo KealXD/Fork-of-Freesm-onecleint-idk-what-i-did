@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Knows who "you" are as soon as you're in a world, and says once per world or server that cosmetics are on. */
+/** Knows who "you" are as soon as you're in a world, and notes each world or server you join. */
 @Mixin(LocalPlayer.class)
 public abstract class LocalPlayerMixin {
     @Inject(method = "tick", at = @At("HEAD"), require = 0)

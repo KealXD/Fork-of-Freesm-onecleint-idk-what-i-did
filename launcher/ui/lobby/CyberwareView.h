@@ -31,7 +31,7 @@
 #include "ui/lobby/CyberwareScene.h"
 
 /**
- * The cyberware screen. At home the character stands on a lit platform with six places around it, each wired to
+ * The cyberware screen. At home the character stands on a lit platform with seven places around it, each wired to
  * the part of the body it belongs to. Opening one swings the camera there and lists everything that fits; pointing
  * at an item tries it on. It only draws and reports what was asked for: CosmeticsPage owns the data.
  */
@@ -39,7 +39,7 @@ class CyberwareView : public QWidget {
     Q_OBJECT
    public:
     /** The places, in keyboard order: down the left side, then down the right. */
-    enum Place { Head, Arms, Legs, Back, Trail, Cape, PlaceCount };
+    enum Place { Head, Neural, Arms, Legs, Back, Trail, Cape, PlaceCount };
 
     struct Item {
         QString id;
@@ -62,6 +62,9 @@ class CyberwareView : public QWidget {
         bool trail = true;
         bool surge = false;
         bool fastOnly = false;
+        QString hackKey;  // by Minecraft's name for it
+        int hackSeconds = 3;
+        bool allowHacks = true;
         bool operator==(const Options& o) const = default;
     };
     struct Status {
@@ -99,6 +102,7 @@ class CyberwareView : public QWidget {
     void extrasRequested();
 
    protected:
+    bool event(QEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
     void showEvent(QShowEvent* event) override;
@@ -131,6 +135,9 @@ class CyberwareView : public QWidget {
         TrailSurge,
         TrailFast,
         WearSpine,
+        HackKey,
+        HackTime,  // index in Cosmetics::kHackSeconds
+        HackAllow,
         Extras,
         Status,  // index
     };
@@ -164,6 +171,8 @@ class CyberwareView : public QWidget {
         QList<QRectF> status;
         bool statusWords = true;
         QRectF trailOn, trailClassic, trailSurge, trailFast, trailWear;
+        QRectF hacks, hackKey, hackKeyButton, hackAllow;
+        QList<QRectF> hackTimes;
         int columns = 1;
         qreal cellW = 0, cellH = 0, contentH = 0;
     };
@@ -181,6 +190,10 @@ class CyberwareView : public QWidget {
     void activate(const Hot& hot);
     void equip(const QString& id);
     void moveFocus(int key);
+    /** Starts and stops waiting for the key to quickhack with. */
+    void listen(bool on);
+    void heard(const QString& key);
+    void edited();
     void announce();
     Shot shotFor(int place) const;
     FigureRenderer::Camera camera() const;
@@ -213,6 +226,8 @@ class CyberwareView : public QWidget {
     void paintItems(QPainter& p, qreal amount);
     void paintDetails(QPainter& p, const Item* item, bool worn, bool pointed) const;
     void paintTrailPanel(QPainter& p);
+    void paintHacks(QPainter& p) const;
+    void drawHacks(QPainter& p) const;
     void paintFooter(QPainter& p, qreal amount);
     void paintTip(QPainter& p);
     void paintTile(QPainter& p, const QRectF& rect, const QPixmap& icon, qreal hover, bool worn, bool empty, bool focus) const;
@@ -247,6 +262,7 @@ class CyberwareView : public QWidget {
     QPointF m_mouse{ -1, -1 };
     bool m_dragging = false, m_draggingBar = false;
     int m_pressed = -1;
+    bool m_listening = false;
     QPointF m_dragFrom;
     QHash<QString, float> m_heat;
     mutable QHash<QString, QPixmap> m_scaled;

@@ -4,6 +4,9 @@
   "package": "net.brthrhd.cosmetics.client.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "GameRendererMixin",
+    "HudMixin",
+    "KeyMappingMixin",
     "MinecraftMixin",
     "AbstractClientPlayerMixin",
     "AvatarRendererMixin",

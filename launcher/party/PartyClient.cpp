@@ -81,6 +81,9 @@ PartyClient::PartyClient(QObject* parent) : QObject(parent)
         }
     });
     m_inGameCosmeticsTimer.start();
+    m_gameTicketTimer.setInterval(30 * 60 * 1000);
+    connect(&m_gameTicketTimer, &QTimer::timeout, this, [this] { refreshGameTicket(false); });
+    m_gameTicketTimer.start();
 
     connect(m_activity, &GameActivityMonitor::activityChanged, this, [this] { m_presenceTimer.start(); });
     connect(m_activity, &GameActivityMonitor::lanWorldOpened, this, &PartyClient::onLanWorldOpened);
@@ -116,6 +119,7 @@ PartyClient::PartyClient(QObject* parent) : QObject(parent)
         }
     });
     connect(APPLICATION->accounts(), &AccountList::defaultAccountChanged, this, [this] {
+        Cosmetics::setGameTicket({});  // it was the other account's
         if (m_wantConnected)
             reconnectSoon();
     });
@@ -587,6 +591,7 @@ void PartyClient::handlePacket(const QJsonObject& packet)
         m_lastPresence = {};
         setState(State::Connected);
         pushCosmetics();
+        refreshGameTicket(true);
         emit meChanged();
         sendPresenceNow();
     } else if (type == "PartyUpdated") {
@@ -806,6 +811,24 @@ void PartyClient::sendPresenceNow()
     call("PUT", "/v1/presence", body, true, {});
 }
 
+void PartyClient::refreshGameTicket(bool now)
+{
+    // it is good for 48 hours
+    constexpr qint64 kFresh = 12 * 3600 * 1000;
+    if (!isConnected() || (!now && QDateTime::currentMSecsSinceEpoch() - m_gameTicketAt < kFresh))
+        return;
+    if (!cosmeticsSyncable()) {
+        Cosmetics::setGameTicket({});
+        return;
+    }
+    call("POST", "/v1/game/ticket", {}, true, [this](bool ok, const QJsonObject& reply, const QString&) {
+        if (!ok)
+            return;
+        m_gameTicketAt = QDateTime::currentMSecsSinceEpoch();
+        Cosmetics::setGameTicket(reply.value("ticket").toString());
+    });
+}
+
 void PartyClient::pushCosmetics()
 {
     // in game players are known by their account UUID, which only a verified sign-in proves
@@ -874,7 +897,7 @@ void PartyClient::fetchMemberCosmetics()
         for (const auto& uuid : uuids) {
             const auto o = all.value(uuid).toObject();
             Cosmetics::Selection sel{ o.value("cape").toString(), o.value("head").toString(), o.value("back").toString(),
-                                      o.value("arms").toString(), o.value("legs").toString() };
+                                      o.value("arms").toString(), o.value("legs").toString(), {} };
             // someone's drawn cape: fetch the picture once
             if (Cosmetics::isCustomCape(sel.cape) && !QFileInfo::exists(Cosmetics::capeTexturePath(sel.cape))) {
                 const QString id = sel.cape;

@@ -32,11 +32,12 @@ SS = 4       # supersampling
 # ---- words -----------------------------------------------------------------------------------------------------
 
 SLOTS = {
-    "head": {"name": "Head", "caption": "Hats, optics and face plates"},
-    "arms": {"name": "Arms", "caption": "Blades and limb replacements"},
-    "legs": {"name": "Legs", "caption": "Tendons and limb replacements"},
-    "back": {"name": "Back", "caption": "Wings, spine and packs"},
+    "head": {"name": "Head", "caption": "Hats, helmets, optics and face plates"},
+    "arms": {"name": "Arms", "caption": "Blades, armour and limb replacements"},
+    "legs": {"name": "Legs", "caption": "Tendons, armour and limb replacements"},
+    "back": {"name": "Back", "caption": "Wings, spine, packs and vests"},
     "cape": {"name": "Cape", "caption": "Capes, yours included"},
+    "neural": {"name": "Neural", "caption": "Under the skin. Nobody sees it."},
 }
 
 # id: (type, description)
@@ -59,14 +60,20 @@ TEXT = {
         "headphones": ("Headwear", "Over-ear cans for tuning everyone out."),
         "cyber_optics": ("Cyberware", "A lens assembly bolted over one eye. It stays lit in the dark."),
         "jaw_plate": ("Cyberware", "Segmented plating over the lower face, split by a lit seam."),
+        "trauma_helmet": ("Armour", "White full-face helmet. The visor runs a heartbeat, hopefully the client's."),
+        "maxtac_helmet": ("Armour", "Black full-face helmet with one very large red eye. The last thing a psycho sees."),
     },
     "arms": {
         "arm_blades": ("Cyberware", "Blades folded into both forearms. They snap out when you swing and fold away after."),
         "cyber_arms": ("Cyberware", "Full replacements for both arms: white plating, black joints, lit seams."),
+        "trauma_arms": ("Armour", "White pauldrons and gauntlets, with a vitals scanner on each forearm."),
+        "maxtac_arms": ("Armour", "Stacked black pauldrons and a twin launcher on each gauntlet. Not loaded."),
     },
     "legs": {
         "leaper_legs": ("Cyberware", "Pistons along both legs that pump in time with your stride."),
         "cyber_legs": ("Cyberware", "Full replacements for both legs: white plating, black joints, lit seams."),
+        "trauma_legs": ("Armour", "White plates over a black undersuit, with a med kit strapped to each thigh."),
+        "maxtac_legs": ("Armour", "Layered black greaves with ridged knees, holsters and steel toecaps."),
     },
     "back": {
         "angel_wings": ("Wings", "Layered white feathers on fully jointed wings."),
@@ -79,6 +86,8 @@ TEXT = {
         "butterfly_wings": ("Wings", "Bright patterned wings with a light flutter."),
         "mech_wings": ("Wings", "Steel vanes with cyan strips, fanning out on powered hinges."),
         "chrono_spine": ("Cyberware", "A lit spinal rig. Sprint, and you leave afterimages of yourself behind."),
+        "trauma_vest": ("Armour", "A plated vest with a trauma kit and oxygen on the back. The plates tuck under a real chestplate."),
+        "maxtac_rig": ("Armour", "A heavy breastplate and a cooled power unit. The plates tuck under a real chestplate."),
         "backpack": ("Pack", "Worn leather with a front pocket. Purely for show."),
     },
     "cape": {
@@ -91,19 +100,25 @@ TEXT = {
         "sunset": ("Cape", "The whole evening sky, orange down to violet."),
         "checker": ("Cape", "Black and white. A classic."),
     },
+    "neural": {
+        "netrunner_implant": ("Cyberware", "Quickhacks every player within 20 blocks: their screens go black for a few seconds. Only works on people who allow it."),
+    },
 }
 
 # how each picture is taken: yaw and pitch in degrees (0 = from the front, 180 = from behind)
-VIEW = {"head": (-32, 16), "arms": (-38, 10), "legs": (-38, 10), "back": (180 - 24, 8)}
+VIEW = {"head": (-32, 16), "arms": (-38, 10), "legs": (-38, 10), "back": (180 - 24, 8), "neural": (-34, 46)}
 VIEW_OF = {
     "chrono_spine": (180 - 38, 10), "backpack": (180 - 36, 14), "cyber_optics": (-26, 8), "jaw_plate": (-34, 6),
     "halo": (-24, 24), "arm_blades": (-68, 4), "butterfly_wings": (180 - 16, 6), "fairy_wings": (180 - 16, 6),
+    "trauma_helmet": (-32, 8), "maxtac_helmet": (-30, 6), "trauma_vest": (-34, 8), "maxtac_rig": (-34, 8),
+    "trauma_arms": (42, 8), "maxtac_arms": (42, 8), "trauma_legs": (42, 8), "maxtac_legs": (42, 8),
     "flower_crown": (-28, 26), "leaper_legs": (-142, 10),
 }
 # turned in the picture plane, so long thin things lie across the frame
 ROLL = {"arm_blades": -38, "leaper_legs": 14}
 # one limb of a pair fills the picture better than both side by side
-ONE_SIDE = {"arm_blades": "right_arm", "cyber_arms": "right_arm", "cyber_legs": "right_leg", "leaper_legs": "right_leg"}
+ONE_SIDE = {"arm_blades": "right_arm", "cyber_arms": "right_arm", "cyber_legs": "right_leg", "leaper_legs": "right_leg",
+            "trauma_arms": "right_arm", "maxtac_arms": "right_arm", "trauma_legs": "right_leg", "maxtac_legs": "right_leg"}
 
 PIVOT = {"right_arm": (-5, 2, 0), "left_arm": (5, 2, 0), "right_leg": (-1.9, 12, 0), "left_leg": (1.9, 12, 0)}
 
@@ -163,9 +178,10 @@ def wearable_quads(kind, key, w):
         for c in p.get("cubes", []):
             u, v = c["uv"]
             x, y, z, bw, bh, bd = c["box"]
-            inf = c.get("inflate", 0)
-            mn = (x - inf, -(y + bh) - inf, -(z + bd) - inf)
-            mx = (x + bw + inf, -y + inf, -z + inf)
+            inf = c.get("inflate", 0)  # one number, or one for each axis
+            ix, iy, iz = inf if isinstance(inf, list) else (inf, inf, inf)
+            mn = (x - ix, -(y + bh) - iy, -(z + bd) - iz)
+            mx = (x + bw + ix, -y + iy, -z + iz)
             for tx, ty, tw, th, corners in faces(u, v, math.ceil(bw), math.ceil(bh), math.ceil(bd), mn, mx):
                 if tw <= 0 or th <= 0:
                     continue
@@ -441,6 +457,8 @@ def traits(kind, w):
     """Only what's really true of the item, read from its model."""
     if kind == "cape":
         return ["Physics"]
+    if kind == "neural":
+        return ["Quickhack", "Not visible"]
     out = []
     anims = [p.get("anim") for p in w["parts"]]
     kinds = {a.get("type", "flap") if isinstance(a, dict) else a for a in anims if a}

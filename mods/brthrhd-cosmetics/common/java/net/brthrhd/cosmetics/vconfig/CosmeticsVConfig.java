@@ -6,6 +6,7 @@ import java.util.List;
 import net.brthrhd.cosmetics.BrthrhdCosmeticsCommon;
 import net.brthrhd.cosmetics.Catalogue;
 import net.brthrhd.cosmetics.CosmeticsStore;
+import net.brthrhd.cosmetics.Quickhacks;
 import net.brthrhd.cosmetics.Selection;
 import org.polyfrost.oneconfig.api.config.v1.Config;
 import org.polyfrost.oneconfig.api.config.v1.Property;
@@ -33,6 +34,9 @@ public final class CosmeticsVConfig extends Config {
     public static int arms = 0;
     @Dropdown(title = "Legs", subcategory = "Wearing", options = { "None" })
     public static int legs = 0;
+    @Dropdown(title = "Neural", description = "Under the skin: nobody sees it. The Netrunner Implant lets you quickhack players near you.", subcategory = "Wearing",
+              options = { "None" })
+    public static int neural = 0;
 
     @Switch(title = "Show other players' cosmetics", subcategory = "Display")
     public static boolean showOthers = true;
@@ -44,6 +48,12 @@ public final class CosmeticsVConfig extends Config {
     public static int smearStyle = 0;
     @Switch(title = "Only when sprinting fast (Speed II)", subcategory = "Sandevistan")
     public static boolean smearFastOnly = false;
+
+    @Dropdown(title = "Your quickhacks last", description = "Set the key in the launcher's Cosmetics tab or on V Config's full page.", subcategory = "Quickhacks",
+              options = { "1 second", "2 seconds", "3 seconds", "5 seconds", "8 seconds", "10 seconds" })
+    public static int hackTime = 2;
+    @Switch(title = "Others can quickhack you", description = "Off: your screen never goes black, whoever tries.", subcategory = "Quickhacks")
+    public static boolean allowHacks = true;
 
     // read on the render thread, refreshed on the store thread when the launcher changes your capes
     private static final List<List<Catalogue.Item>> ITEMS = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -64,7 +74,8 @@ public final class CosmeticsVConfig extends Config {
     @Override
     protected void initialize(boolean byConfigManager) {
         super.initialize(byConfigManager);
-        for (String option : new String[] { "cape", "head", "back", "arms", "legs", "showOthers", "sprintSmear", "smearStyle", "smearFastOnly" })
+        for (String option : new String[] { "cape", "head", "back", "arms", "legs", "neural", "showOthers", "sprintSmear", "smearStyle", "smearFastOnly",
+                                            "hackTime", "allowHacks" })
             addCallback(option, this::changed);
         addDependency("smearStyle", "sprintSmear");
         addDependency("smearFastOnly", "sprintSmear");
@@ -118,12 +129,14 @@ public final class CosmeticsVConfig extends Config {
         try {
             refreshOptions(store);
             Selection s = store.selfPicks();
-            String[] ids = { s.cape(), s.head(), s.back(), s.arms(), s.legs() };
+            String[] ids = { s.cape(), s.head(), s.back(), s.arms(), s.legs(), s.neural() };
             for (int i = 0; i < SLOTS.length; i++) quiet(SLOTS[i], index(i, ids[i]));
             quiet("showOthers", store.showOthers());
             quiet("sprintSmear", store.sprintSmearSetting());
             quiet("smearStyle", store.smearSurgeSetting() ? 1 : 0);
             quiet("smearFastOnly", store.smearFastOnlySetting());
+            quiet("hackTime", hackIndex(store.quickhacks().settings().seconds()));
+            quiet("allowHacks", store.quickhacks().settings().allow());
         } catch (Throwable t) {
             BrthrhdCosmeticsCommon.LOG.debug("BRTHRHD Cosmetics: V Config sync: {}", t.toString());
         } finally {
@@ -134,6 +147,14 @@ public final class CosmeticsVConfig extends Config {
     private void quiet(String option, Object value) {
         Property<?> p = getProperty(option);
         if (p != null) p.setAsSilently(value);
+    }
+
+    /** The nearest of the choices. */
+    private static int hackIndex(int seconds) {
+        int best = 0;
+        for (int i = 0; i < Quickhacks.SECONDS.length; i++)
+            if (Math.abs(Quickhacks.SECONDS[i] - seconds) < Math.abs(Quickhacks.SECONDS[best] - seconds)) best = i;
+        return best;
     }
 
     private static int index(int slot, String id) {
@@ -155,12 +176,14 @@ public final class CosmeticsVConfig extends Config {
         CosmeticsStore store = BrthrhdCosmeticsCommon.store();
         if (store == null) return;
         Selection now = store.selfPicks();
-        String[] cur = { now.cape(), now.head(), now.back(), now.arms(), now.legs() };
-        int[] picked = { cape, head, back, arms, legs };
+        String[] cur = { now.cape(), now.head(), now.back(), now.arms(), now.legs(), now.neural() };
+        int[] picked = { cape, head, back, arms, legs, neural };
         String[] ids = new String[SLOTS.length];
         for (int i = 0; i < SLOTS.length; i++)
             // keep an unlisted pick while its row still reads None
             ids[i] = picked[i] == 0 && index(i, cur[i]) == 0 ? cur[i] : id(i, picked[i], cur[i]);
-        store.applyInGame(new Selection(ids[0], ids[1], ids[2], ids[3], ids[4]), showOthers, sprintSmear, smearStyle == 1, smearFastOnly);
+        Quickhacks.Settings hacks = store.quickhacks().settings();
+        store.applyInGame(new Selection(ids[0], ids[1], ids[2], ids[3], ids[4], ids[5]), showOthers, sprintSmear, smearStyle == 1, smearFastOnly,
+                           new Quickhacks.Settings(hacks.key(), hackTime == hackIndex(hacks.seconds()) ? hacks.seconds() : Quickhacks.SECONDS[hackTime], allowHacks));
     }
 }

@@ -109,7 +109,6 @@ QImage shaded(const QImage& src, float factor)
 struct Face {
     QVector3D c[4];  // TL, TR, BR, BL
     QVector<QImage> shades;
-    bool overlay = false;
 };
 
 enum class PartKind { Head, Body, ArmR, ArmL, LegR, LegL };
@@ -118,10 +117,8 @@ struct Part {
     PartKind kind;
     QList<Face> faces;
     QVector3D pivot;
-    QVector3D center;
     // cosmetics move on top of the body part they're worn on
     int cosmetic = -1;  // index into Actor::cosmetics
-    bool behindBody = false;
     bool glow = false;  // always at full brightness
 };
 
@@ -158,7 +155,7 @@ void addCosmetics(QList<Part>& parts, const QList<CosmeticMesh::Piece>& pieces)
             default:
                 break;
         }
-        Part p{ kind, {}, kind == PartKind::Head || kind == PartKind::Body ? QVector3D(0, 24, 0) : limb(kind), piece.center };
+        Part p{ kind, {}, kind == PartKind::Head || kind == PartKind::Body ? QVector3D(0, 24, 0) : limb(kind) };
         p.glow = piece.glow;
         for (const auto& q : piece.quads) {
             Face f;
@@ -170,7 +167,6 @@ void addCosmetics(QList<Part>& parts, const QList<CosmeticMesh::Piece>& pieces)
             p.faces.append(f);
         }
         p.cosmetic = i;
-        p.behindBody = piece.behindBody;
         parts.append(p);
     }
 }
@@ -203,7 +199,6 @@ void addBox(Part& part, const QImage& skin, int u, int v, int w, int h, int d, Q
         Face f;
         for (int i = 0; i < 4; i++)
             f.c[i] = s.c[i];
-        f.overlay = overlay;
         f.shades.reserve(kShades);
         for (int i = 0; i < kShades; i++)
             f.shades.append(shaded(tex, kShadeMin + (1.0f - kShadeMin) * i / (kShades - 1)));
@@ -225,7 +220,7 @@ QList<Part> buildMesh(const QImage& skinIn, bool slim)
     };
     QVector3D omn, omx;
     {
-        Part p{ PartKind::Head, {}, QVector3D(0, 24, 0), QVector3D(0, 28, 0) };
+        Part p{ PartKind::Head, {}, QVector3D(0, 24, 0) };
         QVector3D mn(-4, 24, -4), mx(4, 32, 4);
         addBox(p, skin, 0, 0, 8, 8, 8, mn, mx, false, false);
         grow(mn, mx, 0.5f, omn, omx);
@@ -233,7 +228,7 @@ QList<Part> buildMesh(const QImage& skinIn, bool slim)
         parts.append(p);
     }
     {
-        Part p{ PartKind::Body, {}, QVector3D(0, 12, 0), QVector3D(0, 18, 0) };
+        Part p{ PartKind::Body, {}, QVector3D(0, 12, 0) };
         QVector3D mn(-4, 12, -2), mx(4, 24, 2);
         addBox(p, skin, 16, 16, 8, 12, 4, mn, mx, false, false);
         if (modern) {
@@ -243,7 +238,7 @@ QList<Part> buildMesh(const QImage& skinIn, bool slim)
         parts.append(p);
     }
     {
-        Part p{ PartKind::ArmR, {}, QVector3D(-4 - armW / 2.0f, 22, 0), QVector3D(-4 - armW / 2.0f, 18, 0) };
+        Part p{ PartKind::ArmR, {}, QVector3D(-4 - armW / 2.0f, 22, 0) };
         QVector3D mn(-4 - armW, 12, -2), mx(-4, 24, 2);
         addBox(p, skin, 40, 16, armW, 12, 4, mn, mx, false, false);
         if (modern) {
@@ -253,7 +248,7 @@ QList<Part> buildMesh(const QImage& skinIn, bool slim)
         parts.append(p);
     }
     {
-        Part p{ PartKind::ArmL, {}, QVector3D(4 + armW / 2.0f, 22, 0), QVector3D(4 + armW / 2.0f, 18, 0) };
+        Part p{ PartKind::ArmL, {}, QVector3D(4 + armW / 2.0f, 22, 0) };
         QVector3D mn(4, 12, -2), mx(4 + armW, 24, 2);
         if (modern) {
             addBox(p, skin, 32, 48, armW, 12, 4, mn, mx, false, false);
@@ -265,7 +260,7 @@ QList<Part> buildMesh(const QImage& skinIn, bool slim)
         parts.append(p);
     }
     {
-        Part p{ PartKind::LegR, {}, QVector3D(-2, 12, 0), QVector3D(-2, 6, 0) };
+        Part p{ PartKind::LegR, {}, QVector3D(-2, 12, 0) };
         QVector3D mn(-4, 0, -2), mx(0, 12, 2);
         addBox(p, skin, 0, 16, 4, 12, 4, mn, mx, false, false);
         if (modern) {
@@ -275,7 +270,7 @@ QList<Part> buildMesh(const QImage& skinIn, bool slim)
         parts.append(p);
     }
     {
-        Part p{ PartKind::LegL, {}, QVector3D(2, 12, 0), QVector3D(2, 6, 0) };
+        Part p{ PartKind::LegL, {}, QVector3D(2, 12, 0) };
         QVector3D mn(0, 0, -2), mx(4, 12, 2);
         if (modern) {
             addBox(p, skin, 16, 48, 4, 12, 4, mn, mx, false, false);
@@ -1138,19 +1133,14 @@ void LobbyScene::paintEvent(QPaintEvent*)
 
     // ---- the characters, back to front
     struct DrawFace {
-        float depth;
-        int order;
         const QImage* image;
-        QPolygonF poly;
-    };
-    struct DrawPart {
-        float depth;
-        QList<DrawFace> faces;
+        MeshRaster::Corner c[4];
     };
     struct DrawActor {
         Actor* actor;
         float depth;
-        QList<DrawPart> parts;
+        QList<DrawFace> faces;
+        QRectF bounds;
     };
     QList<DrawActor> draws;
     // The spine accelerator's afterimages: the character's outline, every few frames while it moves, left
@@ -1167,11 +1157,7 @@ void LobbyScene::paintEvent(QPaintEvent*)
         a.lastGhost = m_time;
         // drawn once, here, into a small image in its own colour; every frame after that is just a copy of it
         // (filling hundreds of faces for each afterimage on every frame made the lobby stutter)
-        QRectF bounds;
-        for (const auto& dp : da.parts)
-            for (const auto& df : dp.faces)
-                bounds |= df.poly.boundingRect();
-        bounds = bounds.toAlignedRect();
+        const QRectF bounds = da.bounds.toAlignedRect();
         if (bounds.isEmpty() || bounds.width() > 2000 || bounds.height() > 2000)
             return;
         const qreal dpr = devicePixelRatioF();
@@ -1184,9 +1170,10 @@ void LobbyScene::paintEvent(QPaintEvent*)
             ip.translate(-bounds.topLeft());
             ip.setPen(Qt::NoPen);
             ip.setBrush(QColor::fromHsvF(std::fmod(m_time * 1.7f + a.personal, 1.0f), 0.8f, 1.0f));
-            for (const auto& dp : da.parts)
-                for (const auto& df : dp.faces)
-                    ip.drawPolygon(df.poly);
+            for (const auto& df : da.faces) {
+                const QPointF outline[] = { df.c[0].at, df.c[1].at, df.c[2].at, df.c[3].at };
+                ip.drawPolygon(outline, 4);
+            }
         }
         a.ghosts.push_back({ m_time, std::move(image), bounds.topLeft() });
         while (a.ghosts.size() > kGhostMax)
@@ -1235,11 +1222,11 @@ void LobbyScene::paintEvent(QPaintEvent*)
         upper.rotate(a.lean.x, 1, 0, 0);
         upper.translate(0, -12, 0);
 
-        DrawActor da{ &a, -(view * model).map(QVector3D(0, 16, 0)).z(), {} };
+        DrawActor da{ &a, -(view * model).map(QVector3D(0, 16, 0)).z(), {}, {} };
         if (m_held == &a)
             da.depth = -1e6f;  // whoever you're holding is drawn on top
         a.depth = da.depth;
-        QRectF bounds;
+        QRectF& bounds = da.bounds;
         const float walk = a.mode == Actor::Mode::Walk || a.mode == Actor::Mode::Leave
                                ? qBound(0.0f, QVector2D(a.vel.x(), a.vel.z()).length() / kWalkSpeed, 1.0f)
                                : 0.0f;
@@ -1283,10 +1270,6 @@ void LobbyScene::paintEvent(QPaintEvent*)
                 local = local * cosmeticPoses[part.cosmetic];
             const QMatrix4x4 world = model * local;
             const QMatrix4x4 cam = view * world;
-            QVector3D center = local.map(part.center);
-            if (part.behindBody)
-                center.setZ(qMin(center.z(), -2.5f));  // wings and capes stay behind the back when sorting
-            DrawPart dp{ -(view * model).map(center).z(), {} };
             for (const auto& face : part.faces) {
                 QVector3D c[4];
                 bool behind = false;
@@ -1305,19 +1288,14 @@ void LobbyScene::paintEvent(QPaintEvent*)
                 const float light = 0.62f + 0.38f * qMax(0.0f, QVector3D::dotProduct(wn, kLight));
                 const int level =
                     part.glow ? kShades - 1 : qBound(0, qRound((light - kShadeMin) / (1.0f - kShadeMin) * (kShades - 1)), kShades - 1);
-                DrawFace df{ -middle.z(), face.overlay ? 1 : 0, &face.shades[level], {} };
-                df.poly << project(c[0]) << project(c[1]) << project(c[2]) << project(c[3]);
-                bounds = bounds.united(df.poly.boundingRect());
-                dp.faces.append(df);
+                DrawFace df{ &face.shades[level], {} };
+                for (int i = 0; i < 4; i++) {
+                    df.c[i] = { project(c[i]), -1.0f / c[i].z() };
+                    bounds |= QRectF(df.c[i].at, QSizeF(0.01, 0.01));
+                }
+                da.faces.append(df);
             }
-            std::sort(dp.faces.begin(), dp.faces.end(), [](const DrawFace& x, const DrawFace& y) {
-                if (x.order != y.order)
-                    return x.order < y.order;
-                return x.depth > y.depth;
-            });
-            da.parts.append(dp);
         }
-        std::sort(da.parts.begin(), da.parts.end(), [](const DrawPart& x, const DrawPart& y) { return x.depth > y.depth; });
         a.screenRect = bounds.adjusted(-4, -4, 4, 4);
         const QVector3D tag = view.map(model.map(QVector3D(0, kTagHeight, 0)));
         a.tagPos = project(tag);
@@ -1368,26 +1346,19 @@ void LobbyScene::paintEvent(QPaintEvent*)
         overlayPainter->translate(-area.topLeft());
     }
     QPainter& out = lift ? *overlayPainter : painter;
-    const QTransform base = out.transform();
+    const QRectF canvas = lift ? QRectF(m_overlayOrigin, QSizeF(m_overlayImage.size()) / m_overlayImage.devicePixelRatio()) : QRectF(rect());
     for (const auto& da : draws) {
         const Actor& a = *da.actor;
         paintAfterimages(out, a);
+        const QRectF area = da.bounds & canvas;
+        if (area.isEmpty())
+            continue;
+        m_raster.begin(area, devicePixelRatioF());
+        for (const auto& df : da.faces)
+            m_raster.quad(df.c, *df.image);
+        const QImage& picture = m_raster.finish();
         out.setOpacity(a.alpha * (a.member.online ? 1.0 : 0.55));
-        for (const auto& dp : da.parts) {
-            for (const auto& df : dp.faces) {
-                const QImage& tex = *df.image;
-                QPolygonF source;
-                source << QPointF(0, 0) << QPointF(tex.width(), 0) << QPointF(tex.width(), tex.height()) << QPointF(0, tex.height());
-                QTransform transform;
-                if (!QTransform::quadToQuad(source, df.poly, transform))
-                    continue;
-                out.setTransform(transform * base);
-                // pixel art stays crisp when enlarged; HD textures drawn smaller than they are get filtered instead of speckling
-                out.setRenderHint(QPainter::SmoothPixmapTransform, CosmeticMesh::shrinks(tex, df.poly));
-                out.drawImage(QPointF(0, 0), tex);
-            }
-        }
-        out.setTransform(base);
+        out.drawImage(m_raster.origin(), picture);
     }
     out.setOpacity(1);
 

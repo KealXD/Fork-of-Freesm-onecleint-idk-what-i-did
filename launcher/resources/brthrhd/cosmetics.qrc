@@ -86,6 +86,23 @@
         <file alias="textures/cape/sakura.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/sakura.png</file>
         <file alias="textures/cape/sunset.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/sunset.png</file>
         <file alias="textures/cape/void.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/cape/void.png</file>
+        <file alias="textures/arms/maxtac_arms.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/arms/maxtac_arms.png</file>
+        <file alias="textures/arms/trauma_arms.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/arms/trauma_arms.png</file>
+        <file alias="textures/back/maxtac_rig.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/back/maxtac_rig.png</file>
+        <file alias="textures/back/trauma_vest.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/back/trauma_vest.png</file>
+        <file alias="textures/head/maxtac_helmet.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/head/maxtac_helmet.png</file>
+        <file alias="textures/head/trauma_helmet.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/head/trauma_helmet.png</file>
+        <file alias="textures/legs/maxtac_legs.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/legs/maxtac_legs.png</file>
+        <file alias="textures/legs/trauma_legs.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/legs/trauma_legs.png</file>
+        <file alias="textures/loadout/arms/maxtac_arms.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/loadout/arms/maxtac_arms.png</file>
+        <file alias="textures/loadout/arms/trauma_arms.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/loadout/arms/trauma_arms.png</file>
+        <file alias="textures/loadout/back/maxtac_rig.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/loadout/back/maxtac_rig.png</file>
+        <file alias="textures/loadout/back/trauma_vest.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/loadout/back/trauma_vest.png</file>
+        <file alias="textures/loadout/head/maxtac_helmet.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/loadout/head/maxtac_helmet.png</file>
+        <file alias="textures/loadout/head/trauma_helmet.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/loadout/head/trauma_helmet.png</file>
+        <file alias="textures/loadout/legs/maxtac_legs.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/loadout/legs/maxtac_legs.png</file>
+        <file alias="textures/loadout/legs/trauma_legs.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/loadout/legs/trauma_legs.png</file>
+        <file alias="textures/loadout/neural/netrunner_implant.png">../../../mods/brthrhd-cosmetics/common/resources/assets/brthrhd_cosmetics/textures/loadout/neural/netrunner_implant.png</file>
         <file alias="mods/brthrhd-cosmetics-mc26.jar">../../../mods/brthrhd-cosmetics/dist/brthrhd-cosmetics-mc26.jar</file>
         <file alias="mods/brthrhd-cosmetics-mc1.21.11.jar">../../../mods/brthrhd-cosmetics/dist/brthrhd-cosmetics-mc1.21.11.jar</file>
     </qresource>

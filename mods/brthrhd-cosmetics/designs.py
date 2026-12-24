@@ -602,13 +602,358 @@ TALIA = {"plate": ("#f4f5f9", "#8d93a3"), "joint": ("#2b2e37", "#101116"), "rod"
          "neon": ("#ffa3e2", "#ff3fb4")}
 
 
+# --------------------------------------------------------------------------------------- armoured sets
+# Two full suits, original designs in the spirit of cyberpunk's armed medics and psycho squads: a helmet, sleeves,
+# leg armour and a vest (worn in the back slot, as it carries the pack) each. A vest's plates are marked "under", so
+# they make way for a real chestplate while the pack stays on.
+
+def shell(x0, y0, z0, x1, y1, z1, paint, style="armour", **args):
+    """A box between two corners. Its texture is a whole number of pixels per side and stretched to fit exactly, so
+    lettering and panel lines stay crisp whatever the size."""
+    lo, hi = (x0, y0, z0), (x1, y1, z1)
+    size = [max(1, int(b - a + 0.5)) for a, b in zip(lo, hi)]
+    grow = [round((b - a - n) / 2, 4) for a, b, n in zip(lo, hi, size)]
+    at = [round(a + g, 4) for a, g in zip(lo, grow)]
+    c = {"box": at + size, "paint": list(paint), "style": style}
+    if any(grow):
+        c["inflate"] = grow
+    if args:
+        c["args"] = args
+    return c
+
+
+def both(*cubes):
+    """Cubes on the right plus the same on the left. Lettering isn't mirrored, as only the boxes move."""
+    out = list(cubes)
+    for c in cubes:
+        d = json.loads(json.dumps(c))
+        d["box"][0] = round(-(c["box"][0] + c["box"][3]), 4)
+        out.append(d)
+    return out
+
+
+def under(p):
+    p["under"] = True
+    return p
+
+
+def trauma_helmet(p):
+    """A rounded white full-face helmet with a wraparound visor that shows a heartbeat, and filters on the jaw."""
+    base = part([
+        shell(-4.7, -8.6, -4.7, 4.7, 0.6, 4.7, p["suit"], "carbon"),
+        # the crown, in steps so that it reads as round
+        shell(-5.1, -8.8, -5.1, 5.1, -5.4, 5.1, p["white"], panel=True, mark={"right": "TT", "left": "TT", "back": "TRAUMA"}, ink=p["accent"][0]),
+        shell(-4.2, -9.6, -4.3, 4.2, -8.8, 4.4, p["white"]),
+        shell(-1.1, -9.95, -4.7, 1.1, -8.7, 4.9, p["accent"], stripe=True),
+        shell(-1.1, -8.8, -5.45, 1.1, -6.2, -4.9, p["accent"], stripe=True),
+        # brow over the visor
+        shell(-4.6, -6.3, -5.7, 4.6, -5.3, -4.9, p["white"]),
+        # the back and sides of the skull
+        shell(-5.1, -5.4, 0.4, 5.1, -0.6, 5.1, p["white"], panel=True, vents="back"),
+        # jaw guard with a grille, and the chin under it
+        shell(-3.9, -1.9, -5.6, 3.9, 0.3, -4.3, p["white"], grille=True),
+        shell(-1.5, -1.5, -5.95, 1.5, 0.1, -5.5, p["dark"], "carbon"),
+        *both(shell(-5.0, -2.2, -4.9, -4.0, 0.2, 0.6, p["white"], panel=True),
+              # filter cans on the jaw
+              shell(-4.6, -1.7, -6.0, -2.7, 0.0, -5.0, p["dark"], "ribbed"),
+              shell(-4.35, -1.45, -6.35, -2.95, -0.25, -5.9, p["accent"]),
+              # ear pieces
+              shell(-5.75, -5.2, -1.5, -4.9, -2.2, 1.6, p["dark"], "ribbed"),
+              shell(-6.05, -4.7, -1.0, -5.6, -2.7, 1.1, p["accent"], stripe=True)),
+        # a stubby antenna on one side
+        shell(4.95, -9.4, 3.3, 5.45, -3.6, 3.9, p["dark"], "carbon"),
+    ])
+    visor = glow(part([
+        shell(-4.5, -5.3, -5.45, 4.5, -2.0, -4.6, p["glass"], "visor", line=p["neon"][0], show="pulse"),
+        *both(shell(-5.15, -5.2, -4.9, -4.5, -2.3, -1.7, p["glass"], "visor", line=p["neon"][0])),
+    ], parent=0))
+    lights = glow(part([
+        shell(-4.4, -2.0, -5.5, 4.4, -1.72, -4.7, p["neon"], "neon"),
+        *both(shell(-6.12, -4.0, -0.35, -5.95, -3.4, 0.45, p["neon"], "neon")),
+        shell(4.95, -9.9, 3.3, 5.45, -9.4, 3.9, p["neon"], "neon"),
+    ], parent=0))
+    return [base, visor, lights]
+
+
+def trauma_vest(p):
+    """A plated vest over a black undersuit, and a trauma kit with oxygen bottles on the back."""
+    vest = under(part([
+        shell(-4.35, -0.1, -2.35, 4.35, 12.1, 2.35, p["suit"], "carbon"),
+        # collar
+        shell(-3.4, -0.7, -2.9, 3.4, 0.9, 2.8, p["dark"], "ribbed"),
+        # chest and belly plates
+        shell(-4.2, 0.9, -3.4, 4.2, 5.9, -2.2, p["white"], panel=True, mark={"front": "TRAUMA"}, ink=p["accent"][0], low=True),
+        shell(-3.4, 6.1, -3.05, 3.4, 7.7, -2.2, p["white"]),
+        shell(-3.0, 7.9, -2.95, 3.0, 9.4, -2.2, p["white"]),
+        # side plates
+        *both(shell(-4.75, 3.2, -1.9, -4.2, 8.8, 1.9, p["white"], panel=True),
+              # shoulder straps
+              shell(-3.9, -0.45, -2.75, -2.3, 1.1, 2.75, p["accent"], stripe=True)),
+        # belt, buckle and pouches
+        shell(-4.6, 9.9, -2.65, 4.6, 11.5, 2.65, p["dark"], "ribbed"),
+        shell(-1.1, 9.8, -3.0, 1.1, 11.6, -2.5, p["accent"], mark={"front": "+"}, ink=p["white"][0]),
+        *both(shell(-3.9, 9.9, -3.3, -1.7, 12.0, -2.5, p["white"], flap=True)),
+    ]))
+    vest_lights = under(glow(part([
+        *both(shell(-3.7, 1.35, -3.5, -2.7, 1.65, -3.3, p["neon"], "neon")),
+        shell(-2.0, 6.75, -3.12, 2.0, 7.05, -3.0, p["neon"], "neon"),
+    ])))
+    pack = part([
+        # frame against the back, then the case
+        shell(-3.6, 0.6, 2.35, 3.6, 9.2, 3.2, p["dark"], "carbon"),
+        shell(-3.0, 0.9, 3.1, 3.0, 8.8, 5.9, p["white"], panel=True, mark={"back": "+"}, ink=p["neon"][1], big=True),
+        shell(-3.15, 6.6, 3.05, 3.15, 7.4, 6.05, p["accent"], stripe=True),
+        # handle
+        *both(shell(-1.5, 0.1, 3.9, -1.0, 1.0, 4.7, p["dark"], "carbon")),
+        shell(-1.5, -0.3, 3.9, 1.5, 0.2, 4.7, p["dark"], "carbon"),
+        # oxygen
+        *both(shell(-4.75, 1.6, 3.0, -3.1, 7.8, 4.8, p["accent"], stripe=True, tank=True),
+              shell(-4.4, 0.8, 3.4, -3.45, 1.6, 4.4, p["dark"], "ribbed"),
+              shell(-4.85, 3.4, 2.9, -3.0, 4.0, 4.9, p["dark"], "carbon")),
+        shell(-2.2, 9.1, 2.4, 2.2, 10.9, 4.6, p["dark"], "ribbed"),
+    ])
+    pack_lights = glow(part([
+        shell(-2.0, 8.0, 5.85, 2.0, 8.3, 6.02, p["neon"], "neon"),
+        *both(shell(-3.12, 1.5, 4.0, -2.95, 6.0, 4.3, p["neon"], "neon")),
+    ], parent=2))
+    return [vest, vest_lights, pack, pack_lights]
+
+
+def trauma_arms(p):
+    """White pauldrons and gauntlets over black sleeves, with a scanner on each forearm."""
+    arm = part([
+        shell(-3.35, -2.3, -2.35, 1.25, 10.3, 2.35, p["suit"], "carbon"),
+        shell(-4.2, -3.0, -3.0, 1.3, 0.2, 3.0, p["white"], panel=True, mark={"right": "TT", "left": "TT"}, ink=p["accent"][0]),
+        shell(-3.9, 0.2, -2.75, 1.0, 1.7, 2.75, p["white"]),
+        shell(-4.35, -1.0, -3.12, 1.0, -0.35, 3.12, p["accent"], stripe=True),
+        # elbow
+        shell(-3.9, 3.6, -1.6, -3.2, 5.4, 1.6, p["dark"], "ribbed"),
+        # gauntlet and glove
+        shell(-3.75, 5.3, -2.75, 1.45, 8.7, 2.75, p["white"], panel=True),
+        shell(-3.85, 8.0, -2.85, 1.55, 8.6, 2.85, p["accent"], stripe=True),
+        shell(-3.55, 8.7, -2.55, 1.35, 10.4, 2.55, p["dark"], "ribbed"),
+        # the scanner's housing
+        shell(-4.4, 5.7, -1.7, -3.6, 7.8, 1.7, p["dark"], "carbon"),
+    ])
+    lights = glow(part([
+        shell(-4.5, 6.0, -1.4, -4.3, 7.5, 1.4, p["glass"], "visor", line=p["neon"][0], show="pulse"),
+        shell(-2.4, 0.75, -2.85, -0.4, 1.05, -2.7, p["neon"], "neon"),
+    ], parent=0))
+    return limb_pair([arm, lights], "right_arm", "left_arm")
+
+
+def trauma_legs(p):
+    """Black trousers under white thigh and shin plates, a med kit strapped to each thigh, and heavy boots."""
+    leg = part([
+        shell(-2.4, -0.1, -2.35, 2.05, 12.0, 2.35, p["suit"], "carbon"),
+        shell(-2.75, 0.9, -2.8, 1.75, 4.7, -0.2, p["white"], panel=True),
+        # the kit and its strap
+        shell(-2.6, 2.7, -2.9, 1.85, 3.3, 2.6, p["dark"], "carbon"),
+        shell(-3.5, 1.5, -0.1, -2.35, 4.6, 2.2, p["accent"], mark={"right": "+", "left": "+"}, ink=p["white"][0], flap=True),
+        # knee
+        shell(-1.95, 5.0, -3.2, 1.6, 7.2, -2.1, p["white"]),
+        shell(-1.3, 5.5, -3.45, 0.95, 6.7, -3.1, p["accent"], stripe=True),
+        # shin and calf
+        shell(-2.7, 7.4, -2.85, 1.95, 10.4, 0.8, p["white"], panel=True),
+        shell(-2.55, 7.7, 0.6, 1.95, 10.2, 2.7, p["dark"], "ribbed"),
+        shell(-1.8, 7.5, 2.5, 1.4, 9.8, 3.1, p["white"], panel=True),
+        shell(-2.0, 1.2, 2.2, 1.6, 4.4, 2.8, p["white"], panel=True),
+        # boot
+        shell(-2.65, 10.2, -2.75, 2.0, 12.05, 2.7, p["dark"], "ribbed"),
+        shell(-2.5, 10.8, -3.5, 1.9, 12.04, -2.6, p["white"]),
+    ])
+    lights = glow(part([
+        shell(-0.55, 7.9, -2.95, -0.15, 10.0, -2.8, p["neon"], "neon"),
+        shell(-2.85, 1.4, -1.9, -2.7, 4.2, -1.6, p["neon"], "neon"),
+    ], parent=0))
+    return limb_pair([leg, lights], "right_leg", "left_leg")
+
+
+def maxtac_helmet(p):
+    """A black, angular full-face helmet: a slab of a brow, one big red optic among small ones, and a crest."""
+    base = part([
+        shell(-4.7, -8.6, -4.7, 4.7, 0.6, 4.7, p["suit"], "carbon"),
+        shell(-5.05, -9.0, -4.9, 5.05, -5.6, 5.1, p["black"], panel=True, mark={"right": "MAXTAC", "left": "MAXTAC"}, ink=p["ink"]),
+        shell(-3.6, -9.7, -3.9, 3.6, -9.0, 4.6, p["black"]),
+        # crest, running from the brow to the neck
+        shell(-0.75, -10.3, -4.4, 0.75, -9.0, 5.3, p["steel"]),
+        shell(-0.75, -9.4, 4.9, 0.75, -4.2, 5.75, p["steel"]),
+        # skull back, neck guard
+        shell(-5.05, -5.6, 0.2, 5.05, -0.8, 5.1, p["black"], panel=True, vents="back"),
+        shell(-4.4, -1.2, 3.0, 4.4, 0.9, 5.4, p["steel"], "ribbed"),
+        # face plate, in two halves with a gap down the middle
+        *both(shell(-4.6, -5.5, -5.35, -0.25, -2.4, -4.6, p["black"]),
+              shell(-4.0, -2.4, -5.6, -0.35, 0.5, -4.4, p["black"], panel=True),
+              shell(-5.2, -5.4, -4.7, -4.5, -0.2, 0.4, p["steel"], panel=True),
+              # ear modules
+              shell(-6.0, -6.0, -1.7, -5.0, -2.0, 2.0, p["black"], panel=True)),
+        shell(-1.0, -1.5, -6.1, 1.0, 0.3, -5.4, p["steel"], "ribbed"),
+        # aerials
+        shell(-5.55, -10.6, 3.2, -5.05, -4.6, 3.7, p["steel"], "carbon"),
+        shell(-5.55, -9.4, 3.9, -5.05, -4.6, 4.3, p["steel"], "carbon"),
+    ])
+    # the brow and the cheek guards lean, which is what makes it look cross
+    brow = [part([shell(-4.9, -0.7, -0.6, 0.3, 0.7, 0.9, p["black"])], pivot=(0, -5.75, -5.4), rot=(0, 0, 9), parent=0),
+            part([shell(-0.3, -0.7, -0.6, 4.9, 0.7, 0.9, p["black"])], pivot=(0, -5.75, -5.4), rot=(0, 0, -9), parent=0)]
+    cheeks = [part([shell(-0.45, -1.35, -0.3, 0.45, 1.35, 0.4, p["steel"])], pivot=(-3.5, -0.75, -5.6), rot=(0, 0, -20), parent=0),
+              part([shell(-0.45, -1.35, -0.3, 0.45, 1.35, 0.4, p["steel"])], pivot=(3.5, -0.75, -5.6), rot=(0, 0, 20), parent=0)]
+    housing = part([shell(-3.6, -4.9, -5.9, -0.9, -2.3, -5.2, p["steel"])], parent=0)
+    eyes = glow(part([
+        shell(-3.25, -4.55, -6.1, -1.25, -2.65, -5.8, p["neon"], "optic"),
+        shell(1.0, -4.5, -5.6, 1.9, -3.7, -5.3, p["neon"], "optic"),
+        shell(2.3, -4.7, -5.6, 3.4, -3.7, -5.3, p["neon"], "optic"),
+        shell(1.4, -3.3, -5.6, 3.0, -3.0, -5.3, p["neon"], "neon"),
+        shell(-0.15, -2.3, -5.45, 0.15, -1.5, -5.2, p["neon"], "neon"),
+        *both(shell(-6.1, -4.9, -0.3, -5.95, -3.1, 0.2, p["neon"], "neon"),
+              shell(-2.9, -0.9, -5.7, -1.3, -0.6, -5.5, p["neon"], "neon")),
+        shell(-1.8, -3.4, 5.02, 1.8, -3.1, 5.2, p["neon"], "neon"),
+    ], parent=0))
+    return [base, *brow, *cheeks, housing, eyes]
+
+
+def maxtac_rig(p):
+    """A heavy breastplate with ammunition across the belt, and a cooled power unit on the back."""
+    vest = under(part([
+        shell(-4.35, -0.1, -2.35, 4.35, 12.1, 2.35, p["suit"], "carbon"),
+        # gorget
+        shell(-3.9, -1.0, -3.0, 3.9, 0.9, 3.0, p["steel"], panel=True),
+        shell(-4.3, 0.7, -3.3, 4.3, 3.0, -2.2, p["black"], panel=True, mark={"front": "MAXTAC"}, ink=p["ink"]),
+        *both(shell(-4.2, 3.1, -3.55, -0.2, 6.0, -2.2, p["black"], panel=True),
+              shell(-3.6, 6.2, -3.1, -0.15, 7.7, -2.2, p["steel"]),
+              shell(-3.3, 7.9, -3.0, -0.15, 9.3, -2.2, p["steel"]),
+              shell(-4.8, 3.0, -2.0, -4.2, 8.9, 2.0, p["black"], panel=True)),
+        # belt with magazines
+        shell(-4.6, 9.7, -2.65, 4.6, 11.4, 2.65, p["steel"], "ribbed"),
+        *(shell(x, 9.4, -3.6, x + 1.5, 12.0, -2.5, p["black"], flap=True) for x in (-3.9, -2.15, 0.65, 2.4)),
+    ]))
+    vest_lights = under(glow(part([
+        shell(-0.12, 3.2, -3.35, 0.12, 5.9, -3.1, p["neon"], "neon"),
+        *both(shell(-3.8, 5.35, -3.65, -2.2, 5.6, -3.5, p["neon"], "neon")),
+    ])))
+    pack = part([
+        shell(-3.9, 0.3, 2.35, 3.9, 9.0, 3.3, p["steel"], "carbon"),
+        shell(-2.4, 0.6, 3.2, 2.4, 8.4, 5.3, p["black"], panel=True),
+        shell(-3.4, 1.0, 5.1, 3.4, 3.3, 5.9, p["black"], mark={"back": "MAXTAC"}, ink=p["ink"]),
+        # cooling columns either side
+        *both(shell(-4.5, -0.6, 3.1, -2.6, 7.4, 5.0, p["steel"], "ribbed"),
+              shell(-4.7, -1.3, 2.9, -2.4, -0.4, 5.2, p["black"]),
+              shell(-4.7, 7.2, 2.9, -2.4, 8.3, 5.2, p["black"])),
+        shell(-1.5, 5.6, 5.2, 1.5, 7.9, 5.7, p["steel"], "ribbed"),
+        shell(-3.0, 9.0, 2.4, 3.0, 11.0, 4.4, p["black"], flap=True),
+    ])
+    pack_lights = glow(part([
+        shell(-1.7, 4.0, 5.2, 1.7, 4.4, 5.45, p["neon"], "neon"),
+        shell(-1.7, 4.8, 5.2, 1.7, 5.2, 5.45, p["neon"], "neon"),
+        *both(shell(-3.75, -1.45, 3.9, -3.35, -1.25, 4.3, p["neon"], "neon"),
+              shell(-3.7, 0.2, 4.95, -3.4, 6.6, 5.1, p["neon"], "neon")),
+    ], parent=2))
+    return [vest, vest_lights, pack, pack_lights]
+
+
+def maxtac_arms(p):
+    """Stacked black pauldrons, and gauntlets with a launcher along the outside of each forearm."""
+    arm = part([
+        shell(-3.35, -2.3, -2.35, 1.25, 10.3, 2.35, p["suit"], "carbon"),
+        shell(-4.0, -0.6, -2.8, 1.2, 1.2, 2.8, p["steel"]),
+        shell(-3.75, 1.2, -2.65, 1.2, 2.7, 2.65, p["steel"]),
+        shell(-3.85, 3.7, -1.7, -3.2, 5.5, 1.7, p["steel"], "ribbed"),
+        shell(-3.75, 5.2, -2.75, 1.45, 9.0, 2.75, p["black"], panel=True, mark={"front": "07"}, ink=p["ink"]),
+        shell(-3.55, 9.0, -2.55, 1.35, 10.4, 2.55, p["steel"], "ribbed"),
+        # launcher: a block with two tubes
+        shell(-4.9, 5.0, -1.8, -3.7, 8.4, 1.8, p["black"], panel=True),
+        shell(-4.75, 8.3, -1.4, -3.85, 9.3, -0.2, p["steel"], "ribbed"),
+        shell(-4.75, 8.3, 0.2, -3.85, 9.3, 1.4, p["steel"], "ribbed"),
+    ])
+    # the top plate tips outwards
+    cap = part([shell(-3.4, -1.6, -3.2, 2.7, 1.5, 3.2, p["black"], panel=True, mark={"right": "MT", "left": "MT"}, ink=p["ink"])],
+               pivot=(-1.2, -2.0, 0), rot=(0, 0, -9), parent=0)
+    lights = glow(part([
+        shell(-5.0, 5.6, -0.25, -4.85, 7.8, 0.25, p["neon"], "neon"),
+        shell(-2.6, 0.2, -2.9, -0.2, 0.5, -2.75, p["neon"], "neon"),
+        shell(-2.6, 1.85, -2.75, -0.2, 2.1, -2.6, p["neon"], "neon"),
+    ], parent=0))
+    return limb_pair([arm, cap, lights], "right_arm", "left_arm")
+
+
+def maxtac_legs(p):
+    """Layered black leg armour with ridged knees, a holster on each thigh and steel-toed boots."""
+    leg = part([
+        shell(-2.4, -0.1, -2.35, 2.05, 12.0, 2.35, p["suit"], "carbon"),
+        shell(-2.85, 0.6, -2.9, 1.8, 2.9, 0.4, p["black"], panel=True),
+        shell(-2.7, 2.9, -2.8, 1.75, 4.7, 0.2, p["steel"]),
+        # holster and strap
+        shell(-2.6, 3.1, -2.85, 1.9, 3.6, 2.6, p["suit"], "carbon"),
+        shell(-3.5, 0.9, -0.2, -2.35, 4.9, 2.0, p["steel"], "ribbed"),
+        shell(-3.35, -0.2, 0.1, -2.5, 1.1, 1.1, p["black"]),
+        # knee
+        shell(-2.1, 4.9, -3.2, 1.7, 7.3, -2.1, p["black"], panel=True),
+        shell(-0.7, 4.7, -3.65, 0.3, 7.5, -3.1, p["steel"]),
+        # greave and calf
+        shell(-2.75, 7.5, -2.9, 1.95, 10.6, 0.6, p["black"], panel=True, mark={"right": "MT", "left": "MT"}, ink=p["ink"]),
+        shell(-0.7, 7.6, -3.25, 0.3, 10.4, -2.8, p["steel"]),
+        shell(-2.55, 7.7, 0.4, 1.95, 10.4, 2.75, p["steel"], "ribbed"),
+        shell(-1.9, 7.4, 2.6, 1.5, 9.9, 3.2, p["black"], panel=True),
+        shell(-2.0, 0.9, 2.2, 1.6, 2.7, 2.9, p["black"], panel=True),
+        shell(-1.8, 2.8, 2.2, 1.5, 4.5, 2.75, p["steel"]),
+        # boot
+        shell(-2.7, 10.3, -2.8, 2.0, 12.05, 2.75, p["black"]),
+        shell(-2.5, 10.9, -3.6, 1.9, 12.04, -2.6, p["steel"]),
+    ])
+    lights = glow(part([
+        shell(-2.15, 7.9, -3.0, -1.85, 10.1, -2.85, p["neon"], "neon"),
+        shell(-2.3, 1.2, -3.0, 1.2, 1.45, -2.85, p["neon"], "neon"),
+    ], parent=0))
+    return limb_pair([leg, lights], "right_leg", "left_leg")
+
+
+def netrunner_implant(p):
+    """Never drawn on anyone: this is only what its picture on the loadout screens is taken of."""
+    board = part([
+        shell(-7, -1, -7, 7, 0.6, 7, p["board"], "circuit", line=p["trace"][0]),
+        shell(-7.6, -0.6, -7.6, 7.6, 1.3, 7.6, p["steel"]),
+        *both(shell(-6.6, -1.9, -6.6, -4.2, -0.6, -4.2, p["steel"], panel=True),
+              shell(-6.6, -1.9, 4.2, -4.2, -0.6, 6.6, p["steel"], panel=True)),
+        # the core's seat
+        shell(-3.9, -2.2, -3.9, 3.9, -0.8, 3.9, p["black"], panel=True),
+        # contacts along two edges
+        *(shell(x, -1.35, 7.0, x + 1.0, 0.3, 9.4, p["gold"], "chrome") for x in (-5.5, -3.7, -1.9, -0.1, 1.7, 3.5)),
+        *(shell(x, -1.35, -9.4, x + 1.0, 0.3, -7.0, p["gold"], "chrome") for x in (-5.5, -3.7, -1.9, -0.1, 1.7, 3.5)),
+        # leads curling off the side
+        shell(7.4, -1.0, -3.2, 9.2, 0.4, -1.6, p["black"], "ribbed"),
+        shell(7.4, -1.0, 1.6, 9.2, 0.4, 3.2, p["black"], "ribbed"),
+    ])
+    core = glow(part([
+        shell(-2.9, -3.0, -2.9, 2.9, -2.0, 2.9, p["neon"], "optic"),
+        *both(shell(-6.0, -2.1, -6.0, -4.8, -1.8, -4.8, p["neon"], "neon"), shell(-6.0, -2.1, 4.8, -4.8, -1.8, 6.0, p["neon"], "neon")),
+        shell(9.1, -0.7, -2.9, 9.5, 0.1, -1.9, p["neon"], "neon"),
+        shell(9.1, -0.7, 1.9, 9.5, 0.1, 2.9, p["neon"], "neon"),
+    ], parent=0))
+    return [board, core]
+
+
+TRAUMA = {"white": ("#f3f5f7", "#a9b1bd"), "suit": ("#2c3038", "#121418"), "dark": ("#3c424c", "#1b1e24"),
+          "accent": ("#ff5a2c", "#b9300f"), "glass": ("#0f2a24", "#06110f"), "neon": ("#8dffc8", "#12d98a")}
+MAXTAC = {"black": ("#3a3e47", "#191b20"), "suit": ("#24272d", "#0d0e11"), "steel": ("#5a606c", "#2a2d34"),
+          "ink": "#eef0f4", "neon": ("#ff6a5e", "#ff1524")}
+DECK = {"board": ("#123038", "#081519"), "trace": ("#3fd9c9", "#1a7d78"), "steel": ("#59606e", "#23262d"),
+        "black": ("#2b2f38", "#121419"), "gold": ("#ffe19a", "#b57f22"), "neon": ("#8ff6ff", "#19c8e6")}
+
+# worn, but never seen: only the loadout screens show a picture
+NEURAL = {
+    "netrunner_implant": dict(name="Netrunner Implant", res=4, parts=netrunner_implant(DECK)),
+}
+
 CYBER_HEAD = {
+    "trauma_helmet": dict(name="Trauma Team Helmet", res=4, parts=trauma_helmet(TRAUMA)),
+    "maxtac_helmet": dict(name="MaxTac Helmet", res=4, parts=maxtac_helmet(MAXTAC)),
     "cyber_optics": dict(name="Kiroshi Optics", res=4,
                          parts=cyber_optics({"frame": ("#eef1f6", "#7a8190"), "socket": ("#2b2e37", "#101116"), "lens": ("#ff8a8a", "#ff1f3d")})),
     "jaw_plate": dict(name="Jaw Plate", res=4, parts=jaw_plate(TALIA)),
 }
 
 CYBER_BACK = {
+    "trauma_vest": dict(name="Trauma Team Vest", res=4, parts=trauma_vest(TRAUMA)),
+    "maxtac_rig": dict(name="MaxTac Rig", res=4, parts=maxtac_rig(MAXTAC)),
     "chrono_spine": dict(name="Sandevistan", res=4, afterimage=True,
                          parts=chrono_spine({"core": ("#2a2d36", "#121318"), "plate": ("#e9edf5", "#7c8494"), "neon": ("#9dffcf", "#21e6a0")})),
 }
@@ -617,6 +962,8 @@ ARMS = {
     "arm_blades": dict(name="Mantis Blades", res=4,
                        parts=arm_blades({"housing": ("#33363f", "#15161b"), "blade": ("#ffe9f4", "#c43a7a"), "neon": ("#ff7ad9", "#ff2f9a")})),
     "cyber_arms": dict(name="Cyberarms", res=4, parts=cyber_arms(TALIA)),
+    "trauma_arms": dict(name="Trauma Team Arms", res=4, parts=trauma_arms(TRAUMA)),
+    "maxtac_arms": dict(name="MaxTac Gauntlets", res=4, parts=maxtac_arms(MAXTAC)),
 }
 
 LEGS = {
@@ -624,6 +971,8 @@ LEGS = {
                         parts=leaper_legs({"plate": ("#f1f3f8", "#8a91a0"), "joint": ("#2b2e37", "#101116"), "rod": ("#ffd27a", "#b07a1e"),
                                            "neon": ("#ffd84a", "#ff8a1a")})),
     "cyber_legs": dict(name="Cyberlegs", res=4, parts=cyber_legs(TALIA)),
+    "trauma_legs": dict(name="Trauma Team Legs", res=4, parts=trauma_legs(TRAUMA)),
+    "maxtac_legs": dict(name="MaxTac Greaves", res=4, parts=maxtac_legs(MAXTAC)),
 }
 
 # --------------------------------------------------------------------------------------------- uv
@@ -663,10 +1012,10 @@ def pack(parts):
 
 def main():
     spec = json.load(open(SPEC))
-    for g in ("arms", "legs"):
+    for g in ("arms", "legs", "neural"):
         spec.setdefault(g, {})
         spec["order"].setdefault(g, [])
-    for group, items in (("back", WINGS), ("back", CYBER_BACK), ("head", HATS), ("head", CYBER_HEAD), ("arms", ARMS), ("legs", LEGS)):
+    for group, items in (("back", WINGS), ("back", CYBER_BACK), ("head", HATS), ("head", CYBER_HEAD), ("arms", ARMS), ("legs", LEGS), ("neural", NEURAL)):
         for key, w in items.items():
             entry = {"name": w["name"]}
             entry["texture"] = pack(w["parts"])
@@ -679,14 +1028,15 @@ def main():
             spec[group][key] = entry
             if key not in spec["order"][group]:
                 spec["order"][group].append(key)
-    spec["order"]["back"] = ["angel_wings", "phoenix_wings", "raven_wings", "retro_wings", "demon_wings", "dragon_wings", "fairy_wings", "butterfly_wings", "mech_wings", "chrono_spine", "backpack"]
+    spec["order"]["back"] = ["angel_wings", "phoenix_wings", "raven_wings", "retro_wings", "demon_wings", "dragon_wings", "fairy_wings", "butterfly_wings", "mech_wings", "chrono_spine", "trauma_vest", "maxtac_rig", "backpack"]
     spec["order"]["arms"] = list(ARMS)
     spec["order"]["legs"] = list(LEGS)
-    spec["order"]["head"] = ["tophat", "crown", "halo", "witch_hat", "wizard_hat", "beanie", "cowboy_hat", "viking_helmet", "flower_crown", "propeller_cap", "cat_ears", "bunny_ears", "horns", "party_hat", "headphones", "cyber_optics", "jaw_plate"]
+    spec["order"]["head"] = ["tophat", "crown", "halo", "witch_hat", "wizard_hat", "beanie", "cowboy_hat", "viking_helmet", "flower_crown", "propeller_cap", "cat_ears", "bunny_ears", "horns", "party_hat", "headphones", "cyber_optics", "jaw_plate", "trauma_helmet", "maxtac_helmet"]
+    spec["order"]["neural"] = list(NEURAL)
     with open(SPEC, "w") as f:
         json.dump(spec, f, indent=2)
         f.write("\n")
-    print(f"wrote {len(WINGS)} wings, {len(HATS)} hats and {len(CYBER_BACK) + len(ARMS) + len(LEGS)} cyberware")
+    print(f"wrote {len(WINGS)} wings, {len(HATS)} hats and {len(CYBER_BACK) + len(ARMS) + len(LEGS) + len(NEURAL)} cyberware")
 
 
 if __name__ == "__main__":

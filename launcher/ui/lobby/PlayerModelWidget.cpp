@@ -125,9 +125,7 @@ void PlayerModelWidget::addCosmetics()
             f.texture = q.texture;
             part.faces.append(f);
         }
-        part.center = piece.center;
         part.cosmetic = i;
-        part.behindBody = piece.behindBody;
         // rebuild() adds head, body, right arm, left arm, right leg, left leg in that order
         switch (piece.attach) {
             case CosmeticMesh::Attach::ArmR:
@@ -236,7 +234,6 @@ void PlayerModelWidget::addBox(Part& part,
         }
         for (int i = 0; i < 4; i++)
             f.corners[i] = s.c[i];
-        f.overlay = overlay;
         part.faces.append(f);
     }
 }
@@ -266,7 +263,6 @@ void PlayerModelWidget::rebuild()
         grow(mn, mx, inflateHead, omn, omx);
         addBox(head, m_skin, 32, 0, 8, 8, 8, omn, omx, true, false);
         head.pivot = QVector3D(0, 24, 0);
-        head.center = QVector3D(0, 28, 0);
         m_parts.append(head);
     }
     // body
@@ -278,7 +274,6 @@ void PlayerModelWidget::rebuild()
             grow(mn, mx, inflate, omn, omx);
             addBox(body, m_skin, 16, 32, 8, 12, 4, omn, omx, true, false);
         }
-        body.center = QVector3D(0, 18, 0);
         m_parts.append(body);
     }
     // right arm (viewer's left)
@@ -291,7 +286,6 @@ void PlayerModelWidget::rebuild()
             addBox(arm, m_skin, 40, 32, armW, 12, 4, omn, omx, true, false);
         }
         arm.pivot = QVector3D(-4 - armW / 2.0f, 22, 0);
-        arm.center = QVector3D(-4 - armW / 2.0f, 18, 0);
         arm.swing = 6;
         arm.spread = -5;
         arm.phase = 0;
@@ -309,7 +303,6 @@ void PlayerModelWidget::rebuild()
             addBox(arm, m_skin, 40, 16, armW, 12, 4, mn, mx, false, true);
         }
         arm.pivot = QVector3D(4 + armW / 2.0f, 22, 0);
-        arm.center = QVector3D(4 + armW / 2.0f, 18, 0);
         arm.swing = 6;
         arm.spread = 5;
         arm.phase = static_cast<float>(M_PI);
@@ -324,7 +317,6 @@ void PlayerModelWidget::rebuild()
             grow(mn, mx, inflate, omn, omx);
             addBox(leg, m_skin, 0, 32, 4, 12, 4, omn, omx, true, false);
         }
-        leg.center = QVector3D(-2, 6, 0);
         m_parts.append(leg);
     }
     // left leg
@@ -338,7 +330,6 @@ void PlayerModelWidget::rebuild()
         } else {
             addBox(leg, m_skin, 0, 16, 4, 12, 4, mn, mx, false, true);
         }
-        leg.center = QVector3D(2, 6, 0);
         m_parts.append(leg);
     }
     addCosmetics();
@@ -393,16 +384,11 @@ void PlayerModelWidget::paintEvent(QPaintEvent*)
     }
 
     struct Drawable {
-        float depth;
-        int order;
         const Face* face;
-        QPolygonF poly;
+        MeshRaster::Corner c[4];
     };
-    struct PartDraw {
-        float depth;
-        QList<Drawable> faces;
-    };
-    QList<PartDraw> parts;
+    QList<Drawable> faces;
+    QRectF bounds;
     // arm blades flick out now and then (and stay out on a still picture, which shows them best)
     float deploy = 1;
     if (m_animated) {
@@ -430,52 +416,28 @@ void PlayerModelWidget::paintEvent(QPaintEvent*)
             local = limbPose(part);
         }
         const QMatrix4x4 m = view * local;
-        PartDraw pd;
-        QVector3D center = local.map(part.center);
-        if (part.behindBody)
-            center.setZ(qMin(center.z(), -2.5f));
-        pd.depth = view.map(center).z();
         for (const auto& face : part.faces) {
             QVector3D c[4];
             for (int i = 0; i < 4; i++)
                 c[i] = m.map(face.corners[i]);
             const QVector3D normal = QVector3D::crossProduct(c[3] - c[0], c[1] - c[0]);
-            const QVector3D centerPoint = (c[0] + c[2]) * 0.5f;
-            const QVector3D toCamera = QVector3D(0, 0, camera) - centerPoint;
+            const QVector3D toCamera = QVector3D(0, 0, camera) - (c[0] + c[2]) * 0.5f;
             if (QVector3D::dotProduct(normal, toCamera) <= 0)
                 continue;  // facing away
             Drawable dr;
-            dr.depth = centerPoint.z();
-            dr.order = face.overlay ? 1 : 0;
             dr.face = &face;
-            dr.poly << project(c[0]) << project(c[1]) << project(c[2]) << project(c[3]);
-            pd.faces.append(dr);
-        }
-        std::sort(pd.faces.begin(), pd.faces.end(), [](const Drawable& a, const Drawable& b) {
-            if (a.order != b.order)
-                return a.order < b.order;
-            return a.depth < b.depth;
-        });
-        parts.append(pd);
-    }
-    std::sort(parts.begin(), parts.end(), [](const PartDraw& a, const PartDraw& b) { return a.depth < b.depth; });
-
-    for (const auto& pd : parts) {
-        for (const auto& dr : pd.faces) {
-            const QImage& tex = dr.face->texture;
-            QPolygonF source;
-            source << QPointF(0, 0) << QPointF(tex.width(), 0) << QPointF(tex.width(), tex.height()) << QPointF(0, tex.height());
-            QTransform transform;
-            if (!QTransform::quadToQuad(source, dr.poly, transform))
-                continue;
-            painter.save();
-            painter.setTransform(transform);
-            // pixel art stays crisp when enlarged; HD textures drawn smaller than they are get filtered instead of speckling
-            painter.setRenderHint(QPainter::SmoothPixmapTransform, CosmeticMesh::shrinks(tex, dr.poly));
-            painter.drawImage(QPointF(0, 0), tex);
-            painter.restore();
+            for (int i = 0; i < 4; i++) {
+                dr.c[i] = { project(c[i]), 1.0f / (camera - c[i].z()) };
+                bounds |= QRectF(dr.c[i].at, QSizeF(0.01, 0.01));
+            }
+            faces.append(dr);
         }
     }
+    m_raster.begin(bounds & QRectF(rect()), devicePixelRatioF());
+    for (const auto& dr : std::as_const(faces))
+        m_raster.quad(dr.c, dr.face->texture);
+    const QImage& picture = m_raster.finish();
+    painter.drawImage(m_raster.origin(), picture);
 }
 
 void PlayerModelWidget::mousePressEvent(QMouseEvent* event)
