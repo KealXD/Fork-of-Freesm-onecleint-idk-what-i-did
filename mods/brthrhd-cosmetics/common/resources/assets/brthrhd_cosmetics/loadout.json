@@ -2,23 +2,27 @@
  "slots": {
   "head": {
    "name": "Head",
-   "caption": "Hats, optics and face plates"
+   "caption": "Hats, helmets, optics and face plates"
   },
   "arms": {
    "name": "Arms",
-   "caption": "Blades and limb replacements"
+   "caption": "Blades, armour and limb replacements"
   },
   "legs": {
    "name": "Legs",
-   "caption": "Tendons and limb replacements"
+   "caption": "Tendons, armour and limb replacements"
   },
   "back": {
    "name": "Back",
-   "caption": "Wings, spine and packs"
+   "caption": "Wings, spine, packs and vests"
   },
   "cape": {
    "name": "Cape",
    "caption": "Capes, yours included"
+  },
+  "neural": {
+   "name": "Neural",
+   "caption": "Under the skin. Nobody sees it."
   }
  },
  "items": {
@@ -129,6 +133,22 @@
      "Glows",
      "HD"
     ]
+   },
+   "trauma_helmet": {
+    "type": "Armour",
+    "about": "White full-face helmet. The visor runs a heartbeat, hopefully the client's.",
+    "traits": [
+     "Glows",
+     "HD"
+    ]
+   },
+   "maxtac_helmet": {
+    "type": "Armour",
+    "about": "Black full-face helmet with one very large red eye. The last thing a psycho sees.",
+    "traits": [
+     "Glows",
+     "HD"
+    ]
    }
   },
   "arms": {
@@ -148,6 +168,22 @@
      "Glows",
      "HD"
     ]
+   },
+   "trauma_arms": {
+    "type": "Armour",
+    "about": "White pauldrons and gauntlets, with a vitals scanner on each forearm.",
+    "traits": [
+     "Glows",
+     "HD"
+    ]
+   },
+   "maxtac_arms": {
+    "type": "Armour",
+    "about": "Stacked black pauldrons and a twin launcher on each gauntlet. Not loaded.",
+    "traits": [
+     "Glows",
+     "HD"
+    ]
    }
   },
   "legs": {
@@ -163,6 +199,22 @@
    "cyber_legs": {
     "type": "Cyberware",
     "about": "Full replacements for both legs: white plating, black joints, lit seams.",
+    "traits": [
+     "Glows",
+     "HD"
+    ]
+   },
+   "trauma_legs": {
+    "type": "Armour",
+    "about": "White plates over a black undersuit, with a med kit strapped to each thigh.",
+    "traits": [
+     "Glows",
+     "HD"
+    ]
+   },
+   "maxtac_legs": {
+    "type": "Armour",
+    "about": "Layered black greaves with ridged knees, holsters and steel toecaps.",
     "traits": [
      "Glows",
      "HD"
@@ -256,6 +308,22 @@
      "HD"
     ]
    },
+   "trauma_vest": {
+    "type": "Armour",
+    "about": "A plated vest with a trauma kit and oxygen on the back. The plates tuck under a real chestplate.",
+    "traits": [
+     "Glows",
+     "HD"
+    ]
+   },
+   "maxtac_rig": {
+    "type": "Armour",
+    "about": "A heavy breastplate and a cooled power unit. The plates tuck under a real chestplate.",
+    "traits": [
+     "Glows",
+     "HD"
+    ]
+   },
    "backpack": {
     "type": "Pack",
     "about": "Worn leather with a front pocket. Purely for show.",
@@ -317,6 +385,16 @@
     "about": "Black and white. A classic.",
     "traits": [
      "Physics"
+    ]
+   }
+  },
+  "neural": {
+   "netrunner_implant": {
+    "type": "Cyberware",
+    "about": "Quickhacks every player within 20 blocks: their screens go black for a few seconds. Only works on people who allow it.",
+    "traits": [
+     "Quickhack",
+     "Not visible"
     ]
    }
   }

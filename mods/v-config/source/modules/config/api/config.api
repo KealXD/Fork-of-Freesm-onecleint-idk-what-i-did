@@ -177,12 +177,15 @@ public class org/polyfrost/oneconfig/api/config/v1/Tree : org/polyfrost/oneconfi
 public abstract interface class org/polyfrost/oneconfig/api/config/v1/WardrobePage {
 	public static final field METADATA Ljava/lang/String;
 	public abstract fun caption (Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;)Ljava/lang/String;
+	public abstract fun change (Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Quickhack;)V
 	public abstract fun change (Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Settings;)V
 	public abstract fun figure (Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Figure;)Ljava/lang/Object;
 	public abstract fun font (I)[B
 	public abstract fun items (Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;)Ljava/util/List;
 	public abstract fun name (Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;)Ljava/lang/String;
 	public abstract fun picture (Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;Ljava/lang/String;)[B
+	public abstract fun quickhack ()Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Quickhack;
+	public abstract fun quickhackSeconds ()[I
 	public abstract fun revision ()I
 	public abstract fun settings ()Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Settings;
 	public abstract fun statuses ()Ljava/util/List;
@@ -232,9 +235,17 @@ public final class org/polyfrost/oneconfig/api/config/v1/WardrobePage$Place : ja
 	public static final field CAPE Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;
 	public static final field HEAD Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;
 	public static final field LEGS Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;
+	public static final field NEURAL Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;
 	public static final field TRAIL Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;
 	public static fun valueOf (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;
 	public static fun values ()[Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/WardrobePage$Quickhack {
+	public final field allow Z
+	public final field key Ljava/lang/String;
+	public final field seconds I
+	public fun <init> (Ljava/lang/String;IZ)V
 }
 
 public final class org/polyfrost/oneconfig/api/config/v1/WardrobePage$Settings {

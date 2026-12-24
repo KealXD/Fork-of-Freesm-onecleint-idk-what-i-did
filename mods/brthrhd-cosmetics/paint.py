@@ -306,6 +306,28 @@ def solid(style, name, tx, ty, px, py, a, b, args):
         return a if int(tx * 4 + (0 if name in ("front", "back") else 2)) % 2 == 0 else b
     if style == "propeller":
         return a if tx < 0.5 else b
+    # armour
+    if style == "armour":
+        return armour(name, px, py, a, b, args)
+    if style == "visor":
+        return visor(name, px, py, a, b, args)
+    if style == "circuit":
+        return circuit(name, px, py, a, b, args)
+    if style == "ribbed":
+        # rubber or cooling fins: ridges across, lit from above
+        ridge = py % 3 if name not in ("top", "bottom") else 1
+        c = mix(a, b, 0.25 + 0.5 * ty)
+        return mix(c, (255, 255, 255), 0.14) if ridge == 0 else shade(c, 0.55) if ridge == 2 else c
+    if style == "optic":
+        # a lens: a hot centre in rings, with a dark rim
+        if name not in ("front", "top"):
+            return b
+        r = math.hypot(tx - 0.5, ty - 0.5) * 2
+        if r > 1.02:
+            return shade(b, 0.28)
+        if r < 0.3:
+            return mix(a, (255, 255, 255), 0.75)
+        return a if r < 0.5 else shade(b, 0.62) if r < 0.62 else b if r < 0.86 else shade(b, 0.5)
     # cyberware
     if style == "carbon":
         weave = ((px // 2) + (py // 2)) % 2
@@ -335,6 +357,131 @@ def solid(style, name, tx, ty, px, py, a, b, args):
     return None
 
 
+# ---- armour: painted plate with bevels, panel lines, bolts and stencilled lettering ----
+
+FONT = {
+    "T": ("###", ".#.", ".#.", ".#.", ".#."), "R": ("##.", "#.#", "##.", "#.#", "#.#"), "A": (".#.", "#.#", "###", "#.#", "#.#"),
+    "U": ("#.#", "#.#", "#.#", "#.#", "###"), "M": ("#...#", "##.##", "#.#.#", "#...#", "#...#"), "X": ("#.#", "#.#", ".#.", "#.#", "#.#"),
+    "C": ("###", "#..", "#..", "#..", "###"), "0": ("###", "#.#", "#.#", "#.#", "###"), "7": ("###", "..#", ".#.", ".#.", ".#."),
+    "+": (".##.", "####", "####", ".##."),
+}
+
+
+def lettering(text, W, H, big):
+    """The pixels of a face its lettering covers: in the middle, as large as asked for."""
+    rows = max(len(FONT[ch]) for ch in text)
+    lines = [".".join(FONT[ch][r] if r < len(FONT[ch]) else "." * len(FONT[ch][0]) for ch in text) for r in range(rows)]
+    k = 1
+    while big and (k + 1) * len(lines[0]) <= W * 0.62 and (k + 1) * rows <= H * 0.62:
+        k += 1
+    w, h = len(lines[0]) * k, rows * k
+    if w > W or h > H:
+        raise SystemExit(f"{text!r} ({w}x{h}) doesn't fit a {W}x{H} px face")
+    x0, y0 = (W - w) // 2, (H - h) // 2
+    return {(x0 + x, y0 + y) for y in range(h) for x in range(w) if lines[y // k][x // k] == "#"}, (x0, y0, w, h)
+
+
+def armour(name, px, py, a, b, args):
+    W, H = args["_w"], args["_h"]
+    ty = (py + 0.5) / H
+    side = name in ("front", "back", "left", "right")
+    c = mix(a, b, 0.04 + 0.34 * ty) if side else mix(a, b, 0.05)
+    if args.get("tank"):  # round: light down the middle, dark at the edges
+        r = abs((px + 0.5) / W - 0.42) * 2
+        c = mix(shade(a, 1.12), b, min(1.0, r * r * 1.1))
+    edge = min(px, py, W - 1 - px, H - 1 - py)
+    if min(W, H) >= 4:
+        if py == 0 or px == 0:
+            c = mix(c, (255, 255, 255), 0.34)  # the light catches the upper edges
+        elif py == H - 1 or px == W - 1:
+            c = shade(c, 0.62)
+    mark = args.get("mark", {}).get(name)
+    letters, area = lettering(mark, W, H, args.get("big")) if mark else ((), None)
+    if args.get("low") and mark:
+        letters, area = {(x, y + H // 5) for x, y in letters}, (area[0], area[1] + H // 5, area[2], area[3])
+    clear = area and area[0] - 2 <= px < area[0] + area[2] + 2 and area[1] - 2 <= py < area[1] + area[3] + 2
+    if args.get("panel") and side and min(W, H) >= 10 and not clear:
+        # an inset panel: a dark groove with a lit lower lip, its corners cut, and a bolt in each
+        n = 2
+        corner = min(px, W - 1 - px) + min(py, H - 1 - py)
+        inside = edge > n and corner > 2 * n + 2
+        if (edge == n and corner >= 2 * n + 2) or (edge >= n and corner == 2 * n + 2):
+            c = shade(c, 0.58)
+        elif edge == n + 1 and inside and (py > H // 2 or px > W // 2):
+            c = mix(c, (255, 255, 255), 0.16)
+        elif edge == 1 and corner == 2:
+            c = shade(c, 0.5)
+        if W >= 24 and px == W // 2 and inside and not mark and H >= 12:
+            c = shade(c, 0.66)  # a seam down the middle
+    if args.get("vents") == name and H >= 12 and W >= 20:
+        if W * 0.28 < px < W * 0.72 and H * 0.42 < py < H * 0.82:
+            c = shade(b, 0.35) if (py - int(H * 0.42)) % 3 != 1 else mix(a, b, 0.5)
+    if args.get("grille") and name == "front":
+        if W * 0.32 < px < W * 0.68 and 2 <= py < H - 2:
+            c = shade(b, 0.3) if px % 2 else mix(a, b, 0.7)
+    if args.get("flap") and side:
+        fold = max(2, round(H * 0.4))
+        if py == fold:
+            c = shade(c, 0.5)
+        elif py == fold + 1:
+            c = mix(c, (255, 255, 255), 0.12)
+        if abs(px - (W - 1) / 2) < 1.1 and fold - 2 <= py < fold + 1:
+            c = mix(a, (255, 255, 255), 0.35)  # the popper
+    if args.get("stripe") and side and not args.get("tank") and hash01(px, py, 11) > 0.96:
+        c = shade(c, 0.78)  # scuffs
+    elif edge <= 1 and min(W, H) >= 8 and hash01(px, py, ord(name[0])) > 0.93:
+        c = mix(c, (150, 152, 158), 0.55)  # chipped along the edges
+    if (px, py) in letters:
+        c = rgb(args["ink"])
+    return c
+
+
+def heartbeat(t):
+    """Height (0 to 1) of a heart trace at t from 0 to 1."""
+    points = ((0, 0.5), (0.34, 0.5), (0.4, 0.62), (0.45, 0.5), (0.5, 0.08), (0.56, 0.95), (0.61, 0.42), (0.66, 0.5), (0.74, 0.36), (0.8, 0.5), (1, 0.5))
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        if t <= x1:
+            return y0 + (y1 - y0) * (t - x0) / (x1 - x0)
+    return 0.5
+
+
+def visor(name, px, py, a, b, args):
+    """Dark glass with a lit rim, a slanted reflection and, if asked for, a heart trace."""
+    W, H = args["_w"], args["_h"]
+    line = rgb(args["line"])
+    c = mix(b, a, (py + 0.5) / H)
+    if name in ("top", "bottom"):
+        return shade(c, 0.8)
+    if (px + py) % (W + 7) in (6, 7, 8, 10):
+        c = mix(c, (190, 255, 230), 0.16)
+    if py % 3 == 0:
+        c = mix(c, line, 0.06)
+    if py in (0, H - 1):
+        c = mix(c, line, 0.45)
+    if args.get("show") == "pulse" and name in ("front", "right", "left") and W >= 10:
+        at, was = (heartbeat(max(0.0, (px + d) / W)) for d in (0.5, -0.5))
+        lo, hi = sorted((1.5 + at * (H - 4), 1.5 + was * (H - 4)))
+        d = lo - py if py < lo else py - hi if py > hi else 0
+        if d < 0.6:
+            c = mix(line, (255, 255, 255), 0.25)
+        elif d < 1.7:
+            c = mix(c, line, 0.32)
+    return c
+
+
+def circuit(name, px, py, a, b, args):
+    """A board: traces running in lanes with a pad where they end."""
+    if name != "top":
+        return mix(a, b, 0.6)
+    line = rgb(args["line"])
+    lane, along = (px, py) if (px // 14 + py // 14) % 2 else (py, px)
+    if lane % 3 == 1:
+        run = hash01(lane, along // 9, 3)
+        if run > 0.3:
+            return mix(line, (255, 255, 255), 0.4) if along % 9 == 0 else mix(a, line, 0.75)
+    return mix(a, b, 0.5 * hash01(px // 2, py // 2, 1))
+
+
 def paint_face(img, rect, a, b, style, cube, res):
     name, x0, y0, fw, fh = rect
     if fw <= 0 or fh <= 0:
@@ -358,7 +505,7 @@ def paint_face(img, rect, a, b, style, cube, res):
                         continue  # see-through
                     c = a
             elif c is None:
-                c = solid(style, name, tx, ty, px, py, a, b, args) or a
+                c = solid(style, name, tx, ty, px, py, a, b, dict(args, _w=fw * res, _h=fh * res)) or a
             img.putpixel((x0 * res + px, y0 * res + py), (*shade(c, lit), 255))
 
 
@@ -466,7 +613,7 @@ def paint_cape(key):
 def main():
     spec = json.load(open(os.path.join(ASSETS, "wearables.json")))
     n = 0
-    for kind in ("head", "back", "arms", "legs"):
+    for kind in ("head", "back", "arms", "legs", "neural"):
         for key, w in spec[kind].items():
             paint_wearable(kind, key, w)
             n += 1

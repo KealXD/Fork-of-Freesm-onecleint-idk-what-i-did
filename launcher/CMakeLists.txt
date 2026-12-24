@@ -903,6 +903,8 @@ SET(LAUNCHER_SOURCES
     brthrhd/ModScanner.cpp
     brthrhd/Cosmetics.h
     brthrhd/Cosmetics.cpp
+    brthrhd/GameKeys.h
+    brthrhd/GameKeys.cpp
     brthrhd/VConfig.h
     brthrhd/VConfig.cpp
     brthrhd/ModPlan.h
@@ -943,6 +945,8 @@ SET(LAUNCHER_SOURCES
     ui/lobby/PartyPanel.cpp
     ui/lobby/CosmeticMesh.h
     ui/lobby/CosmeticMesh.cpp
+    ui/lobby/MeshRaster.h
+    ui/lobby/MeshRaster.cpp
     ui/lobby/PlayerModelWidget.h
     ui/lobby/PlayerModelWidget.cpp
     ui/lobby/LobbyScene.h

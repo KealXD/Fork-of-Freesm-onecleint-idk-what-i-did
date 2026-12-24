@@ -17,7 +17,12 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 
-internal enum class Act { Open, Home, Wear, Unequip, ShowOthers, TrailOn, TrailClassic, TrailSurge, TrailFast, WearTrailItem, Status, Leave }
+internal enum class Act { Open, Home, Wear, Unequip, ShowOthers, TrailOn, TrailClassic, TrailSurge, TrailFast, WearTrailItem, HackKey, HackTime, HackAllow, Status, Leave }
+
+private val PLACES = Place.entries.size
+
+/** How many places are down the left side of the character; the others are down the right. */
+internal const val LEFT_PLACES = 4
 
 /** Something that can be pointed at. */
 internal data class Hot(
@@ -30,9 +35,9 @@ internal data class Hot(
 /** Everything drawn at a fixed spot, worked out once per size. */
 internal class Geometry {
     var u = 1f
-    val home = Array(6) { Rect.Zero }
-    val block = Array(6) { Rect.Zero }
-    val tabs = Array(6) { Rect.Zero }
+    val home = Array(PLACES) { Rect.Zero }
+    val block = Array(PLACES) { Rect.Zero }
+    val tabs = Array(PLACES) { Rect.Zero }
     var back = Rect.Zero
     var leave = Rect.Zero
     var bar = Rect.Zero
@@ -46,6 +51,11 @@ internal class Geometry {
     var trailClassic = Rect.Zero
     var trailSurge = Rect.Zero
     var trailFast = Rect.Zero
+    var hacks = Rect.Zero
+    var hackKey = Rect.Zero
+    var hackKeyButton = Rect.Zero
+    var hackTimes: List<Rect> = emptyList()
+    var hackAllow = Rect.Zero
     var columns = 1
     var cellW = 0f
     var cellH = 0f
@@ -66,6 +76,10 @@ internal class WardrobeView(
     val figure = WardrobePage.Figure()
     var onLeave: () -> Unit = {}
     var onSound: () -> Unit = {}
+
+    /** Told when the page starts and stops waiting for a key. */
+    var onListening: (Boolean) -> Unit = {}
+    var keyName: (String) -> String = { it }
     var animated = true
 
     var width = 0f
@@ -137,6 +151,13 @@ internal class WardrobeView(
     private var worn: Map<Place, String> = emptyMap()
     lateinit var settings: WardrobePage.Settings
         private set
+    lateinit var quickhack: WardrobePage.Quickhack
+        private set
+    val hackTimes: IntArray = page.quickhackSeconds()
+
+    /** Waiting for the key to quickhack with. */
+    var listening = false
+        private set
     var statuses: List<WardrobePage.Status> = emptyList()
         private set
     /** Filled in the background: someone's own cape can be a 4K picture. */
@@ -154,6 +175,7 @@ internal class WardrobeView(
         items = Place.entries.associateWith { page.items(it) }
         worn = Place.entries.associateWith { page.worn(it) }
         settings = page.settings()
+        quickhack = page.quickhack()
         statuses = page.statuses()
         for ((at, list) in items) for (item in list) picture(at, item.id)
         for (id in listOf("icon", "classic", "surge")) picture(Place.TRAIL, id)
@@ -216,6 +238,7 @@ internal class WardrobeView(
 
     fun openPlace(to: Place) {
         if (place == to) return
+        stopListening()
         place = to
         lastPlace = to
         swap = 0f
@@ -240,6 +263,7 @@ internal class WardrobeView(
 
     fun goHome() {
         val from = place ?: return
+        stopListening()
         place = null
         settleCamera()
         hover = -1
@@ -269,10 +293,32 @@ internal class WardrobeView(
         rebuild()
     }
 
+    private fun change(quickhack: WardrobePage.Quickhack) {
+        page.change(quickhack)
+        reload()
+        rebuild()
+    }
+
+    fun stopListening() {
+        if (!listening) return
+        listening = false
+        onListening(false)
+        rebuild()
+    }
+
+    /** The key to quickhack with was pressed. */
+    fun heard(key: String) {
+        if (!listening) return
+        stopListening()
+        onSound()
+        change(WardrobePage.Quickhack(key, quickhack.seconds, quickhack.allow))
+    }
+
     private fun activate(hot: Hot) {
         if (!hot.enabled || hot.act == Act.Status) return
         onSound()
         val s = settings
+        val q = quickhack
         when (hot.act) {
             Act.Open -> openPlace(Place.entries[hot.index])
             Act.Home -> goHome()
@@ -284,6 +330,13 @@ internal class WardrobeView(
             Act.TrailSurge -> change(WardrobePage.Settings(s.showOthers, s.trail, true, s.fastOnly))
             Act.TrailFast -> change(WardrobePage.Settings(s.showOthers, s.trail, s.surge, !s.fastOnly))
             Act.WearTrailItem -> wear(Place.BACK, page.trailItem())
+            Act.HackKey -> if (listening) stopListening() else {
+                listening = true
+                onListening(true)
+                rebuild()
+            }
+            Act.HackTime -> change(WardrobePage.Quickhack(q.key, hackTimes[hot.index], q.allow))
+            Act.HackAllow -> change(WardrobePage.Quickhack(q.key, q.seconds, !q.allow))
             Act.Leave -> onLeave()
             Act.Status -> {}
         }
@@ -334,19 +387,20 @@ internal class WardrobeView(
         g.back = box(margin, 26 * u, 104 * u, 34 * u)
         g.bar = Rect(margin, 118 * u, margin + 12 * u, h - 112 * u)
 
-        // home: three places down each side of the character
+        // home: places down each side of the character
         val top = 92 * u
         val bottom = h - 74 * u
         val tile = 94 * u
         val head = 24 * u
         val blockH = tile + head
         val near = (w * 0.18f).coerceIn(196 * u, 330 * u)
-        for (i in 0 until 6) {
-            val left = i < 3
-            val row = i % 3
-            val inner = near + if (row == 1) 38 * u else 0f
+        for (i in 0 until PLACES) {
+            val left = i < LEFT_PLACES
+            val rows = if (left) LEFT_PLACES else PLACES - LEFT_PLACES
+            val row = if (left) i else i - LEFT_PLACES
+            val inner = near + if (row in 1..rows - 2) 38 * u else 0f
             val outer = min(inner + 306 * u, w / 2 - margin - 26 * u)
-            val mid = (top + (bottom - top) * floatArrayOf(0.17f, 0.5f, 0.83f)[row]).coerceIn(top + blockH / 2, max(top + blockH / 2, bottom - blockH / 2))
+            val mid = (top + (bottom - top) * (if (rows == 4) 0.12f + 0.2533f * row else 0.17f + 0.33f * row)).coerceIn(top + blockH / 2, max(top + blockH / 2, bottom - blockH / 2))
             val y = mid - blockH / 2
             g.block[i] = if (left) box(w / 2 - outer, y, outer - inner, blockH) else box(w / 2 + inner, y, outer - inner, blockH)
             g.home[i] = box(if (left) w / 2 - inner - tile else w / 2 + inner, y + head, tile, tile)
@@ -355,8 +409,8 @@ internal class WardrobeView(
         // a place open: tabs, the character, the list
         val tabH = 58 * u
         val tabGap = 8 * u
-        val tabTop = (h - (6 * tabH + 5 * tabGap)) / 2 + 4 * u
-        for (i in 0 until 6) g.tabs[i] = box(margin, tabTop + i * (tabH + tabGap), 66 * u, tabH)
+        val tabTop = (h - (PLACES * tabH + (PLACES - 1) * tabGap)) / 2 + 4 * u
+        for (i in 0 until PLACES) g.tabs[i] = box(margin, tabTop + i * (tabH + tabGap), 66 * u, tabH)
         val panelX = max(w * 0.47f, w - margin - 640 * u).coerceAtMost(w - margin - 470 * u)
         g.panel = Rect(panelX, 78 * u, w - margin, h - 70 * u)
         g.details = Rect(panelX, g.panel.bottom - 148 * u, g.panel.right, g.panel.bottom)
@@ -365,6 +419,12 @@ internal class WardrobeView(
         g.columns = max(2, ((g.grid.width + gap) / (112 * u + gap)).toInt())
         g.cellW = (g.grid.width - gap * (g.columns - 1)) / g.columns
         g.cellH = g.cellW + 16 * u
+        // the implants share their page with what they do
+        if (lastPlace == Place.NEURAL) {
+            g.cellW = min(g.cellW, 136 * u)
+            g.cellH = 120 * u
+            g.grid = box(g.grid.left, g.grid.top, g.grid.width, g.cellH)
+        }
         val rows = (cellCount + g.columns - 1) / g.columns
         g.contentH = rows * g.cellH + (rows - 1) * gap
         scrollTo = scrollTo.coerceIn(0f, maxScroll)
@@ -381,6 +441,19 @@ internal class WardrobeView(
         g.trailClassic = box(panelX, y, cardW, cardH)
         g.trailSurge = box(panelX + cardW + 14 * u, y, cardW, cardH)
         g.trailFast = box(panelX, y + cardH + 16 * u, g.panel.width, 46 * u)
+
+        // quickhacks, between the implants and the details
+        val row = 36 * u
+        val spare = max(0f, g.details.top - 16 * u - g.panel.top - 78 * u - 120 * u - 150 * u)
+        g.hacks = box(panelX, g.panel.top + 78 * u + 120 * u + 12 * u + min(spare * 0.35f, 24 * u), g.panel.width, 22 * u)
+        val step = row + 6 * u + min(spare * 0.12f, 12 * u)
+        g.hackKey = box(panelX, g.hacks.bottom + 4 * u, g.panel.width, row)
+        g.hackKeyButton = box(g.hackKey.right - 170 * u, g.hackKey.top + 2 * u, 170 * u, row - 4 * u)
+        val chip = 40 * u
+        g.hackTimes = hackTimes.indices.map {
+            box(g.panel.right - (hackTimes.size - it) * (chip + 6 * u) + 6 * u, g.hackKey.top + step + 3 * u, chip, row - 6 * u)
+        }
+        g.hackAllow = box(panelX, g.hackKey.top + 2 * step, g.panel.width, row)
 
         // footer
         val footY = h - 48 * u
@@ -431,6 +504,25 @@ internal class WardrobeView(
                 add(Hot(shown(cell(0)), Act.Wear, label = "Nothing"))
                 items[open].orEmpty().forEachIndexed { i, item ->
                     add(Hot(shown(cell(i + 1)), Act.Wear, id = item.id, label = item.name + if (item.id == on) ", equipped" else ""))
+                }
+                if (open == Place.NEURAL) {
+                    val q = quickhack
+                    add(
+                        Hot(
+                            g.hackKeyButton, Act.HackKey, label = if (listening) "Press a key or mouse button" else "Quickhack key, ${keyName(q.key)}",
+                            tip = if (listening) "Press the key or mouse button to use. Escape keeps ${keyName(q.key)}."
+                            else "Press it in game to black out the screen of every player within 20 blocks. It recharges for 15 seconds.",
+                        ),
+                    )
+                    hackTimes.forEachIndexed { i, t ->
+                        add(Hot(g.hackTimes[i], Act.HackTime, i, label = "$t ${if (t == 1) "second" else "seconds"}" + if (t == q.seconds) ", selected" else ""))
+                    }
+                    add(
+                        Hot(
+                            g.hackAllow, Act.HackAllow, label = "Others can quickhack you, ${state(q.allow)}",
+                            tip = "Switched off, your screen never goes black, whoever tries.",
+                        ),
+                    )
                 }
                 if (itemOf(open, on) != null) {
                     val u = g.u
@@ -553,6 +645,7 @@ internal class WardrobeView(
             if (hot?.act == Act.Open) { // turn towards what is being pointed at; the right side's places are on the back
                 yaw = when (Place.entries[hot.index]) {
                     Place.HEAD -> 22f
+                    Place.NEURAL -> 48f
                     Place.ARMS -> 26f
                     Place.LEGS -> 20f
                     else -> -112f
@@ -568,6 +661,7 @@ internal class WardrobeView(
         fun fit(tall: Float, wide: Float) = min((height - 130 * u) / tall, room / wide)
         return when (at) {
             Place.HEAD -> Shot(28f, 6f, fit(15f, 14f), x, y + 10 * u, 28.6f)
+            Place.NEURAL -> Shot(152f, 7f, fit(17f, 15f), x, y + 6 * u, 26.8f, -1f)
             Place.ARMS -> Shot(30f, 6f, fit(23f, 20f), x, y, 17f)
             Place.LEGS -> Shot(32f, 8f, fit(19f, 15f), x, y, 7.5f)
             Place.BACK -> if (wings) Shot(168f, 8f, fit(36f, 43f), x, y, 18f, -3f) else Shot(146f, 8f, fit(20f, 17f), x, y, 19f, -2f)
@@ -702,6 +796,10 @@ internal class WardrobeView(
 
     /** One step out of whatever is open; false when there is nothing to leave but the page. */
     fun stepBack(): Boolean {
+        if (listening) {
+            stopListening()
+            return true
+        }
         if (place == null) return false
         onSound()
         goHome()

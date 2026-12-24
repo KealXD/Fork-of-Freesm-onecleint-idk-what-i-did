@@ -92,7 +92,7 @@ public final class FigurePreview {
         s.showCape = true;
 
         CosmeticsHolder holder = (CosmeticsHolder) s;
-        holder.brthrhd$setCosmetics(new Selection(look.cape, look.head, look.back, look.arms, look.legs));
+        holder.brthrhd$setCosmetics(new Selection(look.cape, look.head, look.back, look.arms, look.legs, ""));
         holder.brthrhd$setDeploy(look.deploy);
         holder.brthrhd$setGhosts(trail(s, look));
         return s;

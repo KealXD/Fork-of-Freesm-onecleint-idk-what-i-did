@@ -202,6 +202,10 @@ class PartyClient : public QObject {
     bool m_allowOffline = false;
     QSet<QString> m_uploadedCapes;
     void fetchMemberCosmetics();
+    /** Gets running games what they need for quickhacks, now and then a new one. */
+    void refreshGameTicket(bool now);
+    qint64 m_gameTicketAt = 0;
+    QTimer m_gameTicketTimer;
     QHash<QString, Cosmetics::Selection> m_memberCosmetics;  // by dashless uuid
     QHash<QString, qint64> m_memberCosmeticsAsked;
     QStringList m_memberCosmeticsWanted;  // drawn capes the server already has (this session)

@@ -46,14 +46,12 @@ struct Quad {
 struct Piece {
     /** In the piece's own frame: Minecraft model units around its pivot for hats and wings; lobby model space for the cape. */
     QList<Quad> quads;
-    QVector3D center;  // same frame, for sorting
-    bool onHead = false;      // turns with the head (hats), otherwise with the body
+    bool onHead = false;           // turns with the head (hats), otherwise with the body
     Attach attach = Attach::Body;  // limb pieces (arm blades, leg struts) swing with that limb
-    bool glow = false;        // drawn at full brightness (neon strips, lenses)
-    bool afterimage = false;  // leaves a smear of afterimages behind a moving character
-    bool behindBody = false;  // sorted behind the body it's worn on (wings, backpacks, the cape)
-    int parent = -1;          // jointed pieces hang off an earlier piece
-    QVector3D pivot, rot;     // Minecraft pose: offset and rotation in degrees (Z, then Y, then X)
+    bool glow = false;             // drawn at full brightness (neon strips, lenses)
+    bool afterimage = false;       // leaves a smear of afterimages behind a moving character
+    int parent = -1;               // jointed pieces hang off an earlier piece
+    QVector3D pivot, rot;          // Minecraft pose: offset and rotation in degrees (Z, then Y, then X)
     Motion motion = Motion::None;
     QVector3D amount;  // flap/sway degrees per axis, spin speed in y
     float lag = 0;
@@ -78,9 +76,6 @@ bool hasAfterimage(const QList<Piece>& pieces);
  * (the body leaning forward), keeping it clear of the back. deploy (0..1) swings arm blades out;
  * stride (-1..1, the right leg's swing) pumps leg struts.
  */
-/** Whether tex drawn onto the screen polygon poly ends up smaller than the texture itself. */
-bool shrinks(const QImage& tex, const QPolygonF& poly);
-
 QVector<QMatrix4x4> poses(const QList<Piece>& pieces, float t, float walk = 0, float capeTilt = 0, float deploy = 0, float stride = 0);
 
 }  // namespace CosmeticMesh

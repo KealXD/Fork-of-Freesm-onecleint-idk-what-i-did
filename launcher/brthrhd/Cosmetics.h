@@ -22,9 +22,9 @@ class MinecraftInstance;
 
 namespace Cosmetics {
 
-enum class Slot { Cape, Head, Back, Arms, Legs };
+enum class Slot { Cape, Head, Back, Arms, Legs, Neural };
 /** Every slot, in display order. */
-inline constexpr Slot kSlots[] = { Slot::Cape, Slot::Head, Slot::Back, Slot::Arms, Slot::Legs };
+inline constexpr Slot kSlots[] = { Slot::Cape, Slot::Head, Slot::Back, Slot::Arms, Slot::Legs, Slot::Neural };
 
 struct Item {
     Slot slot = Slot::Cape;
@@ -38,10 +38,12 @@ struct Selection {
     QString back;
     QString arms;
     QString legs;
+    QString neural;  // an implant under the skin: nobody sees it, or gets told about it
     bool operator==(const Selection& o) const
     {
-        return cape == o.cape && head == o.head && back == o.back && arms == o.arms && legs == o.legs;
+        return cape == o.cape && head == o.head && back == o.back && arms == o.arms && legs == o.legs && neural == o.neural;
     }
+    /** Nothing that can be seen. */
     bool isEmpty() const { return cape.isEmpty() && head.isEmpty() && back.isEmpty() && arms.isEmpty() && legs.isEmpty(); }
     QJsonObject toJson() const;
     QString& operator[](Slot slot);
@@ -55,10 +57,19 @@ QString slotName(Slot slot);
 
 
 /** Settings: CosmeticCape, CosmeticHead, CosmeticBack, CosmeticArms, CosmeticLegs, CosmeticsInGame, CosmeticsShowOthers, CosmeticsSprintSmear,
- * CosmeticsSmearStyle, CosmeticsSmearFastOnly. */
+ * CosmeticsSmearStyle, CosmeticsSmearFastOnly, and for quickhacks (the netrunner implant) CosmeticNeural, CosmeticsHackKey,
+ * CosmeticsHackSeconds, CosmeticsAllowHacks. */
 Selection current();
 void setCurrent(const Selection& selection);
 bool inGameEnabled();
+
+/** How long a quickhack can be set to last, in seconds. */
+inline constexpr int kHackSeconds[] = { 1, 2, 3, 5, 8, 10 };
+/**
+ * What lets running games send and receive quickhacks: a ticket from the party server, in a file of its own next to the
+ * launcher's data so it never ends up in an exported instance. Empty takes it away.
+ */
+void setGameTicket(const QString& ticket);
 
 /** Drawn and imported capes: 64x32 up to 4096x2048 ("4K"), and a PNG of at most 12 MB. */
 constexpr int kMaxCapeWidth = 4096;

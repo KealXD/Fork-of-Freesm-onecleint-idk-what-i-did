@@ -17,6 +17,7 @@ import javax.imageio.ImageIO;
 import net.brthrhd.cosmetics.BrthrhdCosmeticsCommon;
 import net.brthrhd.cosmetics.Catalogue;
 import net.brthrhd.cosmetics.CosmeticsStore;
+import net.brthrhd.cosmetics.Quickhacks;
 import net.brthrhd.cosmetics.Selection;
 import net.brthrhd.cosmetics.client.FigurePreview;
 import org.polyfrost.oneconfig.api.config.v1.WardrobePage;
@@ -90,6 +91,7 @@ final class CosmeticsWardrobe implements WardrobePage {
         Selection s = store().selfPicks();
         return switch (place) {
             case HEAD -> s.head();
+            case NEURAL -> s.neural();
             case ARMS -> s.arms();
             case LEGS -> s.legs();
             case BACK -> s.back();
@@ -102,7 +104,7 @@ final class CosmeticsWardrobe implements WardrobePage {
     public void wear(Place place, String id) {
         Selection s = store().selfPicks();
         apply(new Selection(place == Place.CAPE ? id : s.cape(), place == Place.HEAD ? id : s.head(), place == Place.BACK ? id : s.back(),
-                            place == Place.ARMS ? id : s.arms(), place == Place.LEGS ? id : s.legs()), settings());
+                            place == Place.ARMS ? id : s.arms(), place == Place.LEGS ? id : s.legs(), place == Place.NEURAL ? id : s.neural()), settings(), hacks());
     }
 
     @Override
@@ -113,11 +115,31 @@ final class CosmeticsWardrobe implements WardrobePage {
 
     @Override
     public void change(Settings settings) {
-        apply(store().selfPicks(), settings);
+        apply(store().selfPicks(), settings, hacks());
     }
 
-    private void apply(Selection picks, Settings s) {
-        store().applyInGame(picks, s.showOthers, s.trail, s.surge, s.fastOnly);
+    private static Quickhacks.Settings hacks() {
+        return store().quickhacks().settings();
+    }
+
+    @Override
+    public Quickhack quickhack() {
+        Quickhacks.Settings q = hacks();
+        return new Quickhack(q.key(), q.seconds(), q.allow());
+    }
+
+    @Override
+    public void change(Quickhack q) {
+        apply(store().selfPicks(), settings(), new Quickhacks.Settings(q.key, q.seconds, q.allow));
+    }
+
+    @Override
+    public int[] quickhackSeconds() {
+        return Quickhacks.SECONDS.clone();
+    }
+
+    private void apply(Selection picks, Settings s, Quickhacks.Settings hacks) {
+        store().applyInGame(picks, s.showOthers, s.trail, s.surge, s.fastOnly, hacks);
         changed.run();
     }
 

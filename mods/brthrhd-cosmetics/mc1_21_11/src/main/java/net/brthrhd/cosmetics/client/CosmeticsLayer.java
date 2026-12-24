@@ -79,13 +79,13 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
         if (sel.isEmpty()) return;
         int overlay = LivingEntityRenderer.getOverlayCoords(state, 0.0F);
         // hats always show, even over a helmet. Wings take the elytra's place (WingsLayerMixin hides it);
-        // anything else on the back is hidden by an elytra.
+        // anything else on the back is hidden by an elytra, but for the plates of a vest.
         if (!sel.head().isEmpty()) draw(Wearables.head(sel.head()), poseStack, collector, light, overlay, state);
         if (!sel.back().isEmpty()) {
             Wearables.Wearable back = Wearables.back(sel.back());
             // the Chrono Spine is hidden under any chestplate (it would only poke through it, and costs frames)
             boolean underArmour = Wearables.afterimage(sel.back()) && !state.chestEquipment.isEmpty();
-            if (back != null && !underArmour && (back.model().isWings() || !state.chestEquipment.has(DataComponents.GLIDER)))
+            if (back != null && !underArmour && (back.model().fitsElytra() || !state.chestEquipment.has(DataComponents.GLIDER)))
                 draw(back, poseStack, collector, light, overlay, state);
         }
         // cyberware on the arms and legs rides on those limbs

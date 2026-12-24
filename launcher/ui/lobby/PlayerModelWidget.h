@@ -25,6 +25,7 @@
 #include <QWidget>
 
 #include "ui/lobby/CosmeticMesh.h"
+#include "ui/lobby/MeshRaster.h"
 
 /**
  * A small software 3D renderer for a Minecraft-style player skin.
@@ -62,18 +63,15 @@ class PlayerModelWidget : public QWidget {
     struct Face {
         QVector3D corners[4];  // TL, TR, BR, BL in model space
         QImage texture;
-        bool overlay = false;
     };
     struct Part {
         QList<Face> faces;
         QVector3D pivot;
-        QVector3D center;
         float swing = 0;   // degrees of idle swing (around X)
         float spread = 0;  // degrees outward (around Z)
         float phase = 0;
         int cosmetic = -1;  // index into m_cosmetics
         int limb = -1;      // a cosmetic worn on an arm or leg: index of that limb in m_parts
-        bool behindBody = false;
     };
 
     void rebuild();
@@ -89,6 +87,7 @@ class PlayerModelWidget : public QWidget {
     QColor m_shadow = QColor(0, 0, 0, 90);
     QList<Part> m_parts;
     QList<CosmeticMesh::Piece> m_cosmetics;
+    MeshRaster m_raster;
     float m_yaw = -24;
     float m_pitch = 8;
     float m_userYaw = 0;

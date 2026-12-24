@@ -396,6 +396,89 @@ test('cosmetics: players save their own picks, anyone can look them up by accoun
     assert.equal(res.status, 400);
 });
 
+test('quickhacks: only with the implant, only between games, one at a time', async () => {
+    // Node's WebSocket (undici) takes headers this way
+    const game = async (token) => {
+        const t = await api(token, 'POST', '/v1/game/ticket', {});
+        assert.equal(t.status, 200, JSON.stringify(t.body));
+        const ws = new WebSocket(`${BASE.replace('http', 'ws')}/v1/game/ws`, { headers: { Authorization: `Bearer ${t.body.ticket}` } });
+        const g = { ws, ticket: t.body.ticket, got: [] };
+        ws.onmessage = (e) => e.data !== 'pong' && g.got.push(JSON.parse(e.data));
+        g.next = async (type) => {
+            for (let i = 0; i < 100; i++) {
+                const at = g.got.findIndex((x) => x.type === type);
+                if (at >= 0) return g.got.splice(at, 1)[0];
+                await new Promise((r) => setTimeout(r, 30));
+            }
+            throw new Error(`no ${type} packet`);
+        };
+        g.send = (packet) => ws.send(JSON.stringify(packet));
+        await new Promise((resolve, reject) => {
+            ws.onopen = resolve;
+            ws.onerror = () => reject(new Error('refused'));
+        });
+        return g;
+    };
+    const runner = await player('NetRunner');
+    const victim = await player('Victim');
+    const uuids = (await Promise.all([runner, victim].map((p) => api(p.token, 'GET', '/v1/me')))).map((r) => r.body.me.uuid);
+
+    // a sign-in isn't a game ticket, and a ticket isn't a sign-in
+    await assert.rejects(new Promise((resolve, reject) => {
+        const ws = new WebSocket(`${BASE.replace('http', 'ws')}/v1/game/ws`, { headers: { Authorization: `Bearer ${runner.token}` } });
+        ws.onopen = resolve;
+        ws.onerror = () => reject(new Error('refused'));
+    }));
+    assert.equal((await api(null, 'POST', '/v1/game/ticket', {})).status, 401);
+    const a = await game(runner.token);
+    const b = await game(victim.token);
+    assert.equal((await api(a.ticket, 'GET', '/v1/me')).status, 401);
+
+    const targets = [{ uuid: uuids[1], name: 'Victim' }];
+    a.send({ type: 'Hack', targets, seconds: 3 });
+    assert.equal((await a.next('HackRefused')).reason, 'no_implant');
+
+    let res = await api(runner.token, 'PUT', '/v1/cosmetics/me', { neural: 'netrunner_implant', head: 'maxtac_helmet', back: 'maxtac_rig', arms: 'maxtac_arms', legs: 'maxtac_legs' });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    // nobody can look up who has one
+    res = await api(null, 'GET', `/v1/cosmetics?uuids=${uuids[0]}&names=netrunner`);
+    assert.deepEqual(res.body.cosmetics[uuids[0]], { head: 'maxtac_helmet', back: 'maxtac_rig', arms: 'maxtac_arms', legs: 'maxtac_legs' });
+    assert.equal(res.body.by_name.netrunner.neural, undefined);
+
+    // reaching nobody (yourself doesn't count) costs nothing; then a hit, however long it asks for
+    a.send({ type: 'Hack', targets: [{ uuid: uuids[0], name: 'NetRunner' }, { uuid: '00000000000000000000000000000009', name: 'Victim' }, null, 7], seconds: 3 });
+    assert.deepEqual(await a.next('HackSent'), { type: 'HackSent', reached: 0, seconds: 3, wait_ms: 0 });
+    a.send({ type: 'Hack', targets: [...targets, ...targets], seconds: 500 });
+    assert.deepEqual(await b.next('Hacked'), { type: 'Hacked', by: { uuid: uuids[0], name: 'NetRunner' }, seconds: 10 });
+    assert.equal((await a.next('HackSent')).reached, 1);
+    b.send({ type: 'HackResult', result: 'hit' });
+    assert.deepEqual(await a.next('HackResult'), { type: 'HackResult', name: 'Victim', result: 'hit' });
+    // answering twice, or when nobody asked, goes nowhere
+    b.send({ type: 'HackResult', result: 'blocked' });
+    a.send({ type: 'HackResult', result: 'hit' });
+    a.ws.send('not json');
+    a.send({ type: 'Hack', targets, seconds: 1 });
+    const refused = await a.next('HackRefused');
+    assert.equal(refused.reason, 'cooldown');
+    assert.ok(refused.wait_ms > 5000 && refused.wait_ms <= 15000);
+    assert.deepEqual([a.got, b.got], [[], []]);
+
+    // offline-mode worlds only know names
+    const other = await player('OtherRunner');
+    await api(other.token, 'PUT', '/v1/cosmetics/me', { neural: 'netrunner_implant' });
+    const c = await game(other.token);
+    c.send({ type: 'Hack', targets: [{ uuid: '00000000000030008000000000000009', name: 'victim', offline: true }], seconds: 2 });
+    assert.equal((await b.next('Hacked')).seconds, 2);
+
+    // a game alone doesn't make anyone look online
+    victim.ws.close();
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal((await api(victim.token, 'GET', '/v1/me')).body.me.online, false);
+    for (const g of [a, b, c]) g.ws.close();
+    runner.ws.close();
+    other.ws.close();
+});
+
 // a minimal valid PNG header of the given size (the server only reads the signature and IHDR)
 function pngHeader(w, h) {
     const b = Buffer.alloc(64);

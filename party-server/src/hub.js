@@ -40,11 +40,23 @@ const MESSAGES_PER_MINUTE = 30;
 // BRTHRHD Cosmetics catalogue (the art ships in the cosmetics mod); anything else is refused
 export const COSMETICS = {
     cape: new Set(['tungsten', 'platinum', 'ember', 'aurora', 'sakura', 'ocean', 'forest', 'void', 'sunset', 'checker']),
-    head: new Set(['tophat', 'crown', 'halo', 'cat_ears', 'horns', 'party_hat', 'headphones', 'witch_hat', 'wizard_hat', 'beanie', 'cowboy_hat', 'viking_helmet', 'flower_crown', 'propeller_cap', 'bunny_ears', 'cyber_optics', 'jaw_plate']),
-    back: new Set(['angel_wings', 'demon_wings', 'butterfly_wings', 'backpack', 'dragon_wings', 'phoenix_wings', 'raven_wings', 'retro_wings', 'fairy_wings', 'mech_wings', 'chrono_spine']),
-    arms: new Set(['arm_blades', 'cyber_arms']),
-    legs: new Set(['leaper_legs', 'cyber_legs']),
+    head: new Set(['tophat', 'crown', 'halo', 'cat_ears', 'horns', 'party_hat', 'headphones', 'witch_hat', 'wizard_hat', 'beanie', 'cowboy_hat', 'viking_helmet', 'flower_crown', 'propeller_cap', 'bunny_ears', 'cyber_optics', 'jaw_plate', 'trauma_helmet', 'maxtac_helmet']),
+    back: new Set(['angel_wings', 'demon_wings', 'butterfly_wings', 'backpack', 'dragon_wings', 'phoenix_wings', 'raven_wings', 'retro_wings', 'fairy_wings', 'mech_wings', 'chrono_spine', 'trauma_vest', 'maxtac_rig']),
+    arms: new Set(['arm_blades', 'cyber_arms', 'trauma_arms', 'maxtac_arms']),
+    legs: new Set(['leaper_legs', 'cyber_legs', 'trauma_legs', 'maxtac_legs']),
+    neural: new Set(['netrunner_implant']),
 };
+// Quickhacks: whoever wears the netrunner implant can black out the screens of players near them in game, for a few
+// seconds, if those players let it happen. The cosmetics mod does the seeing (who is near, whether the hacker really
+// is in the same world, whether you allow it); this only carries it between the two games and keeps it in check.
+const HACK_IMPLANT = 'netrunner_implant';
+const HACK_MAX_SECONDS = 10;
+const HACK_COOLDOWN = 15 * 1000;
+const HACK_MAX_TARGETS = 32;
+const HACK_REPLY_WINDOW = 10 * 1000;
+const GAME_TICKET_TTL = 48 * 3600 * 1000; // what a game gets instead of your sign-in: good for quickhacks and nothing else
+const MAX_GAME_TICKETS = 8;
+const MAX_GAME_SOCKETS = 4;
 const MAX_COSMETIC_LOOKUP = 64;
 // capes players draw in the launcher: id = "c_" + the start of the PNG's SHA-256
 const CUSTOM_CAPE_ID = /^c_[0-9a-f]{24}$/;
@@ -147,6 +159,9 @@ export class Hub extends DurableObject {
                 text TEXT NOT NULL, at INTEGER NOT NULL, seen INTEGER DEFAULT 0);
             CREATE INDEX IF NOT EXISTS messages_pair ON messages(src, dst, id);
             CREATE INDEX IF NOT EXISTS messages_unread ON messages(dst, seen);
+            CREATE TABLE IF NOT EXISTS game_tickets(token TEXT PRIMARY KEY, player TEXT NOT NULL, expires INTEGER NOT NULL);
+            CREATE INDEX IF NOT EXISTS game_tickets_player ON game_tickets(player);
+            CREATE TABLE IF NOT EXISTS quickhacks(player TEXT PRIMARY KEY, at INTEGER NOT NULL);
         `);
         // offline-mode / LAN worlds use name-based UUIDs, so picks are also findable by player name
         const cols = this.rows('PRAGMA table_info(cosmetics)').map((c) => c.name);
@@ -880,10 +895,131 @@ export class Hub extends DurableObject {
                 }
             }
         }
+        // a neural implant can't be seen, so nobody gets told about it
+        for (const worn of [...Object.values(out), ...Object.values(byName)]) delete worn.neural;
         return new Response(JSON.stringify({ cosmetics: out, by_name: byName }), {
             status: 200,
             headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=60' },
         });
+    }
+
+    // ------------------------------------------------------------------ quickhacks (sent between running games)
+
+    /** A ticket the launcher hands to a game it starts, so the game never holds the launcher's own sign-in. */
+    async issueGameTicket(me) {
+        const p = this.player(me);
+        if (!p || (!p.verified && !this.allowOffline)) {
+            throw new ApiError(403, 'not_verified', 'Sign in with a Microsoft or Ely.by account to use quickhacks.');
+        }
+        const t = Date.now();
+        const ticket = randomHex(32);
+        const old = this.rows('SELECT token FROM game_tickets WHERE player = ? ORDER BY expires DESC', me);
+        for (const r of old.slice(MAX_GAME_TICKETS - 1)) this.sql.exec('DELETE FROM game_tickets WHERE token = ?', r.token);
+        this.sql.exec('INSERT INTO game_tickets(token, player, expires) VALUES (?, ?, ?)', await sha256Hex(ticket), me, t + GAME_TICKET_TTL);
+        return { ticket, expires_in: Math.floor(GAME_TICKET_TTL / 1000) };
+    }
+
+    /** A running game's connection. It has its own tag, so it never makes anyone look online. */
+    async acceptGame(request) {
+        if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') {
+            throw new ApiError(426, 'websocket_required', 'Expected a WebSocket.');
+        }
+        const header = request.headers.get('Authorization') || '';
+        const ticket = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+        const row = ticket ? this.row('SELECT * FROM game_tickets WHERE token = ?', await sha256Hex(ticket)) : null;
+        if (!row || row.expires < Date.now() || !this.player(row.player)) {
+            throw new ApiError(401, 'unauthorized', 'That game ticket is no longer valid.');
+        }
+        const open = this.gameSockets(row.player);
+        for (const ws of open.slice(0, Math.max(0, open.length - MAX_GAME_SOCKETS + 1))) {
+            try {
+                ws.close(1000, 'too many games');
+            } catch {
+                // already closed
+            }
+        }
+        const [client, server] = Object.values(new WebSocketPair());
+        this.ctx.acceptWebSocket(server, [`game:${row.player}`]);
+        server.serializeAttachment({ game: row.player, since: Date.now() });
+        await this.ensureAlarm();
+        return new Response(null, { status: 101, webSocket: client });
+    }
+
+    gameSockets(playerId) {
+        return this.ctx.getWebSockets(`game:${playerId}`).filter((ws) => ws.readyState === 1);
+    }
+
+    gameMessage(ws, player, message) {
+        let b = null;
+        try {
+            b = typeof message === 'string' && message.length <= 8192 ? JSON.parse(message) : null;
+        } catch {
+            b = null;
+        }
+        if (!b || typeof b !== 'object') return;
+        if (b.type === 'Hack') this.quickhack(ws, player, b);
+        else if (b.type === 'HackResult') this.hackResult(ws, player, b);
+    }
+
+    quickhack(ws, player, b) {
+        const reply = (packet) => ws.send(JSON.stringify(packet));
+        if (this.cosmeticsOf(player).neural !== HACK_IMPLANT) {
+            return reply({ type: 'HackRefused', reason: 'no_implant' });
+        }
+        const t = Date.now();
+        const last = this.row('SELECT at FROM quickhacks WHERE player = ?', player);
+        if (last && t - last.at < HACK_COOLDOWN) {
+            return reply({ type: 'HackRefused', reason: 'cooldown', wait_ms: HACK_COOLDOWN - (t - last.at) });
+        }
+        const seconds = Math.min(HACK_MAX_SECONDS, Math.max(1, Math.round(Number(b.seconds)) || 0));
+        const me = this.player(player);
+        const by = { uuid: me.uuid, name: me.name };
+        const hit = new Set();
+        for (const target of Array.isArray(b.targets) ? b.targets.slice(0, HACK_MAX_TARGETS) : []) {
+            if (!target || typeof target !== 'object') continue;
+            // offline-mode and LAN worlds give everyone a UUID made from their name, which no account has
+            const uuid = normalizeUuid(str(target.uuid, 40));
+            const name = str(target.name, 16).toLowerCase();
+            let who = uuid ? this.rows('SELECT id FROM players WHERE uuid = ?', uuid) : [];
+            if (!who.length && target.offline === true && /^[a-z0-9_]{1,16}$/.test(name)) {
+                who = this.rows('SELECT id FROM players WHERE name_lc = ?', name);
+            }
+            for (const { id } of who) {
+                if (id === player || hit.has(id)) continue;
+                for (const game of this.gameSockets(id)) {
+                    try {
+                        game.send(JSON.stringify({ type: 'Hacked', by, seconds }));
+                        game.serializeAttachment({ ...game.deserializeAttachment(), by: player, at: t });
+                        hit.add(id);
+                    } catch {
+                        // closed meanwhile
+                    }
+                }
+            }
+        }
+        // a hack that reaches nobody costs nothing
+        if (hit.size) {
+            this.sql.exec('INSERT INTO quickhacks(player, at) VALUES (?, ?) ON CONFLICT(player) DO UPDATE SET at = excluded.at', player, t);
+        }
+        reply({ type: 'HackSent', reached: hit.size, seconds, wait_ms: hit.size ? HACK_COOLDOWN : 0 });
+    }
+
+    /** What became of it, told by the game it was sent to and passed on to the hacker once. */
+    hackResult(ws, player, b) {
+        const a = ws.deserializeAttachment() || {};
+        const result = ['hit', 'blocked', 'busy'].includes(b.result) ? b.result : null;
+        const by = a.by;
+        if (!by || Date.now() - a.at > HACK_REPLY_WINDOW) return;
+        ws.serializeAttachment({ game: a.game, since: a.since });
+        if (!result) return; // not near the hacker after all: nothing to tell
+        const text = JSON.stringify({ type: 'HackResult', name: this.player(player).name, result });
+        for (const game of this.gameSockets(by)) {
+            try {
+                game.send(text);
+            } catch {
+                // closed meanwhile
+            }
+        }
     }
 
     async authenticate(request) {
@@ -1027,6 +1163,11 @@ export class Hub extends DurableObject {
             return this.capeImage(capeImage[1]);
         }
 
+        // ---- a running game's connection, let in by its ticket
+        if (path === '/v1/game/ws') {
+            return this.acceptGame(request);
+        }
+
         const me = await this.authenticate(request);
 
         // ---- your own cape image (raw PNG, before the JSON body is read)
@@ -1085,6 +1226,9 @@ export class Hub extends DurableObject {
         }
         if (method === 'PUT' && path === '/v1/cosmetics/me') {
             return json(200, { cosmetics: this.setCosmetics(me, b) });
+        }
+        if (method === 'POST' && path === '/v1/game/ticket') {
+            return json(200, await this.issueGameTicket(me));
         }
         if (method === 'PUT' && path === '/v1/presence') {
             return json(200, this.setPresence(me, b, ip));
@@ -1218,7 +1362,11 @@ export class Hub extends DurableObject {
         // Launchers only send "ping", which the auto-response answers without waking us.
         if (message === 'ping') {
             ws.send('pong');
+            return;
         }
+        // Games send quickhacks and what became of them.
+        const a = ws.deserializeAttachment();
+        if (a && a.game) this.gameMessage(ws, a.game, message);
     }
 
     async webSocketClose(ws, code) {
@@ -1297,6 +1445,8 @@ export class Hub extends DurableObject {
         this.sql.exec('DELETE FROM sessions WHERE expires < ?', t);
         this.sql.exec('DELETE FROM messages WHERE at < ?', t - MESSAGE_TTL);
         this.sql.exec('DELETE FROM challenges WHERE expires < ?', t);
+        this.sql.exec('DELETE FROM game_tickets WHERE expires < ?', t);
+        this.sql.exec('DELETE FROM quickhacks WHERE at < ?', t - HACK_COOLDOWN);
 
         const busy =
             this.ctx.getWebSockets().length > 0 ||
