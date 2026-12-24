@@ -75,3 +75,6 @@ ecm_add_test(LobbyParty_test.cpp LINK_LIBRARIES Launcher_logic Qt${QT_VERSION_MA
 
 ecm_add_test(VConfig_test.cpp LINK_LIBRARIES Launcher_logic Qt${QT_VERSION_MAJOR}::Test
     TEST_NAME VConfig)
+
+ecm_add_test(ModPlan_test.cpp LINK_LIBRARIES Launcher_logic Qt${QT_VERSION_MAJOR}::Test
+    TEST_NAME ModPlan)

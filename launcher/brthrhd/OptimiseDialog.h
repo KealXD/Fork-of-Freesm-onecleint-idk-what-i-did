@@ -13,6 +13,7 @@
 #include <QSet>
 #include <functional>
 
+#include "ModPlan.h"
 #include "ui/lobby/LobbySettings.h"
 
 class BaseInstance;
@@ -58,8 +59,10 @@ class OptimiseDialog : public QDialog {
     void updateRow(const Candidate& c);
     void maybeReady();
     void startInstall();
-    void resolveNext();
-    void downloadNext();
+    void nextStep();
+    void lookUp(const QString& project);
+    void download(const QString& project, const QJsonObject& version);
+    void installPicks();
     void applyJava();
     void finishInstall();
 
@@ -68,7 +71,6 @@ class OptimiseDialog : public QDialog {
     QString loadersQuery() const;
     QString versionsQuery() const;
     QJsonObject pickVersion(const QJsonArray& versions);
-    bool useOlderVersion(const QByteArray& jar);
 
     BaseInstance* m_instance = nullptr;
     LobbyStyle m_style;
@@ -86,14 +88,12 @@ class OptimiseDialog : public QDialog {
     bool m_done = false;
     bool m_lookupFailed = false;
 
-    // install queue
-    QList<QJsonObject> m_queue;         // versions to download
-    QSet<QString> m_queuedProjects;     // project ids already queued or installed
-    QStringList m_unresolved;           // project ids whose versions still need looking up
-    int m_downloadIndex = 0;
-    bool m_vConfig = false;                        // V Config stands in for OneConfig in this instance
-    QHash<QString, QList<QJsonObject>> m_older;    // by project id: what to try when the picked version needs a newer V Config
-    QHash<QString, QString> m_passedOver;          // by project id: the version that was picked first, and what was wrong with it
+    // install
+    QHash<QString, ModPlan::Installed> m_enabled;    // the jars that aren't turned off, by sha1
+    QHash<QString, QList<QJsonObject>> m_versions;  // of the offered mods, by project id, best first
+    ModPlan m_plan;
+    bool m_readJars = false;            // the loader goes by fabric.mod.json
+    QHash<QString, QByteArray> m_jars;  // downloaded, by version id
     QStringList m_notes;
     QStringList m_installed;
     QStringList m_failed;

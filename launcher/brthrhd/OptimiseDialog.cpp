@@ -47,6 +47,7 @@ const char* kApi = "https://api.modrinth.com/v2";
 
 struct ScanResult {
     QStringList sha1s;
+    QHash<QString, ModPlan::Installed> enabled;  // by sha1
     QSet<QString> ids;
     int count = 0;
 };
@@ -61,12 +62,24 @@ ScanResult scanMods(const QString& dir)
         if (f.open(QIODevice::ReadOnly)) {
             QCryptographicHash h(QCryptographicHash::Sha1);
             h.addData(&f);
-            r.sha1s << h.result().toHex();
+            const QString sha1 = h.result().toHex();
+            r.sha1s << sha1;
+            if (fi.suffix() == "jar")
+                r.enabled.insert(sha1, { fi.absoluteFilePath(), {}, {}, ModJar::read(fi.absoluteFilePath()) });
         }
     }
     for (const auto& mod : ModScanner::scan(dir, true, false))
         r.ids.insert(ModScanner::normalize(mod.id));
     return r;
+}
+
+QJsonObject primaryFile(const QJsonObject& version)
+{
+    QJsonObject file;
+    for (const auto& f : version.value("files").toArray())
+        if (file.isEmpty() || f.toObject().value("primary").toBool())
+            file = f.toObject();
+    return file;
 }
 
 bool isGcArg(const QString& arg)
@@ -422,44 +435,11 @@ QString OptimiseDialog::versionsQuery() const
 QJsonObject OptimiseDialog::pickVersion(const QJsonArray& versions)
 {
     // newest release, else newest beta, else whatever is newest
-    auto order = VConfig::preferredOrder(versions);
+    const auto order = VConfig::preferredOrder(versions);
     if (order.isEmpty())
         return {};
-    const auto pick = order.takeFirst();
-    m_older[pick.value("project_id").toString()] = order.mid(0, VConfig::kMaxOlderVersions);
-    return pick;
-}
-
-/**
- * A mod can need a newer OneConfig than the V Config in this launcher, which Modrinth doesn't tell: only the downloaded
- * jar does, and the game wouldn't start with it. Returns true when that's so: then the next older version is in its
- * place in the queue, or the mod is left out when there is none.
- */
-bool OptimiseDialog::useOlderVersion(const QByteArray& jar)
-{
-    if (!m_vConfig)
-        return false;
-    const auto meta = VConfig::readMeta(jar);
-    const QString pid = m_queue[m_downloadIndex].value("project_id").toString();
-    const QString why = VConfig::whyNot(meta, m_mcVersion);
-    if (why.isEmpty()) {
-        if (m_passedOver.contains(pid))
-            m_notes << tr("%1 %2 was used instead of %3.").arg(meta.name, meta.version, m_passedOver.value(pid));
-        return false;
-    }
-    if (!m_passedOver.contains(pid))
-        m_passedOver.insert(pid, tr("%1 (%2)").arg(meta.version, why));
-    auto& older = m_older[pid];
-    if (older.isEmpty()) {
-        m_failed << tr("%1 %2").arg(meta.name, m_passedOver.value(pid));
-        m_queue.removeAt(m_downloadIndex);
-        return true;
-    }
-    m_queue[m_downloadIndex] = older.takeFirst();
-    for (auto& c : m_candidates)
-        if (c.version.value("project_id").toString() == pid)
-            c.version = m_queue[m_downloadIndex];
-    return true;
+    m_versions[order.first().value("project_id").toString()] = order;
+    return order.first();
 }
 
 void OptimiseDialog::startChecks()
@@ -468,6 +448,7 @@ void OptimiseDialog::startChecks()
     auto watcher = new QFutureWatcher<ScanResult>(this);
     connect(watcher, &QFutureWatcher<ScanResult>::finished, this, [this, watcher] {
         const auto r = watcher->result();
+        m_enabled = r.enabled;
         scanDone(r.sha1s, r.ids, r.count);
         watcher->deleteLater();
     });
@@ -516,8 +497,15 @@ void OptimiseDialog::scanDone(const QStringList& sha1s, const QSet<QString>& mod
         --m_pending;
         m_lookupFailed = reply->error() != QNetworkReply::NoError;
         const auto obj = QJsonDocument::fromJson(reply->readAll()).object();
-        for (auto it = obj.begin(); it != obj.end(); ++it)
-            m_installedProjects.insert(it.value().toObject().value("project_id").toString());
+        for (auto it = obj.begin(); it != obj.end(); ++it) {
+            const auto version = it.value().toObject();
+            m_installedProjects.insert(version.value("project_id").toString());
+            const auto jar = m_enabled.find(it.key());
+            if (jar != m_enabled.end()) {
+                jar->project = version.value("project_id").toString();
+                jar->versionNumber = version.value("version_number").toString();
+            }
+        }
         afterHashes();
     });
 }
@@ -692,118 +680,152 @@ void OptimiseDialog::startInstall()
     }
     m_busy = true;
     m_go->setEnabled(false);
-    m_queue.clear();
-    m_queuedProjects = m_installedProjects;
-    // V Config comes with the launcher and is OneConfig under our name, so OneConfig itself isn't fetched as a dependency
-    m_vConfig = VConfig::covers(m_instance);
-    if (m_vConfig)
-        m_queuedProjects.insert(VConfig::kOneConfigProject);
-    m_unresolved.clear();
     m_installed.clear();
     m_failed.clear();
-    m_passedOver.clear();
     m_notes.clear();
+    m_jars.clear();
+    m_plan = {};
     if (m_loaderBox)
         m_loaderBox->setEnabled(false);
+    QList<Candidate*> chosen;
+    QSet<QString> present = m_installedProjects;
+    // V Config comes with the launcher and is OneConfig under our name, so OneConfig itself isn't fetched as a dependency
+    const bool vConfig = VConfig::covers(m_instance);
+    if (vConfig)
+        present.insert(VConfig::kOneConfigProject);
+    QSet<QString> projects = present;
     for (auto& c : m_candidates) {
         c.box->setEnabled(false);
         if (!m_lookupFailed && c.state == Candidate::State::Available && c.box->isChecked()) {
-            m_queue << c.version;
-            m_queuedProjects.insert(c.version.value("project_id").toString());
+            chosen << &c;
+            projects.insert(c.version.value("project_id").toString());
         }
     }
     // a chosen mod that declares itself incompatible with something installed or chosen is dropped
-    for (int i = m_queue.size() - 1; i >= 0; --i)
-        for (const auto& d : m_queue[i].value("dependencies").toArray()) {
+    for (int i = chosen.size() - 1; i >= 0; --i)
+        for (const auto& d : chosen[i]->version.value("dependencies").toArray()) {
             const auto dep = d.toObject();
-            if (dep.value("dependency_type").toString() == "incompatible" && m_queuedProjects.contains(dep.value("project_id").toString())) {
-                m_failed << tr("%1 (incompatible with another mod)").arg(m_queue[i].value("name").toString());
-                m_queuedProjects.remove(m_queue[i].value("project_id").toString());
-                m_queue.removeAt(i);
+            if (dep.value("dependency_type").toString() == "incompatible" && projects.contains(dep.value("project_id").toString())) {
+                m_failed << tr("%1 (incompatible with another mod)").arg(chosen[i]->version.value("name").toString());
+                projects.remove(chosen[i]->version.value("project_id").toString());
+                chosen.removeAt(i);
                 break;
             }
         }
+
+    m_plan.setPresent(present);
+    // only Fabric and Quilt go by what's in fabric.mod.json, which a jar for several loaders can have too
+    m_readJars = m_loaders.contains("fabric");
+    if (m_readJars) {
+        QList<ModPlan::Installed> installed;
+        for (const auto& jar : m_enabled)
+            if (!vConfig || !jar.jar.own.contains("oneconfig"))  // the launch step puts the current V Config in its place
+                installed << jar;
+        m_plan.setInstalled(installed);
+    }
+    if (vConfig) {
+        const QString mcVersion = m_mcVersion;
+        m_plan.setCheck([mcVersion](const VConfig::ModMeta& mod) { return VConfig::whyNot(mod, mcVersion); });
+        m_plan.addFixed(
+            { "oneconfig", "V Config", VConfig::bundledVersion(), VConfig::entryFor(m_mcVersion).value("depends").toObject() });
+    }
+    for (const auto* c : chosen) {
+        const QString project = c->version.value("project_id").toString();
+        m_plan.want(project, c->title, m_versions.value(project));
+    }
     m_status->setText(tr("Resolving dependencies…"));
     m_progress->setRange(0, 0);
-    m_downloadIndex = 0;
-    resolveNext();
+    nextStep();
 }
 
-void OptimiseDialog::resolveNext()
+/** Fetches what the plan asks for until it knows which versions go together. Nothing is installed before that. */
+void OptimiseDialog::nextStep()
 {
-    // collect required dependencies of everything queued that aren't installed or queued yet
-    for (const auto& v : m_queue)
-        for (const auto& d : v.value("dependencies").toArray()) {
-            const auto dep = d.toObject();
-            const QString pid = dep.value("project_id").toString();
-            if (dep.value("dependency_type").toString() == "required" && !pid.isEmpty() && !m_queuedProjects.contains(pid) &&
-                !m_unresolved.contains(pid))
-                m_unresolved << pid;
-        }
-    if (m_unresolved.isEmpty()) {
-        downloadNext();
-        return;
+    const auto step = m_plan.next();
+    switch (step.kind) {
+        case ModPlan::Step::Kind::LookUp:
+            lookUp(step.project);
+            break;
+        case ModPlan::Step::Kind::Download:
+            download(step.project, step.version);
+            break;
+        case ModPlan::Step::Kind::Done:
+            installPicks();
+            finishInstall();
+            break;
     }
-    const QString pid = m_unresolved.takeFirst();
-    m_queuedProjects.insert(pid);
+}
+
+void OptimiseDialog::lookUp(const QString& project)
+{
     QUrlQuery q;
     q.addQueryItem("loaders", loadersQuery());
     q.addQueryItem("game_versions", versionsQuery());
-    auto reply = get(QString(kApi) + "/project/" + pid + "/version?" + q.toString(QUrl::FullyEncoded));
-    connect(reply, &QNetworkReply::finished, this, [this, reply, pid] {
+    auto reply = get(QString(kApi) + "/project/" + project + "/version?" + q.toString(QUrl::FullyEncoded));
+    connect(reply, &QNetworkReply::finished, this, [this, reply, project] {
         reply->deleteLater();
-        const auto v = pickVersion(QJsonDocument::fromJson(reply->readAll()).array());
-        if (v.isEmpty())
-            m_failed << tr("a required library (%1) has no version for %2").arg(pid, m_mcVersion);
+        if (reply->error() == QNetworkReply::NoError)
+            m_plan.setVersions(project, VConfig::preferredOrder(QJsonDocument::fromJson(reply->readAll()).array()));
         else
-            m_queue << v;
-        resolveNext();
+            m_plan.setLookupFailed(project);
+        nextStep();
     });
 }
 
-void OptimiseDialog::downloadNext()
+void OptimiseDialog::download(const QString& project, const QJsonObject& version)
 {
-    m_progress->setRange(0, qMax(1, m_queue.size()));
-    m_progress->setValue(m_downloadIndex);
-    if (m_downloadIndex >= m_queue.size()) {
-        finishInstall();
-        return;
-    }
-    const auto v = m_queue[m_downloadIndex];
-    QJsonObject file;
-    for (const auto& f : v.value("files").toArray())
-        if (file.isEmpty() || f.toObject().value("primary").toBool())
-            file = f.toObject();
-    const QString name = v.value("name").toString();
+    const auto file = primaryFile(version);
+    m_status->setText(tr("Downloading %1 (%2 of %3)…").arg(version.value("name").toString()).arg(m_plan.fetched() + 1).arg(m_plan.total()));
+    m_progress->setRange(0, qMax(1, m_plan.total()));
+    m_progress->setValue(m_plan.fetched());
     if (file.isEmpty()) {
-        m_failed << name;
-        ++m_downloadIndex;
-        downloadNext();
+        m_plan.setDownloadFailed(project);
+        nextStep();
         return;
     }
-    m_status->setText(tr("Downloading %1 (%2 of %3)…").arg(name).arg(m_downloadIndex + 1).arg(m_queue.size()));
     auto reply = get(file.value("url").toString());
-    connect(reply, &QNetworkReply::finished, this, [this, reply, file, name] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, file, project, version] {
         reply->deleteLater();
         const QByteArray data = reply->readAll();
         const QString expected = file.value("hashes").toObject().value("sha512").toString();
-        QString fileName = QFileInfo(file.value("filename").toString()).fileName();
-        bool ok = reply->error() == QNetworkReply::NoError && !data.isEmpty() && fileName.endsWith(".jar");
+        bool ok = reply->error() == QNetworkReply::NoError && !data.isEmpty() && file.value("filename").toString().endsWith(".jar");
         if (ok && !expected.isEmpty())
             ok = QCryptographicHash::hash(data, QCryptographicHash::Sha512).toHex() == expected.toLatin1();
-        if (ok && useOlderVersion(data)) {
-            resolveNext();  // an older version can need other libraries; downloading goes on from the same place after that
-            return;
-        }
         if (ok) {
-            QDir().mkpath(m_modsRoot);
-            QSaveFile out(FS::PathCombine(m_modsRoot, fileName));
-            ok = out.open(QIODevice::WriteOnly) && out.write(data) == data.size() && out.commit();
+            m_jars.insert(version.value("id").toString(), data);
+            m_plan.setJar(project, version, m_readJars ? ModJar::read(data) : ModJar());
+        } else {
+            m_plan.setDownloadFailed(project);
+        }
+        nextStep();
+    });
+}
+
+void OptimiseDialog::installPicks()
+{
+    m_failed << m_plan.leftOut();
+    m_notes << m_plan.notes();
+    QDir().mkpath(m_modsRoot);
+    for (const auto& pick : m_plan.picks()) {
+        const QString name = pick.version.value("name").toString();
+        const QByteArray data = m_jars.value(pick.version.value("id").toString());
+        const QString target = FS::PathCombine(m_modsRoot, QFileInfo(primaryFile(pick.version).value("filename").toString()).fileName());
+        QSaveFile out(target);
+        bool ok = out.open(QIODevice::WriteOnly) && out.write(data) == data.size() && out.commit();
+        if (ok && !pick.replaces.isEmpty() && QFileInfo(pick.replaces) != QFileInfo(target) && !VConfig::turnOff(pick.replaces)) {
+            QFile::remove(target);  // two versions of a library side by side are no good
+            ok = false;
         }
         (ok ? m_installed : m_failed) << name;
-        ++m_downloadIndex;
-        downloadNext();
-    });
+        if (ok)
+            for (auto& c : m_candidates)
+                if (c.version.value("project_id").toString() == pick.project) {
+                    c.version = pick.version;  // can be an older one than was shown
+                    c.state = Candidate::State::Installed;
+                    updateRow(c);
+                }
+    }
+    m_jars.clear();
 }
 
 void OptimiseDialog::applyJava()
@@ -861,12 +883,6 @@ void OptimiseDialog::finishInstall()
     m_status->setText(msg);
     m_go->setText(tr("Done"));
     m_go->setEnabled(true);
-    for (auto& c : m_candidates)
-        for (const auto& n : m_installed)
-            if (c.version.value("name").toString() == n) {
-                c.state = Candidate::State::Installed;
-                updateRow(c);
-            }
 }
 
 void OptimiseDialog::reject()

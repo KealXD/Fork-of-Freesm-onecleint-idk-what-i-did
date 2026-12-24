@@ -178,7 +178,10 @@ EvergreenHUD, PolyNametag, PolySprint and CrashPatch, plus optional PolyWeather,
 OverflowParticles and Redaction). Their settings open from V Config in game (Right Shift). Mods you
 already have are left alone. A mod's newest version can need a newer OneConfig than the V Config that comes with the
 launcher (only its `fabric.mod.json` says so, not Modrinth), and the game wouldn't start with it: then its newest
-version that works is added instead, or the mod is left out, and the dialog says why. The same check runs before each
+version that works is added instead, or the mod is left out, and the dialog says why. Its libraries are checked the same
+way (Emotecraft 3.6.0 needs Player Animation Library 1.3.0, for example): the newest release that fits every mod is
+added, or a beta when no release does, and an installed library that's too old is replaced (the old jar stays as
+`.disabled`). Nothing goes into the mods folder until all of it fits. The OneConfig check also runs before each
 launch for every mod that uses OneConfig, whichever way it was added: one that doesn't fit is swapped (the old jar stays
 as `.disabled`) or turned off, and PolyCompose is updated when a mod needs a newer one. OneClient's own cosmetics and branding are not open source and are not used.
 

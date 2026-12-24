@@ -905,6 +905,8 @@ SET(LAUNCHER_SOURCES
     brthrhd/Cosmetics.cpp
     brthrhd/VConfig.h
     brthrhd/VConfig.cpp
+    brthrhd/ModPlan.h
+    brthrhd/ModPlan.cpp
     brthrhd/OptimiseDialog.h
     brthrhd/OptimiseDialog.cpp
     brthrhd/SystemNotify.h
