@@ -100,6 +100,8 @@ class LobbyWidget : public QWidget {
     void buildCenter();
     void buildSidebar();
     void applyLayoutSettings();
+    void updatePanels();
+    bool onCosmetics() const;
     void refreshAccount();
     void refreshInstanceCard();
     void openOptimise();
@@ -153,6 +155,7 @@ class LobbyWidget : public QWidget {
     QPushButton* m_navCosmetics = nullptr;
     BrowsePage* m_browsePage = nullptr;
     CosmeticsPage* m_cosmeticsPage = nullptr;
+    bool m_partyPeek = false;  // the party panel opened on the cosmetics tab, where it's normally out of the way
     QPushButton* m_partyPill = nullptr;
     QToolButton* m_accountButton = nullptr;
     QPushButton* m_newsButton = nullptr;

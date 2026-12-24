@@ -115,7 +115,15 @@ The **Cosmetics** tab picks what you wear in game: a cape, a hat (top hat, crown
 hats, beanie, cowboy hat, viking helmet, flower crown, propeller cap, cat or bunny ears, horns, party hat,
 headphones, cyber optics), a back item (angel, phoenix, raven, pixel, demon, dragon, fairy, butterfly or mech
 wings, a backpack, the Sandevistan) and cyberware for the arms (Mantis Blades, Cyberarms) and legs (Reinforced Tendons, Cyberlegs), plus a Jaw Plate for the head. All the
-art is original to BRTHRHD. The preview shows your own skin.
+art is original to BRTHRHD.
+
+The tab is laid out like the cyberware screen in Cyberpunk 2077: your own character (your skin) stands in the
+middle and the six places something can go (head, arms, legs, back, afterimages, cape) sit around it, each wired
+to its part of the body. Clicking a place turns the camera to it and opens what fits there; pointing at an item
+tries it on, clicking it equips it. Drag the character to turn it, scroll over it to zoom, right-click or Escape
+goes back, and the arrow keys, Tab and Enter work too. Statuses (your sign-in, the selected instance, the last
+game) are the lights at the bottom right; point at one for the details. Everything on it is drawn by
+`launcher/ui/lobby/CyberwareView.cpp`, with the character from `FigureRenderer.cpp`.
 
 - When a **Fabric or Quilt instance on Minecraft 1.21.11 or 26.1–26.4** starts, the launcher puts the
   BRTHRHD Cosmetics mod (`brthrhd-cosmetics.jar`) in its mods folder and writes
@@ -138,28 +146,30 @@ art is original to BRTHRHD. The preview shows your own skin.
   character in the lobby, and now and then spins its wearer round in a blur. In game it is hidden under a
   chestplate (any chest armour), and sprinting with it on
   leaves glowing, colour-shifting afterimages behind you (seen by you in third person and by other players);
-  "Sandevistan: afterimages when sprinting" on the Cosmetics tab turns that off (`"sprint_smear"` in the
+  "Leave afterimages when sprinting" under **Afterimages** on the Cosmetics tab turns that off (`"sprint_smear"` in the
   mod's config). Below it, **Style** picks Classic (a short trail) or Surge (a longer, denser, brighter trail
   whose afterimages hang and swell as they fade; `"smear_style"`), and "Only when sprinting fast (Speed II)"
   limits afterimages to fast sprints (`"smear_fast_only"`: Speed II for you, a matching speed when others
   watch you). Both are the wearer's choice: they are sent with your picks (`"smear"`, `"smear_fast"`), so other
   players see your trail as you set it; turning afterimages off only hides them on your own screen.
 - **In game (V Config)**: with V Config installed, its Mods list has a **BRTHRHD Cosmetics** page (Right
-  Shift, or the V button in the pause menu) with the same choices: what you wear in each slot, showing
-  others' cosmetics, and the Sandevistan afterimage options. A change there applies at once; the mod hands
+  Shift, or the V button in the pause menu): the same cyberware screen as the launcher's, full screen, with
+  your real in-game player model in the middle. It is a `WardrobePage` (V Config's `config` module; drawn by
+  `screens/wardrobe` in its `internal` module), which the mod fills in with `CosmeticsWardrobe` and
+  `FigurePreview`; an older V Config or plain OneConfig shows the same choices as a list. A change there applies at once; the mod hands
   it to the launcher in `config/brthrhd-cosmetics-ingame.json`, which saves it as your launcher settings,
   sends your picks to the server (so others see them) and updates the Cosmetics tab. Changes made in the
-  launcher show on the page too. Your drawn and imported capes are in the Cape list as "Your cape 1", "Your
-  cape 2" and so on, as in the launcher (the launcher lists them in `"custom_capes"`).
-- **Draw a cape**: the "+ Draw a cape" tile opens a pixel editor for the cape's outside and inside
+  launcher show on the page too. Your drawn and imported capes are there too, as "Your cape 1", "Your
+  cape 2" and so on (the launcher lists them in `"custom_capes"`).
+- **Draw a cape**: the "Draw a cape" tile under **Cape** opens a pixel editor for the cape's outside and inside
   (pencil, fill, colour picker, undo) with a live preview, or imports a picture. A full cape texture
   (twice as wide as tall, 64–512 px wide) is used as it is; any other picture becomes the outside. Drawn
-  capes are kept in `<data>/cosmetics/capes/c_<hash>.png`; right-click one to edit or delete it. While
+  capes are kept in `<data>/cosmetics/capes/c_<hash>.png`; pick one to get its Edit and Delete buttons. While
   you wear one, the launcher uploads it with `PUT /v1/cosmetics/capes` (raw PNG, at most 16 KB, 2:1,
   10 per player) and everyone fetches it from `GET /v1/cosmetics/capes/<id>.png`.
 - The lobby stage shows what you and your party members wear.
 - In game the mod stays quiet in chat; it writes
-  `config/brthrhd-cosmetics-status.json`. The Cosmetics tab shows it as "Last game: …", including any
+  `config/brthrhd-cosmetics-status.json`. The Cosmetics tab shows it as the "Last game" light, including any
   error, so it's clear whether the mod ran and drew your cosmetics.
 
 **Extras…** (on the Cosmetics tab) adds open-source mods to the selected instance from Modrinth, matched
@@ -167,6 +177,10 @@ to its version and loader: Emotecraft (emote wheel) and Polyfrost's GPL mods (Ch
 EvergreenHUD, PolyNametag, PolySprint and CrashPatch, plus optional PolyWeather, PolyTime, PolyBlur,
 OverflowParticles and Redaction). Their settings open from OneConfig in game (Right Shift). Mods you
 already have are left alone. OneClient's own cosmetics and branding are not open source and are not used.
+
+The item pictures, descriptions and traits both screens show are made by `mods/brthrhd-cosmetics/loadout.py`
+(`textures/loadout/` and `loadout.json` in the mod, bundled by the launcher too). The font is Rajdhani (SIL Open
+Font License, `fonts/`).
 
 The mod's source is in `mods/brthrhd-cosmetics` (`build.sh` repaints the textures from
 `wearables.json`, builds both jars and copies them into `dist/`, which the launcher bundles).

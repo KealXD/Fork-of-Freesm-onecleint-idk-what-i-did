@@ -20,23 +20,19 @@
 
 #include <QHash>
 #include <QImage>
+#include <QPixmap>
 #include <QPointer>
 #include <QWidget>
 
 #include "brthrhd/Cosmetics.h"
+#include "ui/lobby/CyberwareView.h"
 #include "ui/lobby/LobbySettings.h"
 
 class BaseInstance;
 class PartyClient;
-class PlayerModelWidget;
-class QCheckBox;
-class QGridLayout;
-class QLabel;
-class QPushButton;
-class QToolButton;
 
 /**
- * Cosmetics: a live 3D preview of your skin with the picked items, and a tile for every item per slot.
+ * Cosmetics: the cyberware screen (CyberwareView) filled with the catalogue and your own capes.
  * Picks are saved right away, sent to the party server (so friends see them) and to running games.
  * The BRTHRHD Cosmetics mod goes into supported Fabric instances on launch.
  */
@@ -58,14 +54,16 @@ class CosmeticsPage : public QWidget {
 
    private:
     void pick(Cosmetics::Slot slot, const QString& id);
-    void updateTiles();
-    void updatePreview();
+    void applyOptions(const CyberwareView::Options& options);
+    void fillPlaces();
+    void fillCapes();
+    void showSelection();
+    void showOptions();
     void updateStatus();
-    void renderIcons();
-    void buildGrid(Cosmetics::Slot slot);
     void editCape(const QString& id);
     void deleteCape(const QString& id);
-    QString gameStatusText() const;
+    /** What the mod said about the last game in this instance; empty when that can't be known. */
+    CyberwareView::Status gameStatus() const;
 
     PartyClient* m_party;
     LobbyStyle m_style;
@@ -73,24 +71,7 @@ class CosmeticsPage : public QWidget {
     QImage m_skin;
     bool m_slim = false;
     Cosmetics::Selection m_selection;
-
-    PlayerModelWidget* m_preview = nullptr;
-    QLabel* m_previewCaption = nullptr;
-    QCheckBox* m_inGame = nullptr;
-    QCheckBox* m_showOthers = nullptr;
-    QLabel* m_sync = nullptr;
-    QLabel* m_instanceNote = nullptr;
-    QLabel* m_gameStatus = nullptr;
-    QWidget* m_tileHost = nullptr;
-    QHash<int, QGridLayout*> m_grids;
-    QPushButton* m_extras = nullptr;
-    struct Tile {
-        Cosmetics::Slot slot;
-        QString id;  // empty: "None"
-        QToolButton* button;
-    };
-    QList<Tile> m_tiles;
-    QHash<QString, QPixmap> m_icons;  // "slot:id"
-    QImage m_iconSkin;
-    bool m_iconSlim = false;
+    CyberwareView* m_view = nullptr;
+    QHash<int, CyberwareView::PlaceInfo> m_places;  // the catalogue, without your own capes
+    QHash<QString, QPixmap> m_capePictures;  // your own capes, by id
 };

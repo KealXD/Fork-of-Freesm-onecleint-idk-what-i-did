@@ -11,6 +11,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,12 +21,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -46,6 +49,8 @@ import org.polyfrost.oneconfig.internal.OneConfigConfig
 import org.polyfrost.oneconfig.internal.ThemeConfig
 import org.polyfrost.oneconfig.internal.ui.hud.screens.HudDragLayer
 import org.polyfrost.oneconfig.internal.ui.navigation.graph.ModsGraph
+import org.polyfrost.oneconfig.internal.ui.screens.wardrobe.Wardrobe
+import org.polyfrost.oneconfig.internal.ui.screens.wardrobe.openWardrobe
 import org.polyfrost.oneconfig.internal.ui.shell.LocalShell
 import org.polyfrost.oneconfig.internal.ui.shell.LocalShellNavController
 import org.polyfrost.oneconfig.internal.ui.shell.Shell
@@ -194,6 +199,8 @@ fun OneConfigInterface(
                             label = "hudDragShellAlpha"
                         )
 
+                        // a wardrobe page has the whole window to itself
+                        val wardrobe = openWardrobe(shell)
                         val shellContent: @Composable () -> Unit = {
                             RetainedVisibility(
                                 visible = visible,
@@ -205,7 +212,13 @@ fun OneConfigInterface(
                                     shell.layout.updateShellBounds(it.boundsInRoot())
                                 },
                             ) { _ ->
-                                Shell(windowWidth, windowHeight, shellBackdrop)
+                                Box(contentAlignment = Alignment.Center) {
+                                    // still composed underneath, since the pages live in it
+                                    Box(if (wardrobe == null) Modifier else Modifier.drawWithContent { }.clearAndSetSemantics { }) {
+                                        Shell(windowWidth, windowHeight, shellBackdrop)
+                                    }
+                                    if (wardrobe != null) key(wardrobe) { Wardrobe(wardrobe, visible, Modifier.fillMaxSize()) }
+                                }
                             }
                         }
                         val latestShellContent by rememberUpdatedState(shellContent)

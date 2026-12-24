@@ -951,6 +951,10 @@ SET(LAUNCHER_SOURCES
     ui/lobby/BrowsePage.cpp
     ui/lobby/CosmeticsPage.h
     ui/lobby/CosmeticsPage.cpp
+    ui/lobby/CyberwareView.h
+    ui/lobby/CyberwareView.cpp
+    ui/lobby/FigureRenderer.h
+    ui/lobby/FigureRenderer.cpp
     ui/lobby/InstancePickerDialog.h
     ui/lobby/InstancePickerDialog.cpp
     ui/pages/global/LobbyPage.h

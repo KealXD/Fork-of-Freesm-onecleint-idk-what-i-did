@@ -72,6 +72,7 @@ import org.polyfrost.oneconfig.internal.ui.keybind.KeybindRecordingBus
 import org.polyfrost.oneconfig.internal.ui.navigation.graph.ModConfigRoute
 import org.polyfrost.oneconfig.internal.ui.navigation.graph.ModsGraph
 import org.polyfrost.oneconfig.internal.ui.screens.ConfigPreviewHost
+import org.polyfrost.oneconfig.internal.ui.screens.wardrobe.WardrobeHost
 import org.polyfrost.oneconfig.internal.ui.shell.HudEditorRoute
 import org.polyfrost.oneconfig.internal.ui.shell.SearchFocus
 import org.polyfrost.oneconfig.internal.ui.shell.ShellController
@@ -419,6 +420,7 @@ class OneConfigUIScreen @JvmOverloads constructor(
 
     override fun handleKeyPressed(key: Int, modifiers: Int): Boolean {
         if (key == InputConstants.KEY_ESCAPE) {
+            if (!closeRequested && WardrobeHost.stepBack()) return true
             if (Controllers.isDispatching && !closeRequested && shell.navigation.isReady && !shell.layout.minimal && shell.navigation.canGoBack()) {
                 UiSounds.play(UiSoundEvent.CLICK)
                 shell.navigation.back()
@@ -458,6 +460,7 @@ class OneConfigUIScreen @JvmOverloads constructor(
                 //~ if < 1.21.11 && > 1.8.9 'InputConstants.MOUSE_BUTTON_4' -> 'GLFW.GLFW_MOUSE_BUTTON_4'
                 InputConstants.MOUSE_BUTTON_4 -> {
                     if (KeybindManager.hasTriggeredMouseBind(button)) return true
+                    if (WardrobeHost.stepBack()) return true
                     UiSounds.play(UiSoundEvent.CLICK)
                     shell.navigation.back()
                     return true

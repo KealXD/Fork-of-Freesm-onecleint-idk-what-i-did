@@ -10,7 +10,7 @@ dependencies {
 	mappings loom.officialMojangMappings()
 	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	// V Config (our OneConfig) for the in-game settings page; only used when it's installed, never bundled
-	compileOnly files("../../v-config/dist/libs/config-1.11.2-30b5606c04.jar", "../../v-config/dist/libs/config-impl-1.11.2-2ced6e6987.jar")
+	compileOnly fileTree("../../v-config/dist/libs") { include "config-1.*.jar", "config-impl-1.*.jar" }
 }
 
 sourceSets {

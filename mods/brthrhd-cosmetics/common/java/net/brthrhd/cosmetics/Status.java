@@ -73,6 +73,11 @@ public final class Status {
         }
     }
 
+    /** Whether the party server answered when last asked: null until then. */
+    public static Boolean serverReached() {
+        return !serverError.isEmpty() ? Boolean.FALSE : serverOk > 0 ? Boolean.TRUE : null;
+    }
+
     /** Store thread. */
     static void writeIfDirty() {
         Path f = file;

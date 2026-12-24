@@ -18,6 +18,7 @@ import org.apache.logging.log4j.LogManager
 import org.polyfrost.design.ui.components.ControlStyle
 import org.polyfrost.design.ui.components.EmptyState
 import org.polyfrost.design.ui.components.TextButton
+import org.polyfrost.oneconfig.api.config.v1.WardrobePage
 import org.polyfrost.oneconfig.api.ui.v1.ModToggles
 import org.polyfrost.oneconfig.internal.ui.api.ConfigRegistry
 import org.polyfrost.oneconfig.internal.ui.api.PropertyModToggle
@@ -72,6 +73,8 @@ fun ModConfig(id: String, initialCategory: String? = null, submenu: String? = nu
                 icon = "settings",
             )
         }
+        // drawn over the whole window instead, see Wardrobe
+        tree.getMetadata<Any>(WardrobePage.METADATA) is WardrobePage -> Box(Modifier.fillMaxSize())
         else -> {
             val toggleRevision = ModToggles.revision
             val toggle = remember(id, toggleRevision) { config.toggle }

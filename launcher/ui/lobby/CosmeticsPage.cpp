@@ -18,22 +18,17 @@
 
 #include "CosmeticsPage.h"
 
-#include <QCheckBox>
-#include <QSignalBlocker>
-#include <QComboBox>
-#include <QGridLayout>
-#include <QHBoxLayout>
 #include <QDateTime>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
-#include <QLabel>
-#include <QMenu>
+#include <QLocale>
 #include <QMessageBox>
-#include <QPainter>
-#include <QPushButton>
-#include <QScrollArea>
 #include <QTimer>
-#include <QToolButton>
 #include <QVBoxLayout>
+#include <QtMath>
+#include <algorithm>
 
 #include "Application.h"
 #include "BaseInstance.h"
@@ -42,18 +37,73 @@
 #include "party/PartyClient.h"
 #include "party/PartyTypes.h"
 #include "settings/SettingsObject.h"
-#include "ui/lobby/LobbyUtils.h"
-#include "ui/lobby/PlayerModelWidget.h"
 
 namespace {
 
-constexpr int kColumns = 5;
-const QSize kIconSize(84, 100);
-const QString kDrawTile = QStringLiteral("+draw");
+using Slot = Cosmetics::Slot;
+using View = CyberwareView;
 
-QString key(Cosmetics::Slot slot, const QString& id)
+struct PlaceSlot {
+    View::Place place;
+    Slot slot;
+    const char* key;  // in loadout.json
+};
+constexpr PlaceSlot kPlaces[] = {
+    { View::Head, Slot::Head, "head" }, { View::Arms, Slot::Arms, "arms" }, { View::Legs, Slot::Legs, "legs" },
+    { View::Back, Slot::Back, "back" }, { View::Cape, Slot::Cape, "cape" },
+};
+
+/** Names, descriptions and traits, shared with the in-game screen. */
+const QJsonObject& loadout()
 {
-    return QString::number(static_cast<int>(slot)) + ":" + id;
+    static const QJsonObject data = [] {
+        QFile file(":/brthrhd/cosmetics/loadout.json");
+        return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object() : QJsonObject();
+    }();
+    return data;
+}
+
+/**
+ * A cape hanging from its clasp, with soft folds: for capes you drew yourself. The same picture as loadout.py makes
+ * of the ones in the catalogue.
+ */
+QPixmap capePicture(const QImage& texture)
+{
+    constexpr int size = 192, ss = 2, n = size * ss;
+    const int res = texture.width() / 64;
+    if (res < 1)
+        return {};
+    const int h = static_cast<int>(n * 0.86), w = h * 10 / 16;
+    const QImage cloth = texture.copy(res, res, 10 * res, 16 * res)
+                             .scaled(w, h, Qt::IgnoreAspectRatio, res > 32 ? Qt::SmoothTransformation : Qt::FastTransformation)
+                             .convertToFormat(QImage::Format_ARGB32);
+    QImage out(n, n, QImage::Format_ARGB32_Premultiplied);
+    out.fill(Qt::transparent);
+    for (int row = 0; row < h; row++) {
+        const double y = (row + 0.5) / h;
+        // narrower at the clasp, flaring to the hem, with a scalloped hem line
+        const double half = w * (0.42 + 0.10 * y);
+        const auto in = reinterpret_cast<const QRgb*>(cloth.constScanLine(row));
+        const auto line = reinterpret_cast<QRgb*>(out.scanLine(row + (n - h) / 2));
+        for (int x = static_cast<int>(n / 2.0 - half); x < static_cast<int>(n / 2.0 + half); x++) {
+            const double t = (x + 0.5 - (n / 2.0 - half)) / (2 * half);
+            if (y >= 1 - 0.022 * (1 + std::cos(t * 3 * 2 * M_PI)))
+                continue;
+            const double fold = 0.5 + 0.5 * std::cos((t * 3 + 0.08) * 2 * M_PI);
+            const double lit = 0.74 + 0.36 * (fold * (0.35 + 0.65 * y)) + 0.10 * (1 - y);
+            const double rim = qBound(0.0, (t - 0.93) / 0.07, 1.0);
+            const QRgb p = in[qBound(0, static_cast<int>(t * w), w - 1)];
+            auto channel = [&](int v, double red) { return qBound(0, static_cast<int>(v * lit + 255 * rim * red), 255); };
+            line[x] = qRgb(channel(qRed(p), 0.45), channel(qGreen(p), 0.08), channel(qBlue(p), 0.07));
+        }
+    }
+    return QPixmap::fromImage(out.scaled(size, size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+}
+
+bool isFabricLike(const PartyInstanceInfo& info)
+{
+    const auto loader = info.loader.toLower();
+    return loader.contains("fabric") || loader.contains("quilt");
 }
 
 }  // namespace
@@ -61,174 +111,39 @@ QString key(Cosmetics::Slot slot, const QString& id)
 CosmeticsPage::CosmeticsPage(PartyClient* party, QWidget* parent) : QWidget(parent), m_party(party)
 {
     auto col = new QVBoxLayout(this);
-    col->setContentsMargins(24, 16, 24, 16);
-    col->setSpacing(10);
+    col->setContentsMargins(0, 0, 0, 0);
+    m_view = new CyberwareView(this);
+    col->addWidget(m_view);
+    setFocusProxy(m_view);
 
-    auto head = new QHBoxLayout();
-    auto titles = new QVBoxLayout();
-    titles->setSpacing(2);
-    titles->addWidget(LobbyUtils::label(tr("Cosmetics"), "title", this));
-    auto intro = LobbyUtils::label(tr("Capes, hats, wings and cyberware you wear in game. Everyone with BRTHRHD Cosmetics sees them, and the "
-                                      "launcher adds the mod to supported Fabric instances when they start."),
-                                   "muted", this);
-    intro->setWordWrap(true);
-    titles->addWidget(intro);
-    head->addLayout(titles, 1);
-    m_extras = LobbyUtils::button(tr("Extras…"), this, "lobbyFlat");
-    m_extras->setToolTip(tr("Add Emotecraft (emotes) and open-source Polyfrost mods (chat, HUD, nametags…) to the selected instance"));
-    connect(m_extras, &QPushButton::clicked, this, &CosmeticsPage::extrasRequested);
-    head->addWidget(m_extras, 0, Qt::AlignTop);
-    col->addLayout(head);
+    connect(m_view, &View::picked, this, [this](View::Place place, const QString& id) {
+        for (const auto& p : kPlaces)
+            if (p.place == place)
+                pick(p.slot, id);
+    });
+    connect(m_view, &View::optionsEdited, this, &CosmeticsPage::applyOptions);
+    connect(m_view, &View::drawCapeRequested, this, [this] { editCape(QString()); });
+    connect(m_view, &View::editCapeRequested, this, &CosmeticsPage::editCape);
+    connect(m_view, &View::deleteCapeRequested, this, &CosmeticsPage::deleteCape);
+    connect(m_view, &View::extrasRequested, this, &CosmeticsPage::extrasRequested);
 
-    auto body = new QHBoxLayout();
-    body->setSpacing(16);
-    col->addLayout(body, 1);
-
-    // left: live preview and switches
-    auto left = new QVBoxLayout();
-    left->setSpacing(8);
-    m_preview = new PlayerModelWidget(this);
-    m_preview->setMinimumSize(220, 320);
-    m_preview->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
-    m_preview->setToolTip(tr("Drag to turn"));
-    left->addWidget(m_preview, 1);
-    m_previewCaption = LobbyUtils::label(QString(), "muted", this);
-    m_previewCaption->setAlignment(Qt::AlignHCenter);
-    m_previewCaption->setWordWrap(true);
-    m_previewCaption->setFixedWidth(220);
-    left->addWidget(m_previewCaption);
-
-    auto settings = APPLICATION->settings();
-    m_inGame = new QCheckBox(tr("Wear cosmetics in game"), this);
-    m_inGame->setToolTip(tr("Adds BRTHRHD Cosmetics to supported instances on launch. Off removes it again."));
-    m_inGame->setChecked(settings->get("CosmeticsInGame").toBool());
-    connect(m_inGame, &QCheckBox::toggled, this, [this](bool on) {
-        APPLICATION->settings()->set("CosmeticsInGame", on);
-        updateStatus();
-    });
-    left->addWidget(m_inGame);
-    m_showOthers = new QCheckBox(tr("Show other players' cosmetics"), this);
-    m_showOthers->setChecked(settings->get("CosmeticsShowOthers").toBool());
-    connect(m_showOthers, &QCheckBox::toggled, this, [](bool on) {
-        APPLICATION->settings()->set("CosmeticsShowOthers", on);
-        Cosmetics::refreshRunningGames();
-    });
-    left->addWidget(m_showOthers);
-    auto smear = new QCheckBox(tr("Sandevistan: afterimages when sprinting"), this);
-    smear->setToolTip(tr("While you sprint in game wearing the Sandevistan, you leave a trail of glowing afterimages "
-                         "(also for other players wearing it). Applies to running games straight away."));
-    smear->setChecked(settings->get("CosmeticsSprintSmear").toBool());
-    connect(smear, &QCheckBox::toggled, this, [](bool on) {
-        APPLICATION->settings()->set("CosmeticsSprintSmear", on);
-        Cosmetics::refreshRunningGames();
-    });
-    left->addWidget(smear);
-    auto styleRow = new QHBoxLayout();
-    styleRow->setContentsMargins(22, 0, 0, 0);
-    auto styleLabel = LobbyUtils::label(tr("Style"), "muted", this);
-    auto style = new QComboBox(this);
-    style->addItem(tr("Classic (short trail)"), "classic");
-    style->addItem(tr("Surge (long, bright trail)"), "surge");
-    style->setToolTip(tr("Classic leaves a short, light trail that fades in under half a second. Surge leaves a "
-                         "longer, denser and brighter trail whose afterimages hang in the air and swell as they fade. "
-                         "Other players see your trail in the style you pick here."));
-    style->setCurrentIndex(qMax(0, style->findData(settings->get("CosmeticsSmearStyle").toString())));
-    connect(style, &QComboBox::currentIndexChanged, this, [style](int) {
-        APPLICATION->settings()->set("CosmeticsSmearStyle", style->currentData().toString());
-        if (auto party = APPLICATION->party())
-            party->pushCosmetics();
-        Cosmetics::refreshRunningGames();
-    });
-    styleRow->addWidget(styleLabel);
-    styleRow->addWidget(style, 1);
-    left->addLayout(styleRow);
-    auto fastOnly = new QCheckBox(tr("Only when sprinting fast (Speed II)"), this);
-    fastOnly->setToolTip(tr("Your afterimages only appear while you sprint with Speed II or faster, not on every "
-                            "sprint. Other players see it the same way."));
-    fastOnly->setChecked(settings->get("CosmeticsSmearFastOnly").toBool());
-    connect(fastOnly, &QCheckBox::toggled, this, [](bool on) {
-        APPLICATION->settings()->set("CosmeticsSmearFastOnly", on);
-        if (auto party = APPLICATION->party())
-            party->pushCosmetics();
-        Cosmetics::refreshRunningGames();
-    });
-    auto fastRow = new QHBoxLayout();
-    fastRow->setContentsMargins(22, 0, 0, 0);
-    fastRow->addWidget(fastOnly);
-    left->addLayout(fastRow);
-    auto syncSmear = [smear, style, styleLabel, fastOnly] {
-        style->setEnabled(smear->isChecked());
-        styleLabel->setEnabled(smear->isChecked());
-        fastOnly->setEnabled(smear->isChecked());
-    };
-    connect(smear, &QCheckBox::toggled, this, syncSmear);
-    syncSmear();
-    if (m_party)
-        connect(m_party, &PartyClient::cosmeticsChangedInGame, this, [this, smear, style, fastOnly, syncSmear] {
-            auto settings = APPLICATION->settings();
-            const QSignalBlocker b1(smear), b2(style), b3(fastOnly), b4(m_showOthers);
-            smear->setChecked(settings->get("CosmeticsSprintSmear").toBool());
-            style->setCurrentIndex(qMax(0, style->findData(settings->get("CosmeticsSmearStyle").toString())));
-            fastOnly->setChecked(settings->get("CosmeticsSmearFastOnly").toBool());
-            syncSmear();
+    if (m_party) {
+        connect(m_party, &PartyClient::cosmeticsChangedInGame, this, [this] {
             refresh();
             emit selectionChanged();
         });
-    m_sync = LobbyUtils::label(QString(), "muted", this);
-    m_sync->setWordWrap(true);
-    m_sync->setFixedWidth(220);
-    left->addWidget(m_sync);
-    m_instanceNote = LobbyUtils::label(QString(), "muted", this);
-    m_instanceNote->setWordWrap(true);
-    m_instanceNote->setFixedWidth(220);
-    left->addWidget(m_instanceNote);
-    m_gameStatus = LobbyUtils::label(QString(), "muted", this);
-    m_gameStatus->setWordWrap(true);
-    m_gameStatus->setFixedWidth(220);
-    m_gameStatus->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    left->addWidget(m_gameStatus);
-    body->addLayout(left);
-
-    // right: a grid of tiles per slot
-    auto scroll = new QScrollArea(this);
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    scroll->setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }");
-    auto host = new QWidget();
-    auto hostCol = new QVBoxLayout(host);
-    hostCol->setContentsMargins(0, 0, 6, 0);
-    hostCol->setSpacing(8);
-    for (auto slot : Cosmetics::kSlots) {
-        hostCol->addWidget(LobbyUtils::label(Cosmetics::slotName(slot), "subtitle", host));
-        auto grid = new QGridLayout();
-        grid->setSpacing(8);
-        grid->setColumnStretch(kColumns, 1);
-        m_grids.insert(static_cast<int>(slot), grid);
-        m_tileHost = host;
-        hostCol->addLayout(grid);
-        hostCol->addSpacing(6);
-        buildGrid(slot);
-    }
-    hostCol->addStretch(1);
-    scroll->setWidget(host);
-    body->addWidget(scroll, 1);
-
-    if (m_party) {
         connect(m_party, &PartyClient::stateChanged, this, &CosmeticsPage::updateStatus);
         connect(m_party, &PartyClient::meChanged, this, &CosmeticsPage::updateStatus);
     }
-    m_selection = Cosmetics::current();
-    updateTiles();
-    updatePreview();
-    updateStatus();
+    fillPlaces();
+    refresh();
 
     // the game writes its status file as it goes
     auto poll = new QTimer(this);
     poll->setInterval(4000);
     connect(poll, &QTimer::timeout, this, [this] {
         if (isVisible())
-            m_gameStatus->setText(gameStatusText());
+            updateStatus();
     });
     poll->start();
 }
@@ -236,18 +151,8 @@ CosmeticsPage::CosmeticsPage(PartyClient* party, QWidget* parent) : QWidget(pare
 void CosmeticsPage::setLobbyStyle(const LobbyStyle& style)
 {
     m_style = style;
-    m_preview->setShadowColor(style.dark ? QColor(0, 0, 0, 110) : QColor(0, 0, 0, 60));
-    const auto accent = style.accent.name();
-    const auto border = style.border().name(QColor::HexArgb);
-    const auto hover = style.hover().name(QColor::HexArgb);
-    const auto panel = style.panel().name(QColor::HexArgb);
-    setStyleSheet(QString("QToolButton#cosmeticTile { background: %1; border: 1px solid %2; border-radius: %5px; padding: 4px; }"
-                          "QToolButton#cosmeticTile:hover { background: %3; }"
-                          "QToolButton#cosmeticTile:checked { border: 2px solid %4; }"
-                          "QToolButton#cosmeticTile:disabled { color: %6; }")
-                      .arg(panel, border, hover, accent)
-                      .arg(qMax(4, style.radius / 2))
-                      .arg(style.mutedText().name()));
+    m_view->setFontScale(style.fontScale);
+    m_view->setAnimated(APPLICATION->settings()->get("LobbyAnimatePlayerModel").toBool());
 }
 
 void CosmeticsPage::setInstance(BaseInstance* instance)
@@ -262,19 +167,107 @@ void CosmeticsPage::setSkin(const QImage& skin, bool slim)
         return;
     m_skin = skin;
     m_slim = slim;
-    m_preview->setSkin(skin, slim);
-    if (isVisible())
-        renderIcons();
+    m_view->setSkin(skin, slim);
 }
 
 void CosmeticsPage::refresh()
 {
     m_selection = Cosmetics::current();
-    m_inGame->setChecked(APPLICATION->settings()->get("CosmeticsInGame").toBool());
-    m_showOthers->setChecked(APPLICATION->settings()->get("CosmeticsShowOthers").toBool());
-    renderIcons();
-    updateTiles();
-    updatePreview();
+    fillCapes();
+    showSelection();
+    showOptions();
+    updateStatus();
+}
+
+void CosmeticsPage::fillPlaces()
+{
+    const auto slots_ = loadout().value("slots").toObject();
+    const auto all = loadout().value("items").toObject();
+    for (const auto& p : kPlaces) {
+        const auto about = slots_.value(QLatin1String(p.key)).toObject();
+        const auto texts = all.value(QLatin1String(p.key)).toObject();
+        View::PlaceInfo info;
+        info.name = about.value("name").toString();
+        info.caption = about.value("caption").toString();
+        for (const auto& item : Cosmetics::items(p.slot)) {
+            const auto text = texts.value(item.id).toObject();
+            View::Item out;
+            out.id = item.id;
+            out.name = item.name;
+            out.type = text.value("type").toString();
+            out.about = text.value("about").toString();
+            for (const auto& trait : text.value("traits").toArray())
+                out.traits << trait.toString();
+            out.icon = QPixmap(QStringLiteral(":/brthrhd/cosmetics/textures/loadout/%1/%2.png").arg(QLatin1String(p.key), item.id));
+            info.items << out;
+        }
+        m_places[p.place] = info;
+        m_view->setPlace(p.place, info);
+    }
+    View::PlaceInfo trail;
+    trail.name = tr("Afterimages");
+    trail.caption = tr("The trail the Sandevistan leaves when you sprint");
+    m_view->setPlace(View::Trail, trail);
+}
+
+void CosmeticsPage::fillCapes()
+{
+    auto info = m_places.value(View::Cape);
+    QList<View::Item> own;
+    int n = 0;
+    for (const auto& id : Cosmetics::customCapes()) {
+        QImage texture(Cosmetics::customCapeFile(id));
+        if (!m_capePictures.contains(id))
+            m_capePictures.insert(id, capePicture(texture));
+        View::Item item;
+        item.id = id;
+        item.name = tr("Your cape %1").arg(++n);
+        item.type = tr("Your own");
+        item.about = tr("Drawn or imported by you, %1 × %2 pixels. Other players with the mod see it too.").arg(texture.width()).arg(texture.height());
+        item.traits = QStringList{ QStringLiteral("Physics") };
+        if (texture.width() > 64)
+            item.traits << QStringLiteral("HD");
+        item.icon = m_capePictures.value(id);
+        item.own = true;
+        own << item;
+    }
+    info.items = own + info.items;
+    info.worn = m_selection.cape;
+    m_view->setPlace(View::Cape, info);
+}
+
+void CosmeticsPage::showSelection()
+{
+    for (const auto& p : kPlaces)
+        m_view->setWorn(p.place, m_selection[p.slot]);
+}
+
+void CosmeticsPage::showOptions()
+{
+    auto settings = APPLICATION->settings();
+    View::Options o;
+    o.inGame = settings->get("CosmeticsInGame").toBool();
+    o.showOthers = settings->get("CosmeticsShowOthers").toBool();
+    o.trail = settings->get("CosmeticsSprintSmear").toBool();
+    o.surge = settings->get("CosmeticsSmearStyle").toString() == "surge";
+    o.fastOnly = settings->get("CosmeticsSmearFastOnly").toBool();
+    m_view->setOptions(o);
+}
+
+void CosmeticsPage::applyOptions(const View::Options& o)
+{
+    auto settings = APPLICATION->settings();
+    const QString style = o.surge ? "surge" : "classic";
+    // how your trail looks is something other players see too
+    const bool shared = settings->get("CosmeticsSmearStyle").toString() != style || settings->get("CosmeticsSmearFastOnly").toBool() != o.fastOnly;
+    settings->set("CosmeticsInGame", o.inGame);
+    settings->set("CosmeticsShowOthers", o.showOthers);
+    settings->set("CosmeticsSprintSmear", o.trail);
+    settings->set("CosmeticsSmearStyle", style);
+    settings->set("CosmeticsSmearFastOnly", o.fastOnly);
+    if (shared && m_party)
+        m_party->pushCosmetics();
+    Cosmetics::refreshRunningGames();
     updateStatus();
 }
 
@@ -283,73 +276,9 @@ void CosmeticsPage::pick(Cosmetics::Slot slot, const QString& id)
     m_selection[slot] = id;
     Cosmetics::setCurrent(m_selection);
     m_selection = Cosmetics::current();
-    updateTiles();
-    updatePreview();
+    showSelection();
     updateStatus();
     emit selectionChanged();
-}
-
-void CosmeticsPage::buildGrid(Cosmetics::Slot slot)
-{
-    auto grid = m_grids.value(static_cast<int>(slot));
-    for (int i = m_tiles.size() - 1; i >= 0; i--)
-        if (m_tiles[i].slot == slot)
-            delete m_tiles.takeAt(i).button;
-
-    struct Entry {
-        QString id;
-        QString name;
-    };
-    QList<Entry> list{ { QString(), tr("None") } };
-    if (slot == Cosmetics::Slot::Cape) {
-        int n = 0;
-        for (const auto& id : Cosmetics::customCapes())
-            list << Entry{ id, tr("Your cape %1").arg(++n) };
-        list << Entry{ kDrawTile, tr("Draw a cape") };
-    }
-    for (const auto& item : Cosmetics::items(slot))
-        list << Entry{ item.id, item.name };
-
-    for (int i = 0; i < list.size(); i++) {
-        const auto& entry = list[i];
-        auto b = new QToolButton(m_tileHost);
-        b->setCheckable(entry.id != kDrawTile);
-        b->setAutoExclusive(false);
-        b->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
-        b->setIconSize(kIconSize);
-        b->setFixedSize(kIconSize.width() + 22, kIconSize.height() + 34);
-        b->setCursor(Qt::PointingHandCursor);
-        b->setObjectName("cosmeticTile");
-        b->setText(entry.name);
-        if (entry.id == kDrawTile) {
-            b->setToolTip(tr("Draw your own cape or import a picture"));
-            QPixmap plus(kIconSize);
-            plus.fill(Qt::transparent);
-            QPainter pp(&plus);
-            pp.setRenderHint(QPainter::Antialiasing);
-            QPen pen(palette().color(QPalette::WindowText), 4, Qt::SolidLine, Qt::RoundCap);
-            pp.setPen(pen);
-            const QPoint c(kIconSize.width() / 2, kIconSize.height() / 2);
-            pp.drawLine(c - QPoint(14, 0), c + QPoint(14, 0));
-            pp.drawLine(c - QPoint(0, 14), c + QPoint(0, 14));
-            pp.end();
-            b->setIcon(QIcon(plus));
-            connect(b, &QToolButton::clicked, this, [this] { editCape(QString()); });
-        } else {
-            connect(b, &QToolButton::clicked, this, [this, slot, id = entry.id] { pick(slot, id); });
-        }
-        if (Cosmetics::isCustomCape(entry.id)) {
-            b->setContextMenuPolicy(Qt::CustomContextMenu);
-            connect(b, &QWidget::customContextMenuRequested, this, [this, b, id = entry.id](const QPoint& pos) {
-                QMenu menu(this);
-                menu.addAction(tr("Edit…"), this, [this, id] { editCape(id); });
-                menu.addAction(tr("Delete"), this, [this, id] { deleteCape(id); });
-                menu.exec(b->mapToGlobal(pos));
-            });
-        }
-        grid->addWidget(b, i / kColumns, i % kColumns, Qt::AlignLeft);
-        m_tiles << Tile{ slot, entry.id, b };
-    }
 }
 
 void CosmeticsPage::editCape(const QString& id)
@@ -360,8 +289,8 @@ void CosmeticsPage::editCape(const QString& id)
     const QString newId = dialog.capeId();
     if (!id.isEmpty() && id != newId)
         Cosmetics::deleteCustomCape(id);
-    buildGrid(Cosmetics::Slot::Cape);
-    renderIcons();
+    m_selection = Cosmetics::current();
+    fillCapes();
     pick(Cosmetics::Slot::Cape, newId);
 }
 
@@ -370,150 +299,78 @@ void CosmeticsPage::deleteCape(const QString& id)
     if (QMessageBox::question(window(), tr("Delete cape"), tr("Delete this cape? It can't be brought back.")) != QMessageBox::Yes)
         return;
     Cosmetics::deleteCustomCape(id);
-    m_icons.remove(key(Cosmetics::Slot::Cape, id));
+    m_capePictures.remove(id);
+    refresh();
     emit selectionChanged();
-    m_selection = Cosmetics::current();
-    buildGrid(Cosmetics::Slot::Cape);
-    renderIcons();
-    updateTiles();
-    updatePreview();
-    updateStatus();
-}
-
-void CosmeticsPage::updateTiles()
-{
-    for (auto& t : m_tiles) {
-        t.button->setChecked(m_selection[t.slot] == t.id);
-        if (t.id == kDrawTile)
-            continue;
-        t.button->setToolTip(Cosmetics::isCustomCape(t.id) ? tr("Right-click to edit or delete") : QString());
-        const auto icon = m_icons.value(key(t.slot, t.id));
-        if (!icon.isNull())
-            t.button->setIcon(QIcon(icon));
-    }
-}
-
-void CosmeticsPage::updatePreview()
-{
-    m_preview->setCosmetics(m_selection.cape, m_selection.head, m_selection.back, m_selection.arms, m_selection.legs);
-    QStringList worn;
-    for (auto slot : Cosmetics::kSlots)
-        for (const auto& item : Cosmetics::items(slot))
-            if (item.id == m_selection[slot])
-                worn << item.name;
-    if (Cosmetics::isCustomCape(m_selection.cape))
-        worn.prepend(tr("Your own cape"));
-    m_previewCaption->setText(worn.isEmpty() ? tr("Wearing nothing") : worn.join(" · "));
 }
 
 void CosmeticsPage::updateStatus()
 {
+    using Status = View::Status;
+    QList<Status> list;
     if (!m_party || m_party->state() == PartyClient::State::NotConfigured)
-        m_sync->setText(tr("Party server not set up: only you will see your cosmetics."));
+        list << Status{ tr("Only you"), tr("The party server isn't set up: only you will see your cosmetics."), Status::Warn };
     else if (!m_party->isConnected())
-        m_sync->setText(tr("Offline: friends will see changes once the party server reconnects."));
+        list << Status{ tr("Offline"), tr("Friends will see changes once the party server reconnects."), Status::Warn };
     else if (!m_party->cosmeticsSyncable())
-        m_sync->setText(tr("Only you see these: others see cosmetics of players signed in with a Microsoft or ely.by account."));
+        list << Status{ tr("Only you"), tr("Others see the cosmetics of players signed in with a Microsoft or ely.by account."), Status::Warn };
     else
-        m_sync->setText(tr("✓ Synced: other players with the mod see what you wear."));
+        list << Status{ tr("Synced"), tr("Other players with the mod see what you wear."), Status::Good };
 
-    QString note;
-    if (!m_inGame->isChecked()) {
-        note = tr("In-game cosmetics are off; the mod is taken out of instances on launch.");
-    } else if (m_instance) {
+    const bool on = APPLICATION->settings()->get("CosmeticsInGame").toBool();
+    if (m_instance) {
+        QString name = m_instance->name();
+        if (name.size() > 22)
+            name = name.left(21) + QChar(0x2026);
         const auto info = PartyInstanceInfo::fromInstance(m_instance);
-        const auto loader = info.loader.toLower();
-        const bool fabricLike = loader.contains("fabric") || loader.contains("quilt");
-        if (fabricLike && !Cosmetics::modJarFor(info.mcVersion).isEmpty())
-            note = tr("✓ %1 is supported: cosmetics are added next time it starts.").arg(m_instance->name());
+        if (!on)
+            list << Status{ name, tr("In-game cosmetics are off; the mod is taken out of instances on launch."), Status::Off };
+        else if (isFabricLike(info) && !Cosmetics::modJarFor(info.mcVersion).isEmpty())
+            list << Status{ name, tr("%1 is supported: cosmetics are added next time it starts.").arg(m_instance->name()), Status::Good };
         else
-            note = tr("%1 can't show cosmetics. Supported: %2.").arg(m_instance->name(), Cosmetics::supportedVersionsText());
+            list << Status{ name, tr("%1 can't show cosmetics. Supported: %2.").arg(m_instance->name(), Cosmetics::supportedVersionsText()), Status::Bad };
+        const auto game = gameStatus();
+        if (!game.title.isEmpty())
+            list << game;
     } else {
-        note = tr("Supported: %1.").arg(Cosmetics::supportedVersionsText());
+        list << Status{ tr("No instance"), tr("Supported: %1.").arg(Cosmetics::supportedVersionsText()), Status::Off };
     }
-    m_instanceNote->setText(note);
-    m_gameStatus->setText(gameStatusText());
-    m_extras->setEnabled(m_instance != nullptr);
+    m_view->setStatuses(list);
+    m_view->setExtrasEnabled(m_instance != nullptr);
 }
 
-void CosmeticsPage::renderIcons()
+CyberwareView::Status CosmeticsPage::gameStatus() const
 {
-    if (m_skin.isNull())
-        return;
-    if (m_skin != m_iconSkin || m_slim != m_iconSlim)
-        m_icons.clear();
-    m_iconSkin = m_skin;
-    m_iconSlim = m_slim;
-    PlayerModelWidget model;
-    model.setAttribute(Qt::WA_DontShowOnScreen);
-    model.setAnimated(false);
-    model.setShadowColor(QColor(0, 0, 0, 0));
-    model.resize(kIconSize);
-    model.setSkin(m_skin, m_slim);
-    for (const auto& t : m_tiles) {
-        if (t.id == kDrawTile || m_icons.contains(key(t.slot, t.id)))
-            continue;
-        QString cape, head, back, arms, legs;
-        switch (t.slot) {
-            case Cosmetics::Slot::Cape:
-                cape = t.id;
-                model.setView(158, 6, 1.45f, 15.0f);
-                break;
-            case Cosmetics::Slot::Head:
-                head = t.id;
-                model.setView(-30, 10, 1.7f, 34.0f);
-                break;
-            case Cosmetics::Slot::Back:
-                back = t.id;
-                model.setView(200, 8, 0.78f, 21.0f);
-                break;
-            case Cosmetics::Slot::Arms:
-                arms = t.id;
-                model.setView(-35, 6, 1.3f, 15.0f);
-                break;
-            case Cosmetics::Slot::Legs:
-                legs = t.id;
-                model.setView(150, 8, 1.3f, 9.0f);
-                break;
-        }
-        model.setCosmetics(cape, head, back, arms, legs);
-        const qreal dpr = devicePixelRatioF();
-        QPixmap pix(kIconSize * dpr);
-        pix.setDevicePixelRatio(dpr);
-        pix.fill(Qt::transparent);
-        model.render(&pix, QPoint(), QRegion(), QWidget::DrawChildren);
-        m_icons.insert(key(t.slot, t.id), pix);
-    }
-}
-
-QString CosmeticsPage::gameStatusText() const
-{
+    using Status = View::Status;
     auto mc = dynamic_cast<MinecraftInstance*>(m_instance.data());
-    if (!mc || !m_inGame->isChecked())
+    if (!mc || !APPLICATION->settings()->get("CosmeticsInGame").toBool())
         return {};
     const auto info = PartyInstanceInfo::fromInstance(mc);
-    const auto loader = info.loader.toLower();
-    if (!(loader.contains("fabric") || loader.contains("quilt")) || Cosmetics::modJarFor(info.mcVersion).isEmpty())
+    if (!isFabricLike(info) || Cosmetics::modJarFor(info.mcVersion).isEmpty())
         return {};
+    const QString title = tr("Last game");
     const QJsonObject st = Cosmetics::lastGameStatus(mc);
     if (st.isEmpty())
-        return tr("Last game: the mod hasn't run in %1 yet.").arg(mc->name());
+        return { title, tr("The mod hasn't run in %1 yet.").arg(mc->name()), Status::Off };
     const auto when = [](qint64 ms) { return QDateTime::fromMSecsSinceEpoch(ms).toString(QLocale().dateTimeFormat(QLocale::ShortFormat)); };
     const QString error = st.value("error").toString();
     if (!error.isEmpty())
-        return tr("Last game: cosmetics couldn't be drawn. %1").arg(error.left(300));
+        return { title, tr("Cosmetics couldn't be drawn. %1").arg(error.left(300)), Status::Bad };
     const qint64 drawn = st.value("self_drawn").toInteger();
     const qint64 started = st.value("started").toInteger();
-    QString text;
-    if (drawn > 0)
-        text = tr("Last game (%1): ✓ the mod drew your cosmetics.").arg(when(drawn));
-    else if (st.value("joined").toInteger() > 0)
-        text = tr("Last game (%1): the mod ran, but you weren't wearing anything it could draw. Press F5 in game to see yourself.")
-                   .arg(when(started));
-    else
-        text = tr("Last game (%1): the mod loaded; join a world to see your cosmetics.").arg(when(started));
+    Status out{ title, {}, Status::Good };
+    if (drawn > 0) {
+        out.text = tr("%1: the mod drew your cosmetics.").arg(when(drawn));
+    } else if (st.value("joined").toInteger() > 0) {
+        out.text = tr("%1: the mod ran, but you weren't wearing anything it could draw. Press F5 in game to see yourself.").arg(when(started));
+        out.level = Status::Warn;
+    } else {
+        out.text = tr("%1: the mod loaded. Join a world to see your cosmetics.").arg(when(started));
+    }
     const QString server = st.value("server_error").toString();
-    if (!server.isEmpty())
-        text += " " + tr("Couldn't reach the cosmetics server: %1").arg(server.left(160));
-    return text;
+    if (!server.isEmpty()) {
+        out.text += " " + tr("Couldn't reach the cosmetics server: %1").arg(server.left(160));
+        out.level = Status::Warn;
+    }
+    return out;
 }

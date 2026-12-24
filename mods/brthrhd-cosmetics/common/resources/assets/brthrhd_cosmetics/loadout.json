@@ -1,0 +1,324 @@
+{
+ "slots": {
+  "head": {
+   "name": "Head",
+   "caption": "Hats, optics and face plates"
+  },
+  "arms": {
+   "name": "Arms",
+   "caption": "Blades and limb replacements"
+  },
+  "legs": {
+   "name": "Legs",
+   "caption": "Tendons and limb replacements"
+  },
+  "back": {
+   "name": "Back",
+   "caption": "Wings, spine and packs"
+  },
+  "cape": {
+   "name": "Cape",
+   "caption": "Capes, yours included"
+  }
+ },
+ "items": {
+  "head": {
+   "tophat": {
+    "type": "Headwear",
+    "about": "Black felt, violet band. Formal enough for a heist.",
+    "traits": []
+   },
+   "crown": {
+    "type": "Headwear",
+    "about": "Solid gold with set stones. Heavy, and worth it.",
+    "traits": []
+   },
+   "halo": {
+    "type": "Headwear",
+    "about": "A ring of light that bobs and turns above your head.",
+    "traits": [
+     "Animated",
+     "Glows"
+    ]
+   },
+   "witch_hat": {
+    "type": "Headwear",
+    "about": "Wide brim, orange band and a crooked tip that sways.",
+    "traits": [
+     "Animated"
+    ]
+   },
+   "wizard_hat": {
+    "type": "Headwear",
+    "about": "Midnight velvet dusted with stars, with a drifting tip.",
+    "traits": [
+     "Animated",
+     "HD"
+    ]
+   },
+   "beanie": {
+    "type": "Headwear",
+    "about": "Red and white knit with a pom-pom that bounces.",
+    "traits": [
+     "Animated"
+    ]
+   },
+   "cowboy_hat": {
+    "type": "Headwear",
+    "about": "Weathered leather with a curled brim.",
+    "traits": []
+   },
+   "viking_helmet": {
+    "type": "Headwear",
+    "about": "Riveted iron and two curved horns.",
+    "traits": []
+   },
+   "flower_crown": {
+    "type": "Headwear",
+    "about": "A ring of blossoms that never wilts.",
+    "traits": []
+   },
+   "propeller_cap": {
+    "type": "Headwear",
+    "about": "The propeller really spins. It does not help you fly.",
+    "traits": [
+     "Animated"
+    ]
+   },
+   "cat_ears": {
+    "type": "Headwear",
+    "about": "A pair of ears that twitch now and then.",
+    "traits": [
+     "Animated"
+    ]
+   },
+   "bunny_ears": {
+    "type": "Headwear",
+    "about": "Long, soft and jointed. They sway and twitch.",
+    "traits": [
+     "Animated"
+    ]
+   },
+   "horns": {
+    "type": "Headwear",
+    "about": "Short, dark and curved. Nobody will ask.",
+    "traits": []
+   },
+   "party_hat": {
+    "type": "Headwear",
+    "about": "Stacked tiers of loud colour and a pom-pom. Every day is a birthday.",
+    "traits": []
+   },
+   "headphones": {
+    "type": "Headwear",
+    "about": "Over-ear cans for tuning everyone out.",
+    "traits": []
+   },
+   "cyber_optics": {
+    "type": "Cyberware",
+    "about": "A lens assembly bolted over one eye. It stays lit in the dark.",
+    "traits": [
+     "Glows",
+     "HD"
+    ]
+   },
+   "jaw_plate": {
+    "type": "Cyberware",
+    "about": "Segmented plating over the lower face, split by a lit seam.",
+    "traits": [
+     "Glows",
+     "HD"
+    ]
+   }
+  },
+  "arms": {
+   "arm_blades": {
+    "type": "Cyberware",
+    "about": "Blades folded into both forearms. They snap out when you swing and fold away after.",
+    "traits": [
+     "Deploys on attack",
+     "Glows",
+     "HD"
+    ]
+   },
+   "cyber_arms": {
+    "type": "Cyberware",
+    "about": "Full replacements for both arms: white plating, black joints, lit seams.",
+    "traits": [
+     "Glows",
+     "HD"
+    ]
+   }
+  },
+  "legs": {
+   "leaper_legs": {
+    "type": "Cyberware",
+    "about": "Pistons along both legs that pump in time with your stride.",
+    "traits": [
+     "Animated",
+     "Glows",
+     "HD"
+    ]
+   },
+   "cyber_legs": {
+    "type": "Cyberware",
+    "about": "Full replacements for both legs: white plating, black joints, lit seams.",
+    "traits": [
+     "Glows",
+     "HD"
+    ]
+   }
+  },
+  "back": {
+   "angel_wings": {
+    "type": "Wings",
+    "about": "Layered white feathers on fully jointed wings.",
+    "traits": [
+     "Animated",
+     "Replaces elytra"
+    ]
+   },
+   "phoenix_wings": {
+    "type": "Wings",
+    "about": "Feathers of living flame that burn at full brightness.",
+    "traits": [
+     "Animated",
+     "Glows",
+     "HD",
+     "Replaces elytra"
+    ]
+   },
+   "raven_wings": {
+    "type": "Wings",
+    "about": "Night-black feathers in the game's own blocky style.",
+    "traits": [
+     "Animated",
+     "Replaces elytra"
+    ]
+   },
+   "retro_wings": {
+    "type": "Wings",
+    "about": "Chunky pixels from a simpler age.",
+    "traits": [
+     "Animated",
+     "Replaces elytra"
+    ]
+   },
+   "demon_wings": {
+    "type": "Wings",
+    "about": "Clawed fingers and a torn red membrane.",
+    "traits": [
+     "Animated",
+     "Replaces elytra"
+    ]
+   },
+   "dragon_wings": {
+    "type": "Wings",
+    "about": "Scaled bones carrying a broad, detailed membrane.",
+    "traits": [
+     "Animated",
+     "HD",
+     "Replaces elytra"
+    ]
+   },
+   "fairy_wings": {
+    "type": "Wings",
+    "about": "Four glowing panes that beat faster than the eye.",
+    "traits": [
+     "Animated",
+     "Glows",
+     "HD",
+     "Replaces elytra"
+    ]
+   },
+   "butterfly_wings": {
+    "type": "Wings",
+    "about": "Bright patterned wings with a light flutter.",
+    "traits": [
+     "Animated",
+     "Replaces elytra"
+    ]
+   },
+   "mech_wings": {
+    "type": "Wings",
+    "about": "Steel vanes with cyan strips, fanning out on powered hinges.",
+    "traits": [
+     "Animated",
+     "Replaces elytra"
+    ]
+   },
+   "chrono_spine": {
+    "type": "Cyberware",
+    "about": "A lit spinal rig. Sprint, and you leave afterimages of yourself behind.",
+    "traits": [
+     "Afterimages",
+     "Glows",
+     "HD"
+    ]
+   },
+   "backpack": {
+    "type": "Pack",
+    "about": "Worn leather with a front pocket. Purely for show.",
+    "traits": []
+   }
+  },
+  "cape": {
+   "ember": {
+    "type": "Cape",
+    "about": "Flames climbing from a white-hot hem.",
+    "traits": [
+     "Physics"
+    ]
+   },
+   "aurora": {
+    "type": "Cape",
+    "about": "Northern lights over a dark sky.",
+    "traits": [
+     "Physics"
+    ]
+   },
+   "sakura": {
+    "type": "Cape",
+    "about": "Cherry blossom scattered over pale pink.",
+    "traits": [
+     "Physics"
+    ]
+   },
+   "ocean": {
+    "type": "Cape",
+    "about": "Deep blue, cut by bands of breaking foam.",
+    "traits": [
+     "Physics"
+    ]
+   },
+   "forest": {
+    "type": "Cape",
+    "about": "A canopy of leaves in every green.",
+    "traits": [
+     "Physics"
+    ]
+   },
+   "void": {
+    "type": "Cape",
+    "about": "Nothing at all, framed in violet.",
+    "traits": [
+     "Physics"
+    ]
+   },
+   "sunset": {
+    "type": "Cape",
+    "about": "The whole evening sky, orange down to violet.",
+    "traits": [
+     "Physics"
+    ]
+   },
+   "checker": {
+    "type": "Cape",
+    "about": "Black and white. A classic.",
+    "traits": [
+     "Physics"
+    ]
+   }
+  }
+ }
+}

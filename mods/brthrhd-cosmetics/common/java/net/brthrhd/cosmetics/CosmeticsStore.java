@@ -85,6 +85,16 @@ public final class CosmeticsStore {
         return config.customCapes;
     }
 
+    /** The picture of one of your own capes, or null. */
+    public byte[] customCapePng(String id) {
+        return CustomCapes.isCustom(id) ? CosmeticsConfig.readCape(config.customCapeFiles.get(id)) : null;
+    }
+
+    /** Makes one of your own capes drawable without wearing it. */
+    public void useOwnCape(String id) {
+        if (CustomCapes.isCustom(id) && !capes.has(id)) capes.putLocal(id, customCapePng(id));
+    }
+
     /** Your picks as the launcher last gave them (or as changed in game since). */
     public Selection selfPicks() {
         return config.self;

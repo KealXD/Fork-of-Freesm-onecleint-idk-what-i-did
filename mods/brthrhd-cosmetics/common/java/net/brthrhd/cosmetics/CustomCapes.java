@@ -39,6 +39,10 @@ public final class CustomCapes {
         return png;
     }
 
+    boolean has(String id) {
+        return images.containsKey(id) || failed.getOrDefault(id, 0L) > System.currentTimeMillis();
+    }
+
     /** The image turned out unusable (not 2:1, too big): don't ask again this session. */
     public void reject(String id) {
         images.remove(id);

@@ -86,6 +86,13 @@ public final class Afterimages {
             trail = new ArrayDeque<>();
             TRAILS.put(entity, trail);
         }
+        List<Ghost> live = next(trail, state, active, surge);
+        if (trail.isEmpty()) TRAILS.remove(entity);
+        return live;
+    }
+
+    /** Moves a trail on to this frame: drops what has faded, takes a new afterimage of state if it's time for one. */
+    static List<Ghost> next(Deque<Ghost> trail, AvatarRenderState state, boolean active, boolean surge) {
         long now = System.currentTimeMillis();
         trail.removeIf(g -> now - g.time() > g.life());
         long every = surge ? SURGE_EVERY_MS : EVERY_MS;
@@ -95,10 +102,6 @@ public final class Afterimages {
                 trail.addLast(surge ? new Ghost(now, state.x, state.y, state.z, copy, SURGE_LIFE_MS, 170, 0.12f, new org.joml.Matrix4f().zero())
                                     : new Ghost(now, state.x, state.y, state.z, copy, LIFE_MS, 130, 0f, new org.joml.Matrix4f().zero()));
             }
-        }
-        if (trail.isEmpty()) {
-            TRAILS.remove(entity);
-            return List.of();
         }
         return List.copyOf(trail);
     }

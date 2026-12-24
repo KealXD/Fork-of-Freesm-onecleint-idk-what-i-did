@@ -10,6 +10,8 @@ It was modified by the BRTHRHD Client project in December 2026. The changes:
   * the mod metadata, Modrinth user agent and in-game report text point to BRTHRHD Client
   * downloaded translations get the same name change
   * the credits page says "based on OneConfig by Polyfrost"
+  * a config can show a full screen wardrobe page instead of its options (WardrobePage in the config
+    module, screens/wardrobe in the internal module), which BRTHRHD Cosmetics uses
 Mod ids, package names and the API are unchanged, so mods made for OneConfig keep working.
 
 V Config is conveyed under version 3 of the GNU General Public License, as

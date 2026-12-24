@@ -15,6 +15,7 @@ import org.polyfrost.oneconfig.api.config.v1.annotations.Switch;
 
 /**
  * The "BRTHRHD Cosmetics" page in V Config. Only loaded when V Config (or OneConfig) is installed.
+ * It shows as a full screen wardrobe (CosmeticsWardrobe) where V Config has those, and as the options below elsewhere.
  * The values mirror the launcher's: a change here takes effect at once and is handed back to the launcher, which keeps
  * it, shows it in its Cosmetics tab and sends your picks to the server so other players see them.
  */
@@ -48,6 +49,7 @@ public final class CosmeticsVConfig extends Config {
     private static final List<List<Catalogue.Item>> ITEMS = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Set while values are copied in from the launcher, so that isn't taken as a change made here. */
     private static volatile boolean syncing;
+    private volatile Runnable refreshWardrobe = () -> {};
 
     public CosmeticsVConfig() {
         super("brthrhd-cosmetics-vconfig.json", "BRTHRHD Cosmetics", Category.VISUALS);
@@ -67,13 +69,31 @@ public final class CosmeticsVConfig extends Config {
         addDependency("smearStyle", "sprintSmear");
         addDependency("smearFastOnly", "sprintSmear");
         CosmeticsStore store = BrthrhdCosmeticsCommon.store();
-        if (store != null) store.onReload = this::pull;
+        if (store != null)
+            store.onReload = () -> {
+                pull();
+                refreshWardrobe.run();
+            };
     }
 
     @Override
     protected void onInitialized(Tree tree) {
         super.onInitialized(tree);
         pull();
+        try {
+            // the full screen page, which uses these options' values but not their looks
+            Runnable[] refresh = new Runnable[1];
+            tree.addMetadata("wardrobe", wardrobe(refresh));
+            refreshWardrobe = refresh[0];
+        } catch (Throwable t) { // an older V Config, or another OneConfig: it shows the options as a list
+            BrthrhdCosmeticsCommon.LOG.info("BRTHRHD Cosmetics: this V Config shows cosmetics as a list ({})", t.toString());
+        }
+    }
+
+    private Object wardrobe(Runnable[] refresh) throws Exception {
+        CosmeticsWardrobe page = new CosmeticsWardrobe(this::pull);
+        refresh[0] = page::refresh;
+        return page;
     }
 
     /** The choices per slot: the catalogue, and for capes also your own drawn and imported ones. */

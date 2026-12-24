@@ -254,7 +254,12 @@ void LobbyWidget::buildTopBar(QVBoxLayout* root)
     m_partyPill = LobbyUtils::button(QString(), this);
     m_partyPill->setIcon(QIcon::fromTheme("accounts"));
     m_partyPill->setToolTip(tr("Show or hide the party & friends panel"));
-    connect(m_partyPill, &QPushButton::clicked, this, [] {
+    connect(m_partyPill, &QPushButton::clicked, this, [this] {
+        if (onCosmetics()) {  // a look at the panel, not a change of layout
+            m_partyPeek = !m_partyPeek;
+            updatePanels();
+            return;
+        }
         auto settings = APPLICATION->settings();
         settings->set("LobbyPartyPanelVisible", !settings->get("LobbyPartyPanelVisible").toBool());
     });
@@ -494,10 +499,8 @@ void LobbyWidget::applyLayoutSettings()
     for (auto w : rightSide)
         m_body->addWidget(w);
 
-    m_sidebar->setVisible(settings->get("LobbySidebarVisible").toBool());
     m_sidebar->setCompact(settings->get("LobbySidebarCompact").toBool());
     m_sidebar->setHiddenSections(settings->get("LobbySidebarHiddenSections").toString().split(',', Qt::SkipEmptyParts));
-    m_partyPanel->setVisible(settings->get("LobbyPartyPanelVisible").toBool());
 
     m_player->setVisible(settings->get("LobbyShowPlayerModel").toBool());
     m_player->setAnimated(settings->get("LobbyAnimatePlayerModel").toBool());
@@ -508,6 +511,24 @@ void LobbyWidget::applyLayoutSettings()
     m_greeting->setVisible(greeting);
     m_subtitle->setVisible(greeting);
     m_instanceCard->setVisible(settings->get("LobbyShowInstanceDetails").toBool());
+    updatePanels();
+    refreshGreeting();
+}
+
+bool LobbyWidget::onCosmetics() const
+{
+    return m_centerStack->currentWidget() == m_cosmeticsPage;
+}
+
+void LobbyWidget::updatePanels()
+{
+    // the cosmetics screen gets the whole width; the side panels are back on the other tabs
+    auto settings = APPLICATION->settings();
+    const bool wide = onCosmetics();
+    m_sidebar->setVisible(!wide && settings->get("LobbySidebarVisible").toBool());
+    m_partyPanel->setVisible(wide ? m_partyPeek : settings->get("LobbyPartyPanelVisible").toBool());
+    const bool sidebarRight = settings->get("LobbySidebarPosition").toString() == "right";
+    const bool partyLeft = settings->get("LobbyPartyPanelPosition").toString() == "left";
     // toasts appear at the top right, next to (not on top of) whatever is docked on the right
     int inset = 0;
     if (!partyLeft && m_partyPanel->isVisibleTo(this))
@@ -515,7 +536,6 @@ void LobbyWidget::applyLayoutSettings()
     if (sidebarRight && m_sidebar->isVisibleTo(this))
         inset += m_sidebar->width() + m_body->spacing();
     m_toasts->setRightInset(inset);
-    refreshGreeting();
 }
 
 void LobbyWidget::paintEvent(QPaintEvent*)
@@ -545,14 +565,18 @@ void LobbyWidget::showTab(Tab tab)
     else if (tab == Tab::Cosmetics)
         page = m_cosmeticsPage;
     m_centerStack->setCurrentWidget(page);
+    m_partyPeek = false;
+    updatePanels();
     m_navLobby->setChecked(tab == Tab::Lobby);
     m_navLibrary->setChecked(tab == Tab::Library);
     m_navBrowse->setChecked(tab == Tab::Browse);
     m_navCosmetics->setChecked(tab == Tab::Cosmetics);
     if (tab == Tab::Browse)
         m_browsePage->activate();
-    if (tab == Tab::Cosmetics)
+    if (tab == Tab::Cosmetics) {
         m_cosmeticsPage->refresh();
+        m_cosmeticsPage->setFocus();
+    }
 }
 
 void LobbyWidget::setCurrentInstance(BaseInstance* instance)
@@ -1032,6 +1056,10 @@ void LobbyWidget::onFriendMessage(const FriendMessage& message, const PartyPerso
             w->showNormal();
             w->raise();
             w->activateWindow();
+        }
+        if (onCosmetics()) {
+            m_partyPeek = true;
+            updatePanels();
         }
         m_partyPanel->openConversation(id);
     };

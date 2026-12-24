@@ -174,6 +174,84 @@ public class org/polyfrost/oneconfig/api/config/v1/Tree : org/polyfrost/oneconfi
 	public fun unpack ()Ljava/util/Map;
 }
 
+public abstract interface class org/polyfrost/oneconfig/api/config/v1/WardrobePage {
+	public static final field METADATA Ljava/lang/String;
+	public abstract fun caption (Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;)Ljava/lang/String;
+	public abstract fun change (Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Settings;)V
+	public abstract fun figure (Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Figure;)Ljava/lang/Object;
+	public abstract fun font (I)[B
+	public abstract fun items (Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;)Ljava/util/List;
+	public abstract fun name (Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;)Ljava/lang/String;
+	public abstract fun picture (Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;Ljava/lang/String;)[B
+	public abstract fun revision ()I
+	public abstract fun settings ()Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Settings;
+	public abstract fun statuses ()Ljava/util/List;
+	public abstract fun trailItem ()Ljava/lang/String;
+	public abstract fun wear (Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;Ljava/lang/String;)V
+	public abstract fun worn (Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;)Ljava/lang/String;
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/WardrobePage$Figure {
+	public field arms Ljava/lang/String;
+	public field back Ljava/lang/String;
+	public field cape Ljava/lang/String;
+	public field deploy F
+	public field head Ljava/lang/String;
+	public field headPitch F
+	public field headYaw F
+	public field legs Ljava/lang/String;
+	public field pitch F
+	public field run F
+	public field scale F
+	public field stride F
+	public field surge Z
+	public field targetX F
+	public field targetY F
+	public field targetZ F
+	public field time F
+	public field trail Z
+	public field x F
+	public field y F
+	public field yaw F
+	public fun <init> ()V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/WardrobePage$Item {
+	public final field about Ljava/lang/String;
+	public final field id Ljava/lang/String;
+	public final field name Ljava/lang/String;
+	public final field own Z
+	public final field traits Ljava/util/List;
+	public final field type Ljava/lang/String;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Z)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/WardrobePage$Place : java/lang/Enum {
+	public static final field ARMS Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;
+	public static final field BACK Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;
+	public static final field CAPE Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;
+	public static final field HEAD Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;
+	public static final field LEGS Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;
+	public static final field TRAIL Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;
+	public static fun valueOf (Ljava/lang/String;)Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;
+	public static fun values ()[Lorg/polyfrost/oneconfig/api/config/v1/WardrobePage$Place;
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/WardrobePage$Settings {
+	public final field fastOnly Z
+	public final field showOthers Z
+	public final field surge Z
+	public final field trail Z
+	public fun <init> (ZZZZ)V
+}
+
+public final class org/polyfrost/oneconfig/api/config/v1/WardrobePage$Status {
+	public final field level I
+	public final field text Ljava/lang/String;
+	public final field title Ljava/lang/String;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;I)V
+}
+
 public abstract class org/polyfrost/oneconfig/api/config/v1/backend/Backend {
 	public static final field CUSTOM_SAVE_DIRTY_METADATA Ljava/lang/String;
 	public static final field CUSTOM_SAVE_TRACKED_METADATA Ljava/lang/String;
