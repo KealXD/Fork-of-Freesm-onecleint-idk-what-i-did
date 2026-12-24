@@ -889,7 +889,7 @@ void LobbyWidget::launchInstance(const QString& instanceId, const QString& serve
     if (!server.trimmed().isEmpty())
         target = std::make_shared<MinecraftTarget>(MinecraftTarget::parse(server.trimmed(), false));
     const bool fresh = inst->canLaunch();
-    LaunchSequence::Style style;
+    LaunchSequence::Style style{};
     if (APPLICATION->launch(inst, LaunchMode::Normal, target) && fresh && LaunchSequence::configuredStyle(style))
         LaunchSequence::play(window(), inst, APPLICATION->launchController(inst), style);
 }
