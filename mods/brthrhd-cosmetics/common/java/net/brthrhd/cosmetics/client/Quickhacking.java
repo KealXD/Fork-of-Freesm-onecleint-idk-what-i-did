@@ -14,7 +14,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.sounds.SoundEvents;
-import org.joml.Matrix3x2fStack;
 
 /**
  * Quickhacks as you see them: the key that sends one, the readout next to the crosshair that says what became of it, and
@@ -32,8 +31,6 @@ public final class Quickhacking {
 
         void text(Font font, String s, int x, int y, int argb);
 
-        Matrix3x2fStack pose();
-
         /** Everything drawn from here on goes over what was drawn before. */
         void above();
     }
@@ -43,8 +40,6 @@ public final class Quickhacking {
     private static final int PALE = 0xE8F4F5;
     private static final int DIM = 0x8FA3A8;
     private static final long READOUT_MS = 4_500;
-    private static final long FADE_IN_MS = 140;
-    private static final long FADE_OUT_MS = 380;
     private static final int MAX_LINES = 5;
 
     // your own hack
@@ -58,9 +53,7 @@ public final class Quickhacking {
     private static final Map<String, String> results = new LinkedHashMap<>();
 
     // someone else's
-    private static long darkFrom;
     private static long darkUntil;
-    private static String darkBy = "";
 
     private static Object lastLevel;
 
@@ -126,9 +119,7 @@ public final class Quickhacking {
             hacks.answer("busy");
             return;
         }
-        darkFrom = now;
         darkUntil = now + h.seconds() * 1000L;
-        darkBy = by.getGameProfile().name();
         mc.player.playSound(SoundEvents.BEACON_DEACTIVATE, 0.7f, 1.35f);
         hacks.answer("hit");
     }
@@ -212,10 +203,13 @@ public final class Quickhacking {
     /** After the HUD, before any menu. */
     public static void draw(Canvas c) {
         long now = now();
-        if (now >= darkUntil + FADE_OUT_MS && now >= shownUntil) return;
-        Font font = Minecraft.getInstance().font;
-        if (now < shownUntil) readout(c, font, now);
-        if (now < darkUntil + FADE_OUT_MS) dark(c, font, now);
+        if (now < darkUntil) {
+            // nothing but black, from one frame to the next and back
+            c.above();
+            c.fill(0, 0, c.width(), c.height(), 0xFF000000);
+        } else if (now < shownUntil) {
+            readout(c, Minecraft.getInstance().font, now);
+        }
     }
 
     private static int argb(int rgb, float alpha) {
@@ -263,38 +257,5 @@ public final class Quickhacking {
             c.fill(x + 8, at + 1, x + w - 6, at + 2, argb(RED, 0.25f * a));
             c.fill(x + 8, at + 1, x + 8 + Math.round((w - 14) * done), at + 2, argb(RED, a));
         }
-    }
-
-    private static void dark(Canvas c, Font font, long now) {
-        float a = Math.min(1f, (now - darkFrom + 16) / (float) FADE_IN_MS);
-        if (now > darkUntil) a = 1f - (now - darkUntil) / (float) FADE_OUT_MS;
-        if (a <= 0f) return;
-        int w = c.width(), h = c.height();
-        c.above();
-        c.fill(0, 0, w, h, argb(0x000000, a));
-        if (a < 0.1f) return;
-        int cx = w / 2, cy = h / 2;
-        // corner brackets around the words
-        int bw = Math.min(118, w / 2 - 10), bh = 38;
-        for (int sx = -1; sx <= 1; sx += 2)
-            for (int sy = -1; sy <= 1; sy += 2) {
-                int px = cx + sx * bw, py = cy + sy * bh;
-                c.fill(Math.min(px, px - sx * 12), py, Math.max(px, px - sx * 12), py + 1, argb(RED, 0.8f * a));
-                c.fill(px, Math.min(py, py - sy * 8), px + 1, Math.max(py, py - sy * 8) + 1, argb(RED, 0.8f * a));
-            }
-        String title = "OPTICS OFFLINE";
-        c.pose().pushMatrix();
-        c.pose().translate(cx, cy - 26);
-        c.pose().scale(2f, 2f);
-        c.text(font, title, -font.width(title) / 2, 0, argb(RED, a));
-        c.pose().popMatrix();
-        String by = "Quickhacked by " + darkBy;
-        c.text(font, by, cx - font.width(by) / 2, cy - 2, argb(PALE, a));
-        long left = Math.max(0, darkUntil - now);
-        String when = left > 0 ? String.format(Locale.ROOT, "Rebooting, %.1f s", left / 1000f) : "Back online";
-        c.text(font, when, cx - font.width(when) / 2, cy + 11, argb(DIM, a));
-        float done = Math.min(1f, (now - darkFrom) / (float) Math.max(1, darkUntil - darkFrom));
-        c.fill(cx - 70, cy + 25, cx + 70, cy + 27, argb(RED, 0.25f * a));
-        c.fill(cx - 70, cy + 25, cx - 70 + Math.round(140 * done), cy + 27, argb(RED, a));
     }
 }

@@ -141,10 +141,11 @@ game) are the lights at the bottom right; point at one for the details. Everythi
   name a `parent` part and an `anim` (`flap`, `sway`, `spin`...), and a wearable's `res` is its texture detail.
 - **Quickhacks**: the Netrunner Implant goes in the **Neural** place, which nobody sees on you. Its key (H unless you
   change it) blacks out the screens of all players within 20 blocks in your world, for 1, 2, 3, 5, 8 or 10 seconds;
-  then it recharges for 15. "Others can quickhack you" is on until you turn it off, whether or not you wear the
-  implant. The mod sends hacks through the party server (`/v1/game/ws`), signed in with a ticket the launcher
-  keeps in `cosmetics/game-ticket`, so both players need the mod and a verified sign-in. Key, seconds and the switch are
-  on the Neural page in the launcher and in V Config.
+  the screen is just black for that time, with nothing on it and no fades. The implant then recharges for 15 seconds.
+  "Others can quickhack you" is on until you turn it off, whether or not you wear the implant. The mod sends hacks
+  through the party server (`/v1/game/ws`), signed in with a ticket the launcher keeps in `cosmetics/game-ticket`, so
+  both players need the mod and a verified sign-in. Key, seconds and the switch are on the Neural page in the launcher
+  and in V Config.
 - **Cyberware**: arm and leg pieces sit on that limb (`"attach": "right_arm"` and so on) and swing with it.
   Mantis Blades fold along the forearm and snap out when you swing (and in the lobby when picked up, thrown or
   spinning); Reinforced Tendons' struts pump with your stride. Parts marked `"glow"` are drawn at full brightness.
