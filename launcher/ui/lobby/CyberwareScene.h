@@ -76,7 +76,9 @@ inline qreal easeOut(qreal t)
  */
 class CyberwareScene {
    public:
-    static constexpr int kPlaces = 6;
+    static constexpr int kPlaces = 7;
+    /** How many of them are down the left side of the character; the others are down the right. */
+    static constexpr int kLeftPlaces = 4;
 
     struct Frame {
         QSize size;
@@ -97,6 +99,10 @@ class CyberwareScene {
         bool running = false;  // on the afterimages' page
         bool trail = false;    // leaving them behind
         bool surge = false;
+        float implant = 0;  // how far the neural implant is lit up (it can't be seen on the character itself)
+        QColor implantColour;
+        bool implantLive = false;
+
         int trailId = 0;  // a different number starts over with an empty trail
 
         struct Wire {
@@ -143,6 +149,7 @@ class CyberwareScene {
     void paintStage(QPainter& p, const Frame& f, const Shared& shared, bool front, qreal top, qreal bottom) const;
     void paintFigure(QPainter& p, const Frame& f) const;
     void paintWire(QPainter& p, const Frame& f, int place, qreal amount) const;
+    void paintImplant(QPainter& p, const Frame& f) const;
     void paintBracket(QPainter& p, const Frame& f, int place, qreal amount) const;
 
     QThreadPool m_pool;

@@ -32,6 +32,9 @@
 #include <algorithm>
 #include <cmath>
 
+#include "brthrhd/Cosmetics.h"
+#include "brthrhd/GameKeys.h"
+
 using namespace CyberwareInk;
 
 namespace {
@@ -44,6 +47,8 @@ int wornSlot(int place)
     switch (place) {
         case CyberwareView::Head:
             return FigureRenderer::WornHead;
+        case CyberwareView::Neural:
+            return -1;  // under the skin
         case CyberwareView::Arms:
             return FigureRenderer::WornArms;
         case CyberwareView::Legs:
@@ -271,6 +276,7 @@ void CyberwareView::openPlace(Place place)
 {
     if (m_place == place)
         return;
+    listen(false);
     m_place = place;
     m_lastPlace = place;
     m_swap = 0;
@@ -299,6 +305,7 @@ void CyberwareView::goHome()
 {
     if (m_place < 0)
         return;
+    listen(false);
     const int from = m_place;
     m_place = -1;
     m_turn = m_tilt = 0;
@@ -326,6 +333,38 @@ void CyberwareView::equip(const QString& id)
     emit picked(place, id);
 }
 
+void CyberwareView::edited()
+{
+    m_trailId++;
+    rebuildLayout();
+    wake();
+    emit optionsEdited(m_options);
+}
+
+void CyberwareView::listen(bool on)
+{
+    if (on == m_listening)
+        return;
+    m_listening = on;
+    m_pressed = -1;
+    if (on)
+        setFocus();
+    rebuildLayout();
+    wake();
+}
+
+void CyberwareView::heard(const QString& key)
+{
+    if (key.isEmpty())
+        return;
+    listen(false);
+    if (key == m_options.hackKey)
+        return;
+    m_options.hackKey = key;
+    edited();
+    announce();
+}
+
 void CyberwareView::activate(const Hot& hot)
 {
     if (!hot.enabled)
@@ -333,10 +372,7 @@ void CyberwareView::activate(const Hot& hot)
     const Hot h = hot;  // the list is rebuilt while this runs
     auto edit = [this](auto change) {
         change(m_options);
-        m_trailId++;
-        rebuildLayout();
-        wake();
-        emit optionsEdited(m_options);
+        edited();
     };
     switch (h.act) {
         case Act::Open:
@@ -386,6 +422,15 @@ void CyberwareView::activate(const Hot& hot)
             wake();
             emit picked(Back, kSpine);
             break;
+        case Act::HackKey:
+            listen(!m_listening);
+            break;
+        case Act::HackTime:
+            edit([&h](Options& o) { o.hackSeconds = Cosmetics::kHackSeconds[h.index]; });
+            break;
+        case Act::HackAllow:
+            edit([](Options& o) { o.allowHacks = !o.allowHacks; });
+            break;
         case Act::Extras:
             emit extrasRequested();
             break;
@@ -430,17 +475,17 @@ void CyberwareView::rebuildLayout()
     g.back = QRectF(margin, 26 * u, 104 * u, 34 * u);
     g.bar = QRectF(margin, 118 * u, 12 * u, h - (118 + 112) * u);
 
-    // home: three places down each side of the character
+    // home: places down each side of the character
     const qreal top = 92 * u, bottom = h - 74 * u;
     const qreal tile = 94 * u, head = 24 * u, blockH = tile + head;
     const qreal near = qBound(196 * u, w * 0.180, 330 * u);
-    const qreal rows[3] = { 0.17, 0.5, 0.83 };
     for (int i = 0; i < PlaceCount; i++) {
-        const bool left = i < 3;
-        const int row = i % 3;
-        const qreal inner = near + (row == 1 ? 38 * u : 0);
+        const bool left = i < CyberwareScene::kLeftPlaces;
+        const int rows = left ? CyberwareScene::kLeftPlaces : PlaceCount - CyberwareScene::kLeftPlaces;
+        const int row = left ? i : i - CyberwareScene::kLeftPlaces;
+        const qreal inner = near + (row > 0 && row < rows - 1 ? 38 * u : 0);
         const qreal outer = qMin(inner + 306 * u, w / 2 - margin - 26 * u);
-        const qreal mid = qBound(top + blockH / 2, top + (bottom - top) * rows[row], bottom - blockH / 2);
+        const qreal mid = qBound(top + blockH / 2, top + (bottom - top) * (rows == 4 ? 0.12 + 0.2533 * row : 0.17 + 0.33 * row), bottom - blockH / 2);
         const qreal y = mid - blockH / 2;
         g.block[i] = left ? QRectF(w / 2 - outer, y, outer - inner, blockH) : QRectF(w / 2 + inner, y, outer - inner, blockH);
         g.home[i] = QRectF(left ? w / 2 - inner - tile : w / 2 + inner, y + head, tile, tile);
@@ -458,7 +503,23 @@ void CyberwareView::rebuildLayout()
     const qreal gap = 10 * u;
     g.columns = qMax(2, static_cast<int>((g.grid.width() + gap) / (112 * u + gap)));
     g.cellW = (g.grid.width() - gap * (g.columns - 1)) / g.columns;
+    // the implants share their page with what they do
     g.cellH = g.cellW + 16 * u;
+    if (m_lastPlace == Neural) {
+        g.cellW = qMin(g.cellW, 136 * u);
+        g.cellH = 120 * u;
+    }
+    const qreal spare = qMax(0.0, g.grid.height() - (120 + 150) * u);
+    g.hacks = QRectF(g.panel.left(), g.grid.top() + (120 + 12) * u + qMin(spare * 0.35, 24 * u), g.panel.width(), 22 * u);
+    const qreal line = 36 * u, step = line + 6 * u + qMin(spare * 0.12, 12 * u);
+    g.hackKey = QRectF(g.panel.left(), g.hacks.bottom() + 4 * u, g.panel.width(), line);
+    g.hackKeyButton = QRectF(g.panel.right() - 170 * u, g.hackKey.top() + 2 * u, 170 * u, line - 4 * u);
+    const int times = static_cast<int>(std::size(Cosmetics::kHackSeconds));
+    for (int i = 0; i < times; i++)
+        g.hackTimes << QRectF(g.panel.right() - (times - i) * 46 * u + 6 * u, g.hackKey.top() + step + 3 * u, 40 * u, line - 6 * u);
+    g.hackAllow = QRectF(g.panel.left(), g.hackKey.top() + 2 * step, g.panel.width(), line);
+    if (m_lastPlace == Neural)
+        g.grid.setHeight(g.cellH);
     m_geo = g;
     const int rowsNeeded = (cellCount() + g.columns - 1) / g.columns;
     m_geo.contentH = rowsNeeded * g.cellH + (rowsNeeded - 1) * gap;
@@ -554,6 +615,28 @@ QList<CyberwareView::Hot> CyberwareView::hots() const
                 add(Act::DrawCape, {}, tr("Draw a cape"));
             for (const auto& item : info.items)
                 add(Act::Equip, item.id, item.name + (item.id == info.worn ? ", " + tr("equipped") : QString()));
+            if (m_place == Neural) {
+                const QString key = GameKeys::label(m_options.hackKey);
+                list << Hot{ g.hackKeyButton,
+                             Act::HackKey,
+                             0,
+                             {},
+                             m_listening ? tr("Press a key or mouse button") : tr("Quickhack key, %1").arg(key),
+                             m_listening ? tr("Press the key or mouse button to use. Escape keeps %1.").arg(key)
+                                         : tr("Press it in game to black out the screen of every player within 20 blocks. It recharges for 15 "
+                                              "seconds.") };
+                for (int i = 0; i < g.hackTimes.size(); i++) {
+                    const int s = Cosmetics::kHackSeconds[i];
+                    list << Hot{ g.hackTimes[i], Act::HackTime, i, {},
+                                 (s == 1 ? tr("1 second") : tr("%1 seconds").arg(s)) + (s == m_options.hackSeconds ? ", " + tr("selected") : QString()), {} };
+                }
+                list << Hot{ g.hackAllow,
+                             Act::HackAllow,
+                             0,
+                             {},
+                             tr("Others can quickhack you") + ", " + state(m_options.allowHacks),
+                             tr("Switched off, your screen never goes black, whoever tries.") };
+            }
             const auto worn = itemOf(m_place, info.worn);
             if (worn) {
                 const qreal u = g.u, bh = 34 * u;
@@ -749,6 +832,14 @@ CyberwareScene::Frame CyberwareView::frame() const
     f.trail = m_place == Trail && m_options.trail && m_run > 0.4f;
     f.surge = m_options.surge;
     f.trailId = m_trailId;
+    if (m_lastPlace == Neural) {
+        const bool trying = m_hover >= 0 && m_hover < m_hots.size() && m_hots[m_hover].act == Act::Equip;
+        const QString& worn = m_places[Neural].worn;
+        const QString& id = trying ? m_hots[m_hover].id : worn;
+        f.implant = static_cast<float>(smooth((m_open - 0.25) / 0.75) * smooth(m_swap * 1.6 - 0.6));
+        f.implantLive = itemOf(Neural, id) != nullptr;
+        f.implantColour = !f.implantLive ? kRedDim : id == worn ? kYellow : kCyan;
+    }
     auto& pose = f.pose;
     pose.time = m_time;
     pose.breathe = std::sin(m_time * 1.7f);
@@ -782,7 +873,7 @@ CyberwareView::Shot CyberwareView::shotFor(int place) const
         // turn towards what is being pointed at
         if (m_hover >= 0 && m_hover < m_hots.size() && m_hots[m_hover].act == Act::Open) {
             const int at = m_hots[m_hover].index;
-            shot.yaw = at == Head ? 22 : at == Arms ? 26 : at == Legs ? 20 : -112;  // the right side's places are on the back
+            shot.yaw = at == Head ? 22 : at == Neural ? 48 : at == Arms ? 26 : at == Legs ? 20 : -112;  // the right side's places are on the back
             shot.scale *= 1.03f;
         }
         return shot;
@@ -793,6 +884,8 @@ CyberwareView::Shot CyberwareView::shotFor(int place) const
     switch (place) {
         case Head:
             return { 28, 6, fit(15, 14), cx, cy + 10 * u, 0, 28.6f, 0 };
+        case Neural:
+            return { 152, 7, fit(17, 15), cx, cy + 6 * u, 0, 26.8f, -1 };
         case Arms:
             return { 30, 6, fit(23, 20), cx, cy, 0, 17.0f, 0 };
         case Legs:
@@ -892,6 +985,13 @@ void CyberwareView::mousePressEvent(QMouseEvent* event)
 {
     m_mouse = event->position();
     m_keys = false;
+    if (m_listening) {
+        if (event->button() == Qt::LeftButton)
+            listen(false);
+        else
+            heard(GameKeys::nameOf(event->button()));
+        return;
+    }
     if (event->button() == Qt::RightButton || event->button() == Qt::BackButton) {
         goHome();
         return;
@@ -971,6 +1071,7 @@ void CyberwareView::leaveEvent(QEvent*)
 
 void CyberwareView::focusOutEvent(QFocusEvent* event)
 {
+    listen(false);
     if (m_keys) {
         m_keys = false;
         setHover(-1);
@@ -1056,6 +1157,23 @@ void CyberwareView::moveFocus(int key)
     wake();
 }
 
+bool CyberwareView::event(QEvent* event)
+{
+    // while it waits for a key, every key is for it: also Tab, and the launcher's own shortcuts
+    if (m_listening && (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress)) {
+        const auto key = static_cast<QKeyEvent*>(event);
+        if (event->type() == QEvent::KeyPress && !key->isAutoRepeat()) {
+            if (key->key() == Qt::Key_Escape)
+                listen(false);
+            else
+                heard(GameKeys::nameOf(*key));
+        }
+        event->accept();
+        return true;
+    }
+    return QWidget::event(event);
+}
+
 void CyberwareView::keyPressEvent(QKeyEvent* event)
 {
     switch (event->key()) {
@@ -1121,6 +1239,7 @@ void CyberwareView::showEvent(QShowEvent*)
 
 void CyberwareView::hideEvent(QHideEvent*)
 {
+    listen(false);
     m_timer.stop();
     m_trailId++;
     m_dragging = m_draggingBar = false;
@@ -1375,7 +1494,7 @@ QRectF CyberwareView::figureArea() const
 void CyberwareView::paintPlace(QPainter& p, int i, qreal hover) const
 {
     const qreal u = m_geo.u;
-    const bool left = i < 3;
+    const bool left = i < CyberwareScene::kLeftPlaces;
     const auto& info = m_places[static_cast<size_t>(i)];
     const QRectF& block = m_geo.block[i];
     const QRectF& tile = m_geo.home[i];
@@ -1439,7 +1558,7 @@ void CyberwareView::paintPlace(QPainter& p, int i, qreal hover) const
                                                        : tr("When you sprint");
     } else if (worn) {
         name = worn->name;
-        note = worn->type;
+        note = i == Neural ? tr("Key %1, %2 s").arg(GameKeys::label(m_options.hackKey)).arg(m_options.hackSeconds) : worn->type;
     } else {
         name = tr("Empty");
         note = tr("%1 available").arg(info.items.size());
@@ -1470,7 +1589,7 @@ void CyberwareView::paintHome(QPainter& p, qreal amount)
 {
     const qreal u = m_geo.u;
     for (int i = 0; i < PlaceCount; i++) {
-        const bool left = i < 3;
+        const bool left = i < CyberwareScene::kLeftPlaces;
         const qreal hover = heat(Hot{ {}, Act::Open, i, {}, {}, {} }.key());
         const qreal in = easeOut((m_boot - 0.18 - i * 0.06) / 0.5) * amount;
         if (in <= 0)
@@ -1487,7 +1606,10 @@ void CyberwareView::paintHome(QPainter& p, qreal amount)
                                                  .arg(m_options.trail)
                                                  .arg(m_options.surge)
                                                  .arg(m_options.fastOnly)
-                                           : QStringLiteral("block:%1:%2").arg(i).arg(info.worn);
+                                           : QStringLiteral("block:%1:%2:%3")
+                                                 .arg(i)
+                                                 .arg(info.worn)
+                                                 .arg(i == Neural ? m_options.hackKey + QString::number(m_options.hackSeconds) : QString());
             kept(p, key, m_geo.block[i].adjusted(-16 * u, -10 * u, 16 * u, 10 * u), [&](QPainter& k) { paintPlace(k, i, 0); });
         }
         p.restore();
@@ -1495,7 +1617,7 @@ void CyberwareView::paintHome(QPainter& p, qreal amount)
 
     // how many places are filled
     int filled = 0;
-    const int real[] = { Head, Arms, Legs, Back, Cape };
+    constexpr int real[] = { Head, Neural, Arms, Legs, Back, Cape };
     for (int i : real)
         filled += !m_places[static_cast<size_t>(i)].worn.isEmpty();
     const QRectF& bar = m_geo.bar;
@@ -1503,8 +1625,9 @@ void CyberwareView::paintHome(QPainter& p, qreal amount)
     p.save();
     p.setOpacity(in);
     kept(p, QStringLiteral("filled:%1").arg(filled), bar.adjusted(-5 * u, -5 * u, 52 * u, 36 * u), [&](QPainter& k) {
-        const qreal gap = 5 * u, seg = (bar.height() - 4 * gap) / 5;
-        for (int i = 0; i < 5; i++) {
+        const int places = static_cast<int>(std::size(real));
+        const qreal gap = 5 * u, seg = (bar.height() - (places - 1) * gap) / places;
+        for (int i = 0; i < places; i++) {
             const QRectF r(bar.left(), bar.bottom() - (i + 1) * seg - i * gap, bar.width(), seg);
             const bool on = i < filled;
             if (on) {
@@ -1517,7 +1640,7 @@ void CyberwareView::paintHome(QPainter& p, qreal amount)
             }
         }
         write(k, QRectF(bar.left(), bar.bottom() + 6 * u, 60 * u, 26 * u), Qt::AlignLeft | Qt::AlignVCenter,
-              QStringLiteral("%1/5").arg(filled), face(20, QFont::Bold), filled ? kYellow : kMuted);
+              QStringLiteral("%1/%2").arg(filled).arg(places), face(20, QFont::Bold), filled ? kYellow : kMuted);
     });
     p.restore();
 }
@@ -1544,7 +1667,7 @@ void CyberwareView::paintPanel(QPainter& p, qreal amount)
                    info.caption, face(17, QFont::DemiBold, 0.2), kMuted);
              if (m_lastPlace != Trail)
                  write(k, QRectF(panel.right() - 134 * u, panel.top() + 34 * u, 120 * u, 22 * u), Qt::AlignRight | Qt::AlignVCenter,
-                       tr("%1 items").arg(info.items.size()), face(17, QFont::DemiBold, 0.2), kMuted);
+                       info.items.size() == 1 ? tr("1 item") : tr("%1 items").arg(info.items.size()), face(17, QFont::DemiBold, 0.2), kMuted);
              const qreal ruleY = panel.top() + 63 * u;
              k.setPen(QPen(kRedDim, 1.2 * u));
              k.drawLine(QPointF(panel.left(), ruleY), QPointF(panel.right(), ruleY));
@@ -1556,6 +1679,8 @@ void CyberwareView::paintPanel(QPainter& p, qreal amount)
         paintTrailPanel(p);
     else {
         paintItems(p, amount);
+        if (m_lastPlace == Neural)
+            paintHacks(p);
         const Item* item = shownItem();
         const bool pointed = m_hover >= 0 && m_hover < m_hots.size() && m_hots[m_hover].act == Act::Equip;
         if (pointed && m_hots[m_hover].id.isEmpty())
@@ -1637,9 +1762,9 @@ void CyberwareView::paintCell(QPainter& p, const QRectF& r, const Item* item, bo
 {
     const qreal u = m_geo.u;
     paintTile(p, r, QPixmap(), hover, worn, !item, focus);
-    const QRectF picture(r.left(), r.top() + 2 * u, r.width(), r.width() - 8 * u);
+    const QRectF picture(r.left(), r.top() + 2 * u, r.width(), r.height() - 24 * u);
     if (item) {
-        const qreal side = picture.width() - 22 * u;
+        const qreal side = qMin(picture.width(), picture.height() + 8 * u) - 22 * u;
         p.save();
         p.translate(picture.center());
         p.scale(1 + 0.08 * hover, 1 + 0.08 * hover);
@@ -1858,6 +1983,75 @@ void CyberwareView::paintTrailPanel(QPainter& p)
     p.restore();
     paintSwitch(p, m_geo.trailFast, tr("Only when sprinting fast (Speed II)"), m_options.fastOnly,
                 heat(Hot{ {}, Act::TrailFast, 0, {}, {}, {} }.key()), m_options.trail, focused(Act::TrailFast));
+}
+
+void CyberwareView::paintHacks(QPainter& p) const
+{
+    bool still = !m_listening;  // nothing in it is lit up
+    for (const auto& hot : std::as_const(m_hots))
+        if (hot.act == Act::HackKey || hot.act == Act::HackTime)
+            still = still && heat(hot.key()) <= 0 && !focused(hot.act, hot.index);
+    if (still)
+        kept(p, QStringLiteral("hacks:%1:%2").arg(m_options.hackKey).arg(m_options.hackSeconds),
+             m_geo.hacks.united(m_geo.hackTimes.last()).adjusted(-3, -3, 3, 3), [this](QPainter& k) { drawHacks(k); });
+    else
+        drawHacks(p);
+    paintSwitch(p, m_geo.hackAllow, tr("Others can quickhack you"), m_options.allowHacks, heat(Hot{ {}, Act::HackAllow, 0, {}, {}, {} }.key()),
+                true, focused(Act::HackAllow));
+}
+
+void CyberwareView::drawHacks(QPainter& p) const
+{
+    const qreal u = m_geo.u;
+    const QFont heading = face(15, QFont::Bold, 2), label = face(17, QFont::DemiBold, 0.3);
+    write(p, m_geo.hacks, Qt::AlignLeft | Qt::AlignVCenter, tr("QUICKHACKS"), heading, kRed);
+    const qreal ruleX = m_geo.hacks.left() + QFontMetricsF(heading).horizontalAdvance(tr("QUICKHACKS")) + 12 * u;
+    p.setPen(QPen(kLine, 1.2 * u));
+    p.drawLine(QPointF(ruleX, m_geo.hacks.center().y() + u), QPointF(m_geo.hacks.right(), m_geo.hacks.center().y() + u));
+
+    // the key: a cap that lights up while it waits for a new one
+    const QRectF& r = m_geo.hackKeyButton;
+    write(p, QRectF(m_geo.hackKey.topLeft(), QPointF(r.left() - 10 * u, m_geo.hackKey.bottom())), Qt::AlignLeft | Qt::AlignVCenter,
+          tr("Quickhack key"), label, kText);
+    const qreal hover = heat(Hot{ {}, Act::HackKey, 0, {}, {}, {} }.key());
+    const qreal beat = m_animated ? 0.5 + 0.5 * std::sin(m_time * 5) : 1.0;
+    const QPainterPath path = plate(r, 8 * u);
+    if (m_listening) {
+        p.setBrush(Qt::NoBrush);
+        for (int i = 3; i >= 1; i--) {
+            p.setPen(QPen(withAlpha(kCyan, 0.10 * beat), i * 3 * u));
+            p.drawPath(path);
+        }
+    }
+    const QColor lit(0x0b, 0x30, 0x38);
+    p.setPen(QPen(m_listening ? kCyan : mix(kYellow, kCyan, hover), 1.3 * u));
+    p.setBrush(withAlpha(m_listening ? lit : mix(QColor(0x2a, 0x20, 0x08), lit, hover), 0.95));
+    p.drawPath(path);
+    write(p, r.adjusted(8 * u, 0, -8 * u, 0), Qt::AlignCenter, m_listening ? tr("PRESS A KEY") : GameKeys::label(m_options.hackKey).toUpper(),
+          face(17, QFont::Bold, 0.8), m_listening ? withAlpha(kCyan, 0.55 + 0.45 * beat) : mix(kYellow, kCyan, hover));
+    auto ring = [&](const QRectF& around, qreal cut) {
+        p.setPen(QPen(kText, 1.4 * u));
+        p.setBrush(Qt::NoBrush);
+        p.drawPath(plate(around.adjusted(-4 * u, -4 * u, 4 * u, 4 * u), cut));
+    };
+    if (focused(Act::HackKey))
+        ring(r, 10 * u);
+
+    // how long
+    const QRectF& first = m_geo.hackTimes.first();
+    write(p, QRectF(m_geo.panel.left(), first.top(), first.left() - 10 * u - m_geo.panel.left(), first.height()),
+          Qt::AlignLeft | Qt::AlignVCenter, tr("Blackout, seconds"), label, kText);
+    for (int i = 0; i < m_geo.hackTimes.size(); i++) {
+        const QRectF& c = m_geo.hackTimes[i];
+        const bool on = Cosmetics::kHackSeconds[i] == m_options.hackSeconds;
+        const qreal warm = heat(Hot{ {}, Act::HackTime, i, {}, {}, {} }.key());
+        p.setPen(QPen(mix(on ? kYellow : kRedDim, kCyan, warm), 1.2 * u));
+        p.setBrush(on ? mix(kYellow, kCyan, warm) : withAlpha(mix(QColor(0x24, 0x0c, 0x11), lit, warm), 0.95));
+        p.drawPath(plate(c, 7 * u));
+        write(p, c, Qt::AlignCenter, QString::number(Cosmetics::kHackSeconds[i]), face(17, QFont::Bold), on ? kInk : mix(kText, kCyan, warm));
+        if (focused(Act::HackTime, i))
+            ring(c, 9 * u);
+    }
 }
 
 // ---- drawing: around the edges ---------------------------------------------------------------------------------------

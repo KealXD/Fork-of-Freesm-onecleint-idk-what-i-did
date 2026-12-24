@@ -9,7 +9,8 @@ import java.nio.file.Path;
 
 /**
  * config/brthrhd-cosmetics.json, written by the BRTHRHD Client launcher each time it starts the game:
- * { "enabled": true, "show_others": true, "sprint_smear": true, "smear_style": "classic" | "surge", "smear_fast_only": false, "server": "https://...", "self": { "cape": "ember", "head": "", "back": "" } }
+ * { "enabled": true, "show_others": true, "sprint_smear": true, "smear_style": "classic" | "surge", "smear_fast_only": false, "server": "https://...", "self": { "cape": "ember", "head": "", "back": "" },
+ *   "quickhack": { "key": "key.keyboard.h", "seconds": 3, "allow": true }, "ticket_file": "..." }
  * Re-read when it changes, so picking a cosmetic in the launcher shows up in a running game within a few seconds.
  */
 final class CosmeticsConfig {
@@ -23,6 +24,10 @@ final class CosmeticsConfig {
     volatile boolean smearSurge = false;
     /** Afterimages only when sprinting fast (Speed II or so), not on every sprint. */
     volatile boolean smearFastOnly = false;
+    /** Your quickhack key, how long yours last, and whether others' work on you. */
+    volatile Quickhacks.Settings quickhack = Quickhacks.Settings.DEFAULT;
+    /** Where the launcher keeps what lets this game send and receive quickhacks. */
+    volatile Path ticketFile;
     volatile String server = DEFAULT_SERVER;
     volatile Selection self = Selection.NONE;
     /** Your own drawn cape, read from the file the launcher names ("self_cape_file"). */
@@ -59,7 +64,9 @@ final class CosmeticsConfig {
             server = s.startsWith("https://") || s.startsWith("http://127.0.0.1") || s.startsWith("http://localhost") ? s.replaceAll("/+$", "")
                                                                                                                        : DEFAULT_SERVER;
             self = o.has("self") && o.get("self").isJsonObject() ? Selection.fromJson(o.getAsJsonObject("self")) : Selection.NONE;
-            if (!self.isEmpty()) self = self.withSmear(smearSurge, smearFastOnly);
+            quickhack = Quickhacks.Settings.fromJson(o.has("quickhack") && o.get("quickhack").isJsonObject() ? o.getAsJsonObject("quickhack") : null);
+            ticketFile = o.has("ticket_file") ? Path.of(o.get("ticket_file").getAsString()) : null;
+            if (!self.isBare()) self = self.withSmear(smearSurge, smearFastOnly);
             java.util.List<Catalogue.Item> own = new java.util.ArrayList<>();
             java.util.Map<String, Path> files = new java.util.HashMap<>();
             if (o.has("custom_capes") && o.get("custom_capes").isJsonArray()) {

@@ -49,8 +49,8 @@ struct PlaceSlot {
     const char* key;  // in loadout.json
 };
 constexpr PlaceSlot kPlaces[] = {
-    { View::Head, Slot::Head, "head" }, { View::Arms, Slot::Arms, "arms" }, { View::Legs, Slot::Legs, "legs" },
-    { View::Back, Slot::Back, "back" }, { View::Cape, Slot::Cape, "cape" },
+    { View::Head, Slot::Head, "head" }, { View::Neural, Slot::Neural, "neural" }, { View::Arms, Slot::Arms, "arms" },
+    { View::Legs, Slot::Legs, "legs" }, { View::Back, Slot::Back, "back" },       { View::Cape, Slot::Cape, "cape" },
 };
 
 /** Names, descriptions and traits, shared with the in-game screen. */
@@ -251,6 +251,9 @@ void CosmeticsPage::showOptions()
     o.trail = settings->get("CosmeticsSprintSmear").toBool();
     o.surge = settings->get("CosmeticsSmearStyle").toString() == "surge";
     o.fastOnly = settings->get("CosmeticsSmearFastOnly").toBool();
+    o.hackKey = settings->get("CosmeticsHackKey").toString();
+    o.hackSeconds = settings->get("CosmeticsHackSeconds").toInt();
+    o.allowHacks = settings->get("CosmeticsAllowHacks").toBool();
     m_view->setOptions(o);
 }
 
@@ -265,6 +268,9 @@ void CosmeticsPage::applyOptions(const View::Options& o)
     settings->set("CosmeticsSprintSmear", o.trail);
     settings->set("CosmeticsSmearStyle", style);
     settings->set("CosmeticsSmearFastOnly", o.fastOnly);
+    settings->set("CosmeticsHackKey", o.hackKey);
+    settings->set("CosmeticsHackSeconds", o.hackSeconds);
+    settings->set("CosmeticsAllowHacks", o.allowHacks);
     if (shared && m_party)
         m_party->pushCosmetics();
     Cosmetics::refreshRunningGames();

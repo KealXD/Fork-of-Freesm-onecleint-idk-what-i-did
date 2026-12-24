@@ -82,11 +82,15 @@ const QList<Key>& keys()
         { "CosmeticBack", "", false },
         { "CosmeticArms", "", false },
         { "CosmeticLegs", "", false },
+        { "CosmeticNeural", "", false },
         { "CosmeticsInGame", true, false },
         { "CosmeticsShowOthers", true, false },
         { "CosmeticsSprintSmear", true, false },  // Sandevistan afterimages while sprinting in game
         { "CosmeticsSmearStyle", QString("classic"), false },  // "classic" or "surge"
         { "CosmeticsSmearFastOnly", false, false },  // afterimages only when sprinting with Speed II or so
+        { "CosmeticsHackKey", QString("key.keyboard.h"), false },  // quickhacks (netrunner implant): a key by Minecraft's name
+        { "CosmeticsHackSeconds", 3, false },                      // how long yours black out a screen
+        { "CosmeticsAllowHacks", true, false },                    // whether others' black out yours
     };
     return s_keys;
 }

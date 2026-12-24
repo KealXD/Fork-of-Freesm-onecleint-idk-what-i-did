@@ -20,6 +20,11 @@ What it does:
   *Join world* when they opened their singleplayer world to LAN.
 - **World sharing without port forwarding** – the launcher tries a direct connection first (same network,
   or UPnP); otherwise the game traffic goes through a WebSocket relay on the server.
+- **Quickhacks** – a game whose player wears the netrunner implant can black out the screens of players near them for
+  a few seconds. The launcher hands each game a ticket (`POST /v1/game/ticket`) that is good for this and nothing
+  else; games connect with it to `/v1/game/ws`. The server checks the implant, caps the time at 10 seconds, allows one
+  every 15 seconds and passes it on. The other player's game has the last word: it checks that the hacker really is
+  within 20 blocks, and players can switch being hacked off.
 
 Housekeeping: a party with nobody online closes after 30 minutes, a member who has been offline for
 2 hours leaves their party, and sessions expire after 30 days without use.

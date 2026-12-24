@@ -96,8 +96,6 @@ void addCape(QList<Piece>& out, const QString& id, const QImage& image)
     for (auto& q : cape.quads)
         for (auto& c : q.c)
             c = m.map(c);
-    cape.center = QVector3D(0, 16, -2.9f);
-    cape.behindBody = true;
     // hinged at the top of the back; the bottom swings out behind
     cape.motion = Motion::Cape;
     cape.pivot = QVector3D(0, 24, -2.2f);
@@ -198,7 +196,6 @@ void addWearable(QList<Piece>& out, const QString& kind, const QString& id)
         const auto pivot = p.value("pivot").toArray();
         const auto rot = p.value("rot").toArray();
         Piece piece;
-        piece.behindBody = kind == "back";
         piece.index = i;
         piece.beat = beat;
         const int parent = p.value("parent").toInt(-1);
@@ -214,44 +211,28 @@ void addWearable(QList<Piece>& out, const QString& kind, const QString& id)
             const auto c = cv.toObject();
             const auto uv = c.value("uv").toArray();
             const auto b = c.value("box").toArray();
-            const float inf = static_cast<float>(c.value("inflate").toDouble());
+            // how much bigger it is drawn than its texture: one number, or one for each direction
+            const auto grow = c.value("inflate");
+            const auto each = grow.toArray();
+            const float all = static_cast<float>(grow.toDouble());
+            const QVector3D inf = each.size() == 3 ? QVector3D(num(each, 0), num(each, 1), num(each, 2)) : QVector3D(all, all, all);
             const float x = num(b, 0), y = num(b, 1), z = num(b, 2), bw = num(b, 3), bh = num(b, 4), bd = num(b, 5);
             // build the box with our axes (y and z flipped), then turn it back into the part's Minecraft frame
             QList<Quad> tmp;
             addBox(tmp, tex, uv.at(0).toInt(), uv.at(1).toInt(), qCeil(bw), qCeil(bh), qCeil(bd),
-                   QVector3D(x - inf, -(y + bh) - inf, -(z + bd) - inf), QVector3D(x + bw + inf, -y + inf, -z + inf), res);
+                   QVector3D(x - inf.x(), -(y + bh) - inf.y(), -(z + bd) - inf.z()),
+                   QVector3D(x + bw + inf.x(), -y + inf.y(), -z + inf.z()), res);
             for (auto& q : tmp) {
                 for (auto& corner : q.c)
                     corner = QVector3D(corner.x(), -corner.y(), -corner.z());
                 piece.quads.append(q);
             }
         }
-        QVector3D sum;
-        int n = 0;
-        for (const auto& q : piece.quads)
-            for (const auto& corner : q.c) {
-                sum += corner;
-                n++;
-            }
-        piece.center = n ? sum / static_cast<float>(n) : QVector3D();
         out.append(piece);  // kept even when empty: a bare joint still carries its children
     }
 }
 
 }  // namespace
-
-bool shrinks(const QImage& tex, const QPolygonF& poly)
-{
-    if (tex.width() * tex.height() <= 256 || poly.size() < 3)
-        return false;
-    double area = 0;
-    for (int i = 0; i < poly.size(); i++) {
-        const QPointF& a = poly.at(i);
-        const QPointF& b = poly.at((i + 1) % poly.size());
-        area += a.x() * b.y() - b.x() * a.y();
-    }
-    return std::abs(area) / 2 < tex.width() * tex.height();
-}
 
 QList<Piece> build(const QString& cape, const QImage& capeImage, const QString& head, const QString& back, const QString& arms, const QString& legs)
 {

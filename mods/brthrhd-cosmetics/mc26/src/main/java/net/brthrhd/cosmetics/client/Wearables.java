@@ -153,6 +153,7 @@ public final class Wearables {
                 List<Integer> parents = new ArrayList<>();
                 List<String> attaches = new ArrayList<>();
                 List<Boolean> glows = new ArrayList<>();
+                List<Boolean> unders = new ArrayList<>();
                 List<Anim> anims = new ArrayList<>();
                 JsonArray parts = w.getAsJsonArray("parts");
                 for (int i = 0; i < parts.size(); i++) {
@@ -162,9 +163,8 @@ public final class Wearables {
                         JsonObject c = ce.getAsJsonObject();
                         JsonArray uv = c.getAsJsonArray("uv");
                         JsonArray b = c.getAsJsonArray("box");
-                        float inflate = c.has("inflate") ? c.get("inflate").getAsFloat() : 0f;
                         cubes.texOffs(uv.get(0).getAsInt(), uv.get(1).getAsInt())
-                            .addBox(f(b, 0), f(b, 1), f(b, 2), f(b, 3), f(b, 4), f(b, 5), new CubeDeformation(inflate));
+                            .addBox(f(b, 0), f(b, 1), f(b, 2), f(b, 3), f(b, 4), f(b, 5), inflate(c.get("inflate")));
                     }
                     JsonArray pv = p.has("pivot") ? p.getAsJsonArray("pivot") : null;
                     JsonArray rt = p.has("rot") ? p.getAsJsonArray("rot") : null;
@@ -182,14 +182,15 @@ public final class Wearables {
                     parents.add(parent);
                     attaches.add(attach);
                     glows.add(p.has("glow") && p.get("glow").getAsBoolean());
+                    unders.add(p.has("under") && p.get("under").getAsBoolean());
                     anims.add(Anim.parse(p.get("anim")));
                 }
                 LayerDefinition layer = LayerDefinition.create(mesh, size, size);
                 float beat = w.has("beat") ? w.get("beat").getAsFloat() : 1.6f;
                 boolean anyGlow = glows.contains(true);
                 // with glowing parts, the same model is baked twice: once without them, once with only them
-                WearableModel model = new WearableModel(layer.bakeRoot(), attaches, parents, anims, beat, glows, anyGlow ? 1 : 0);
-                WearableModel glowModel = anyGlow ? new WearableModel(layer.bakeRoot(), attaches, parents, anims, beat, glows, 2) : null;
+                WearableModel model = new WearableModel(layer.bakeRoot(), attaches, parents, anims, beat, glows, unders, anyGlow ? 1 : 0);
+                WearableModel glowModel = anyGlow ? new WearableModel(layer.bakeRoot(), attaches, parents, anims, beat, glows, unders, 2) : null;
                 boolean glow = w.has("glow") && w.get("glow").getAsBoolean();
                 String folder = kind.equals("head") ? "head" : kind;
                 out.put(e.getKey(), new Wearable(model, Identifier.fromNamespaceAndPath(BrthrhdCosmeticsCommon.MOD_ID, "textures/" + folder + "/" + e.getKey() + ".png"), glow, glowModel));
@@ -197,6 +198,13 @@ public final class Wearables {
                 BrthrhdCosmeticsCommon.LOG.error("BRTHRHD Cosmetics: bad wearable {}", e.getKey(), ex);
             }
         }
+    }
+
+    /** How much bigger a box is drawn than its texture: one number, or one for each direction. */
+    private static CubeDeformation inflate(JsonElement e) {
+        if (e == null) return CubeDeformation.NONE;
+        if (e.isJsonArray()) return new CubeDeformation(f(e.getAsJsonArray(), 0), f(e.getAsJsonArray(), 1), f(e.getAsJsonArray(), 2));
+        return new CubeDeformation(e.getAsFloat());
     }
 
     private static float f(JsonArray a, int i) {
@@ -223,6 +231,9 @@ public final class Wearables {
     public static final class WearableModel extends PlayerModel {
         private final List<ModelPart> parts = new ArrayList<>();
         private final List<Anim> anims;
+        /** The plates of a vest, which a chestplate would stick through: not drawn with one on. */
+        private final List<Boolean> unders;
+        private final boolean vest;
         private final float beatTicks;
         /** For each part: +1 for a right-wing root, -1 for a left-wing root, 0 for anything else. */
         private final float[] side;
@@ -234,9 +245,11 @@ public final class Wearables {
 
         /** drawMode: 0 every part, 1 all but the glowing parts, 2 only the glowing parts. */
         WearableModel(ModelPart root, List<String> attaches, List<Integer> parents, List<Anim> anims, float beatSeconds, List<Boolean> glows,
-                      int drawMode) {
+                      List<Boolean> unders, int drawMode) {
             super(root, false);
             this.anims = anims;
+            this.unders = unders;
+            this.vest = unders.contains(true);
             this.beatTicks = Math.max(2f, beatSeconds * 20f);
             for (int i = 0; i < anims.size(); i++) {
                 int parent = parents.get(i);
@@ -264,6 +277,11 @@ public final class Wearables {
         /** Flapping wings stand in for the elytra; other back wearables (a backpack...) don't. */
         public boolean isWings() {
             return wings;
+        }
+
+        /** Whether anything of it shows with an elytra on: wings take its place, and a vest keeps its plates. */
+        public boolean fitsElytra() {
+            return wings || vest;
         }
 
         @Override
@@ -295,10 +313,13 @@ public final class Wearables {
                     fold = 1f - open;
                 } else spread = open;
             }
+            boolean elytra = state.chestEquipment.has(DataComponents.GLIDER);
             // gliding wings hold still and only ripple; folded ones barely move
             float amp = Math.max(0.12f, 1f - 0.85f * spread - 0.8f * fold - 0.7f * tuck);
             for (int i = 0; i < parts.size(); i++) {
                 ModelPart p = parts.get(i);
+                // a chestplate goes over the plates; an elytra only takes the place of what the vest carries on its back
+                if (vest) p.visible = unders.get(i) ? elytra || state.chestEquipment.isEmpty() : !elytra;
                 Anim a = anims.get(i);
                 float s = side[i];
                 if (bone[i] && (spread > 0f || fold > 0f || tuck > 0f)) {

@@ -114,11 +114,11 @@ The party works like OneClient's:
 The **Cosmetics** tab picks what you wear in game: a cape, a hat (top hat, crown, halo, witch and wizard
 hats, beanie, cowboy hat, viking helmet, flower crown, propeller cap, cat or bunny ears, horns, party hat,
 headphones, cyber optics), a back item (angel, phoenix, raven, pixel, demon, dragon, fairy, butterfly or mech
-wings, a backpack, the Sandevistan) and cyberware for the arms (Mantis Blades, Cyberarms) and legs (Reinforced Tendons, Cyberlegs), plus a Jaw Plate for the head. All the
-art is original to BRTHRHD.
+wings, a backpack, the Sandevistan) and cyberware for the arms (Mantis Blades, Cyberarms) and legs (Reinforced Tendons, Cyberlegs), plus a Jaw Plate for the head.
+Two full suits, **Trauma Team** and **MaxTac**, cover the head, chest and back, arms and legs. All the art is original to BRTHRHD.
 
 The tab is laid out like the cyberware screen in Cyberpunk 2077: your own character (your skin) stands in the
-middle and the six places something can go (head, arms, legs, back, afterimages, cape) sit around it, each wired
+middle and the seven places something can go (head, neural, arms, legs, back, afterimages, cape) sit around it, each wired
 to its part of the body. Clicking a place turns the camera to it and opens what fits there; pointing at an item
 tries it on, clicking it equips it. Drag the character to turn it, scroll over it to zoom, right-click or Escape
 goes back, and the arrow keys, Tab and Enter work too. Statuses (your sign-in, the selected instance, the last
@@ -139,6 +139,12 @@ game) are the lights at the bottom right; point at one for the details. Everythi
   texture pixels than the model's UV layout); others keep the game's blocky look. The models come from
   `mods/brthrhd-cosmetics/designs.py` (jointed parts, packed UVs) and `paint.py` (textures); parts can
   name a `parent` part and an `anim` (`flap`, `sway`, `spin`...), and a wearable's `res` is its texture detail.
+- **Quickhacks**: the Netrunner Implant goes in the **Neural** place, which nobody sees on you. Its key (H unless you
+  change it) blacks out the screens of all players within 20 blocks in your world, for 1, 2, 3, 5, 8 or 10 seconds;
+  then it recharges for 15. "Others can quickhack you" is on until you turn it off, whether or not you wear the
+  implant. The mod sends hacks through the party server (`/v1/game/ws`), signed in with a ticket the launcher
+  keeps in `cosmetics/game-ticket`, so both players need the mod and a verified sign-in. Key, seconds and the switch are
+  on the Neural page in the launcher and in V Config.
 - **Cyberware**: arm and leg pieces sit on that limb (`"attach": "right_arm"` and so on) and swing with it.
   Mantis Blades fold along the forearm and snap out when you swing (and in the lobby when picked up, thrown or
   spinning); Reinforced Tendons' struts pump with your stride. Parts marked `"glow"` are drawn at full brightness.

@@ -44,6 +44,8 @@ QVector3D anchorOf(int place)
     switch (place) {
         case CyberwareView::Head:
             return { -2.5f, 29.5f, 4 };
+        case CyberwareView::Neural:
+            return { -4.1f, 26.6f, -1 };
         case CyberwareView::Arms:
             return { -6.5f, 15, 2 };
         case CyberwareView::Legs:
@@ -63,6 +65,9 @@ void boundsOf(int place, QVector3D& low, QVector3D& high)
     switch (place) {
         case CyberwareView::Head:
             low = { -5, 23.5f, -5 }, high = { 5, 34, 5 };
+            break;
+        case CyberwareView::Neural:
+            low = { -4.6f, 23.5f, -5 }, high = { 4.6f, 32.5f, 0 };
             break;
         case CyberwareView::Arms:
             low = { -9.5f, 11, -2.5f }, high = { 9.5f, 24.5f, 2.5f };
@@ -391,7 +396,7 @@ void CyberwareScene::paintWire(QPainter& p, const Frame& f, int place, qreal amo
         return;
     const qreal u = f.u;
     const auto& wire = f.wires[static_cast<size_t>(place)];
-    const bool left = place < 3;
+    const bool left = place < kLeftPlaces;
     const QRectF& tile = wire.tile;
     const qreal hover = wire.heat;
     const QPointF end = FigureRenderer::project(f.camera, anchorOf(place));
@@ -485,6 +490,79 @@ void CyberwareScene::paintBracket(QPainter& p, const Frame& f, int place, qreal 
     corner(box.bottomRight(), -1, -1);
 }
 
+/** An implant can't be seen, so its page shows where it sits: contacts under the skull and leads down the spine. */
+void CyberwareScene::paintImplant(QPainter& p, const Frame& f) const
+{
+    if (f.implant <= 0.01f)
+        return;
+    // the leads along the back of the head and body; those off the middle are on both sides
+    static const std::array<QList<QVector3D>, 5> kLeads{ {
+        { { 0, 27.1f, -4.3f }, { 0, 30.6f, -4.3f } },
+        { { 0, 24.9f, -4.3f }, { 0, 24, -2.4f }, { 0, 15.5f, -2.4f } },
+        { { 0.8f, 26.8f, -4.3f }, { 1.9f, 27.9f, -4.3f }, { 1.9f, 29.6f, -4.3f } },
+        { { 1.1f, 26, -4.3f }, { 3.2f, 26, -4.3f }, { 4.3f, 26.8f, -3.4f }, { 4.3f, 27.6f, -1.2f } },
+        { { 0.8f, 25.2f, -4.3f }, { 1.5f, 24.4f, -4.3f }, { 1.5f, 23.4f, -2.4f }, { 2.6f, 22.2f, -2.4f }, { 2.6f, 19.5f, -2.4f } },
+    } };
+    const qreal u = f.u, k = f.camera.scale;
+    const QColor& colour = f.implantColour;
+    const QPointF c = FigureRenderer::project(f.camera, { 0, 26, -4.3f });
+    p.save();
+    p.setOpacity(f.implant * (f.implantLive ? 1.0 : 0.55));
+    if (f.implantLive) {
+        QRadialGradient glow(c, 5.5 * k);
+        glow.setColorAt(0, withAlpha(colour, 0.34));
+        glow.setColorAt(0.5, withAlpha(colour, 0.10));
+        glow.setColorAt(1, withAlpha(colour, 0));
+        p.setPen(Qt::NoPen);
+        p.setBrush(glow);
+        p.drawEllipse(c, 5.5 * k, 5.5 * k);
+    }
+    for (size_t i = 0; i < kLeads.size(); i++) {
+        for (const float side : { 1.0f, -1.0f }) {
+            if (side < 0 && kLeads[i].first().x() == 0)
+                continue;
+            QPolygonF line;
+            for (const auto& at : kLeads[i])
+                line << FigureRenderer::project(f.camera, { at.x() * side, at.y(), at.z() });
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(QColor(0x08, 0x02, 0x04, 150), 4 * u, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
+            p.drawPolyline(line);
+            p.setPen(QPen(withAlpha(colour, 0.85), 1.5 * u, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
+            p.drawPolyline(line);
+            p.setPen(Qt::NoPen);
+            p.setBrush(colour);
+            p.drawEllipse(line.last(), 2.6 * u, 2.6 * u);
+            // signals running out along the leads
+            const float t = std::fmod(f.time * 0.55f + static_cast<float>(i) * 0.21f, 1.4f);
+            if (!f.implantLive || !f.animated || t >= 1)
+                continue;
+            const float step = t * static_cast<float>(line.size() - 1);
+            const auto from = qMin(static_cast<qsizetype>(step), line.size() - 2);
+            const QPointF at = QLineF(line[from], line[from + 1]).pointAt(step - static_cast<float>(from));
+            p.setBrush(withAlpha(colour, 0.3));
+            p.drawEllipse(at, 4.5 * u, 4.5 * u);
+            p.setBrush(mix(colour, Qt::white, 0.6));
+            p.drawEllipse(at, 1.8 * u, 1.8 * u);
+        }
+    }
+    p.setPen(QPen(colour, 1.8 * u));
+    p.setBrush(QColor(0x10, 0x04, 0x07, 230));
+    p.drawEllipse(c, 1.15 * k, 1.15 * k);
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(withAlpha(colour, 0.8), 1.3 * u));
+    p.drawEllipse(c, 0.62 * k, 0.62 * k);
+    p.setPen(Qt::NoPen);
+    p.setBrush(colour);
+    p.drawEllipse(c, 0.3 * k, 0.3 * k);
+    if (f.implantLive) {
+        const qreal beat = f.animated ? std::fmod(f.time * 0.8f, 1.0f) : 0.4;
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(withAlpha(colour, 0.55 * (1 - beat)), 1.2 * u));
+        p.drawEllipse(c, (1.15 + 1.9 * beat) * k, (1.15 + 1.9 * beat) * k);
+    }
+    p.restore();
+}
+
 // ---- one frame ---------------------------------------------------------------------------------------------------
 
 void CyberwareScene::paint(QPainter& p, const Frame& f, const Shared& shared, qreal top, qreal bottom) const
@@ -501,6 +579,8 @@ void CyberwareScene::paint(QPainter& p, const Frame& f, const Shared& shared, qr
     paintFigure(p, f);
     if (shared.appear > 0)
         paintStage(p, f, shared, true, top, bottom);
+
+    paintImplant(p, f);
 
     const qreal home = qBound(0.0, 1 - f.open * 1.8, 1.0), panel = smooth((f.open - 0.25) / 0.75);
     if (home > 0) {

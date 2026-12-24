@@ -16,9 +16,12 @@ public interface WardrobePage {
     /** The tree metadata key a page is set as. */
     String METADATA = "wardrobe";
 
-    /** Where something can be worn. {@link #TRAIL} is the odd one out: it has settings, not items. */
+    /**
+     * Where something can be worn. {@link #TRAIL} is the odd one out: it has settings, not items. What goes in
+     * {@link #NEURAL} can't be seen on the player, and has the {@link Quickhack} settings with it.
+     */
     enum Place {
-        HEAD, ARMS, LEGS, BACK, TRAIL, CAPE
+        HEAD, NEURAL, ARMS, LEGS, BACK, TRAIL, CAPE
     }
 
     /** One thing to wear; {@code own} if the player made it themselves. */
@@ -51,6 +54,22 @@ public interface WardrobePage {
         }
     }
 
+    /** Blacking out the screens of players nearby. */
+    final class Quickhack {
+        /** The key that does it, by Minecraft's name for it ({@code key.keyboard.h}). */
+        public final @NotNull String key;
+        /** How long it lasts. */
+        public final int seconds;
+        /** Whether other players can do it to you. */
+        public final boolean allow;
+
+        public Quickhack(@NotNull String key, int seconds, boolean allow) {
+            this.key = key;
+            this.seconds = seconds;
+            this.allow = allow;
+        }
+    }
+
     /** A light at the bottom of the page. Level 0 is off, 1 good, 2 a warning and 3 bad. */
     final class Status {
         public final @NotNull String title, text;
@@ -77,6 +96,13 @@ public interface WardrobePage {
     @NotNull Settings settings();
 
     void change(@NotNull Settings settings);
+
+    @NotNull Quickhack quickhack();
+
+    void change(@NotNull Quickhack quickhack);
+
+    /** How long a quickhack can be set to last, in seconds. */
+    int @NotNull [] quickhackSeconds();
 
     /** The item for {@link Place#BACK} that afterimages come from. */
     @NotNull String trailItem();
