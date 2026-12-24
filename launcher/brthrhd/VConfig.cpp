@@ -57,13 +57,49 @@ QString plainVersion(QString v)
     return plus >= 0 ? v.left(plus) : v;
 }
 
-/** "1.12.1-beta+26.2" -> 1, 12, 1 */
+/** "1.12.1-beta+26.2" -> 1, 12, 1; empty when it isn't a version of that form */
 QList<int> numbers(const QString& version)
 {
     QList<int> out;
-    for (const auto& part : plainVersion(version).section('-', 0, 0).split('.'))
-        out << part.toInt();
+    for (const auto& part : plainVersion(version).section('-', 0, 0).split('.')) {
+        bool ok = false;
+        out << part.toInt(&ok);
+        if (!ok)
+            return {};
+    }
     return out;
+}
+
+/**
+ * Below, at or above 0 for a < b, a == b and a > b, the way Fabric orders versions: 1.3 is 1.3.0, a pre-release comes
+ * before its release, and "1.3.0-" (in ranges) comes before all pre-releases of 1.3.0.
+ */
+int compare(const QString& a, const QString& b)
+{
+    const QString va = plainVersion(a), vb = plainVersion(b);
+    const auto na = numbers(va), nb = numbers(vb);
+    if (na.isEmpty() || nb.isEmpty()) {
+        const auto c = Version(va) <=> Version(vb);
+        return c < 0 ? -1 : c > 0 ? 1 : 0;
+    }
+    for (int i = 0; i < qMax(na.size(), nb.size()); ++i)
+        if (na.value(i) != nb.value(i))
+            return na.value(i) < nb.value(i) ? -1 : 1;
+    const bool preA = va.contains('-'), preB = vb.contains('-');
+    if (!preA || !preB)
+        return int(preB) - int(preA);
+    const auto pa = va.section('-', 1).split('.', Qt::SkipEmptyParts), pb = vb.section('-', 1).split('.', Qt::SkipEmptyParts);
+    for (int i = 0; i < qMin(pa.size(), pb.size()); ++i) {
+        bool numA = false, numB = false;
+        const int ia = pa[i].toInt(&numA), ib = pb[i].toInt(&numB);
+        if (numA && numB && ia != ib)
+            return ia < ib ? -1 : 1;
+        if (numA != numB)
+            return numA ? -1 : 1;
+        if (!numA && pa[i] != pb[i])
+            return pa[i] < pb[i] ? -1 : 1;
+    }
+    return pa.size() == pb.size() ? 0 : pa.size() < pb.size() ? -1 : 1;
 }
 
 /** "~1.11.2": 1.11.2 or a later 1.11.z; "^1.11.2": 1.11.2 or a later 1.y.z. `same` is how many numbers have to match. */
@@ -73,18 +109,7 @@ bool sameLine(const QString& version, const QString& base, int same)
     for (int i = 0; i < same; ++i)
         if (have.value(i) != want.value(i))
             return false;
-    return (Version(plainVersion(version)) <=> Version(plainVersion(base))) >= 0;
-}
-
-/** ">=1.13.0", or "<1.0 or >=1.13.0" for a list */
-QString rangeText(const QJsonValue& ranges)
-{
-    if (!ranges.isArray())
-        return ranges.toString();
-    QStringList parts;
-    for (const auto& r : ranges.toArray())
-        parts << r.toString();
-    return parts.join(QObject::tr(" or "));
+    return compare(version, base) >= 0;
 }
 
 /** The ids V Config goes by, which mods made for OneConfig depend on */
@@ -97,21 +122,6 @@ QJsonObject primaryFile(const QJsonObject& version)
         if (file.isEmpty() || f.toObject().value("primary").toBool())
             file = f.toObject();
     return file;
-}
-
-/** Renames a jar to .disabled, as the mod list does, so that the game doesn't load it */
-bool turnOff(const QString& file)
-{
-    const QString off = file + ".disabled";
-    if (QFileInfo::exists(off)) {
-        // turned off before and added again: the same jar needn't be kept twice, and another one isn't ours to overwrite
-        QFile a(file), b(off);
-        if (!a.open(QIODevice::ReadOnly) || !b.open(QIODevice::ReadOnly) || a.readAll() != b.readAll())
-            return false;
-        a.close();
-        return a.remove();
-    }
-    return QFile::rename(file, off);
 }
 
 /** Modrinth projects of the libraries V Config needs, by mod id */
@@ -234,8 +244,8 @@ bool satisfies(const QString& version, const QString& range)
     const QString r = range.trimmed();
     if (r.isEmpty() || r == "*")
         return true;
-    const Version have(plainVersion(version));
-    for (const auto& token : r.split(' ', Qt::SkipEmptyParts)) {
+    for (const auto& part : r.split(' ', Qt::SkipEmptyParts)) {
+        const QString token = part.section('+', 0, 0);  // before looking for ".x": build metadata like "+mc.26.x" has them too
         if (token == "*")
             continue;
         if (token.startsWith('~') || token.startsWith('^')) {
@@ -257,8 +267,7 @@ bool satisfies(const QString& version, const QString& range)
                 op = o;
                 break;
             }
-        const Version want(plainVersion(token.mid(op.size())));
-        const auto c = have <=> want;
+        const int c = compare(version, token.mid(op.size()));
         bool ok = false;
         if (op == ">=")
             ok = c >= 0;
@@ -286,6 +295,16 @@ bool satisfies(const QString& version, const QJsonValue& ranges)
     return false;
 }
 
+QString rangeText(const QJsonValue& ranges)
+{
+    if (!ranges.isArray())
+        return ranges.toString();
+    QStringList parts;
+    for (const auto& r : ranges.toArray())
+        parts << r.toString();
+    return parts.join(QObject::tr(" or "));
+}
+
 QString bundledVersion()
 {
     return manifest().value("version").toString();
@@ -297,7 +316,11 @@ ModMeta readMeta(const QString& jarPath)
     auto file = zip.goToFile("fabric.mod.json");
     if (!file)
         return {};
-    const auto o = QJsonDocument::fromJson(file->readAll()).object();
+    return metaFrom(QJsonDocument::fromJson(file->readAll()).object());
+}
+
+ModMeta metaFrom(const QJsonObject& o)
+{
     ModMeta meta{ o.value("id").toString(), o.value("name").toString(), o.value("version").toString(), o.value("depends").toObject() };
     if (meta.name.isEmpty())
         meta.name = meta.id;
@@ -335,6 +358,20 @@ QList<QJsonObject> preferredOrder(const QJsonArray& versions)
             if (v.toObject().value("version_type").toString() == type)
                 out << v.toObject();
     return out;
+}
+
+bool turnOff(const QString& file)
+{
+    const QString off = file + ".disabled";
+    if (QFileInfo::exists(off)) {
+        // turned off before and added again: the same jar needn't be kept twice, and another one isn't ours to overwrite
+        QFile a(file), b(off);
+        if (!a.open(QIODevice::ReadOnly) || !b.open(QIODevice::ReadOnly) || a.readAll() != b.readAll())
+            return false;
+        a.close();
+        return a.remove();
+    }
+    return QFile::rename(file, off);
 }
 
 }  // namespace VConfig

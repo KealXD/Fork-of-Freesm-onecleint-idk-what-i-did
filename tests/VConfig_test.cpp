@@ -48,6 +48,15 @@ class VConfigTest : public QObject {
         QTest::newRow("two digit minor") << "1.12.1" << ">=1.9.0" << true;
         QTest::newRow("star line") << "26.2.1" << "26.2.*" << true;
         QTest::newRow("too old") << "3.1.4" << ">=3.1.5" << false;
+        QTest::newRow("beta library") << "1.3.1+mc.26.x" << ">=1.3.0" << true;
+        QTest::newRow("too old release") << "1.2.10+mc.26.2" << ">=1.3.0" << false;
+        QTest::newRow("x in build metadata") << "1.3.1+mc.26.x" << ">=1.3.0+mc.26.x" << true;
+        QTest::newRow("missing zero") << "1.3" << ">=1.3.0" << true;
+        QTest::newRow("pre-release isn't there yet") << "1.3.0-beta.2" << ">=1.3.0" << false;
+        QTest::newRow("pre-releases allowed") << "1.3.0-beta.2" << ">=1.3.0-" << true;
+        QTest::newRow("release after pre-releases") << "1.3.0" << ">=1.3.0-" << true;
+        QTest::newRow("tilde with pre-releases") << "26.2" << "~26.2-" << true;
+        QTest::newRow("pre-release numbers") << "1.3.0-beta.10" << ">=1.3.0-beta.9" << true;
     }
     void ranges()
     {

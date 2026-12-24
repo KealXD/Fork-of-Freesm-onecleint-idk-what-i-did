@@ -49,6 +49,8 @@ QString supportedVersionsText();
 bool satisfies(const QString& version, const QString& range);
 /** The same for a "depends" value of fabric.mod.json: one range, or a list of which any will do. */
 bool satisfies(const QString& version, const QJsonValue& ranges);
+/** ">=1.13.0", or "<1.0 or >=1.13.0" for a list */
+QString rangeText(const QJsonValue& ranges);
 
 /** The version of the bundled V Config, which is the version of OneConfig it stands in for. */
 QString bundledVersion();
@@ -62,6 +64,8 @@ struct ModMeta {
 };
 ModMeta readMeta(const QString& jarPath);
 ModMeta readMeta(const QByteArray& jar);
+/** The same from the contents of a fabric.mod.json */
+ModMeta metaFrom(const QJsonObject& fabricModJson);
 
 /**
  * Why Fabric wouldn't start the game with this mod and this version of V Config, or "" when it would. `breaks` are the
@@ -75,6 +79,9 @@ QString whyNot(const ModMeta& mod, const QString& mcVersion);
 inline constexpr int kMaxOlderVersions = 12;
 /** Modrinth versions in the order to pick from: releases, newest first, then betas, then alphas */
 QList<QJsonObject> preferredOrder(const QJsonArray& versions);
+
+/** Renames a jar to .disabled, as the mod list does, so that the game doesn't load it */
+bool turnOff(const QString& file);
 
 }  // namespace VConfig
 

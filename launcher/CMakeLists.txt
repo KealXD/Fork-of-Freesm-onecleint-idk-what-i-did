@@ -907,6 +907,8 @@ SET(LAUNCHER_SOURCES
     brthrhd/GameKeys.cpp
     brthrhd/VConfig.h
     brthrhd/VConfig.cpp
+    brthrhd/ModPlan.h
+    brthrhd/ModPlan.cpp
     brthrhd/OptimiseDialog.h
     brthrhd/OptimiseDialog.cpp
     brthrhd/SystemNotify.h
