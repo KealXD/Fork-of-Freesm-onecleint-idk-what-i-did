@@ -1797,7 +1797,7 @@ void drawTnt(QPainter& p, const QRectF& r, double flash, bool dud)
 
 void LaunchSequence::buildStrikeMap()
 {
-    m_seed = qHash(m_name) ^ 0x5eedu;
+    m_seed = quint32(qHash(m_name)) ^ 0x5eedu;
     m_gridCoords = QPoint(int(m_seed % 20000) - 10000, int((m_seed / 20000) % 20000) - 10000);
     const double mid = kMap / 2.0;
 

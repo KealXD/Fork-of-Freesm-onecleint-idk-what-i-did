@@ -19,7 +19,7 @@ before(async () => {
     stateDir = mkdtempSync(join(tmpdir(), 'party-test-'));
     proc = spawn(
         'npx',
-        ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'ALLOW_OFFLINE:true', '--persist-to', stateDir, '--log-level', 'warn'],
+        ['wrangler', 'dev', 'test/worker.js', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'ALLOW_OFFLINE:true', '--persist-to', stateDir, '--log-level', 'warn'],
         { cwd: root, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NO_PROXY: '127.0.0.1,localhost', WRANGLER_SEND_METRICS: 'false' } },
     );
     proc.stderr.on('data', (d) => process.env.DEBUG && process.stderr.write(d));

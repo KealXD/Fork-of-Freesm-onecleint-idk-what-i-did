@@ -43,6 +43,9 @@
 #include <minecraft/mod/ModFolderModel.h>
 #include <minecraft/mod/ResourceFolderModel.h>
 
+// Only there so that an update that never ends can't hang the tests: build machines sometimes stall for seconds.
+constexpr int kUpdateLimit = 30000;
+
 #define EXEC_UPDATE_TASK(EXEC, VERIFY)                                                  \
     QEventLoop loop;                                                                    \
                                                                                         \
@@ -51,7 +54,7 @@
     QTimer expire_timer;                                                                \
     expire_timer.callOnTimeout(&loop, &QEventLoop::quit);                               \
     expire_timer.setSingleShot(true);                                                   \
-    expire_timer.start(4000);                                                           \
+    expire_timer.start(kUpdateLimit);                                                   \
                                                                                         \
     VERIFY(EXEC);                                                                       \
     loop.exec();                                                                        \
@@ -94,7 +97,7 @@ class ResourceFolderModelTest : public QObject {
             QTimer expire_timer;
             expire_timer.callOnTimeout(&loop, &QEventLoop::quit);
             expire_timer.setSingleShot(true);
-            expire_timer.start(4000);
+            expire_timer.start(kUpdateLimit);
 
             m.installResource(folder);
 
@@ -118,7 +121,7 @@ class ResourceFolderModelTest : public QObject {
             QTimer expire_timer;
             expire_timer.callOnTimeout(&loop, &QEventLoop::quit);
             expire_timer.setSingleShot(true);
-            expire_timer.start(4000);
+            expire_timer.start(kUpdateLimit);
 
             m.installResource(folder);
 

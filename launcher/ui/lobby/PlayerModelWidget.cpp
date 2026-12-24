@@ -19,6 +19,7 @@
 #include "PlayerModelWidget.h"
 
 #include "CosmeticMesh.h"
+#include "LobbyUtils.h"
 
 #include <QFile>
 #include <cmath>
@@ -40,7 +41,7 @@ QImage region(const QImage& skin, int x, int y, int w, int h, bool mirror)
     if (w <= 0 || h <= 0 || x + w > skin.width() || y + h > skin.height())
         return {};
     QImage img = skin.copy(x, y, w, h);
-    return mirror ? img.flipped(Qt::Horizontal) : img;
+    return mirror ? LobbyUtils::flipped(img) : img;
 }
 
 bool hasTransparency(const QImage& img)
@@ -120,8 +121,8 @@ void PlayerModelWidget::addCosmetics()
         Part part;
         for (const auto& q : piece.quads) {
             Face f;
-            for (int i = 0; i < 4; i++)
-                f.corners[i] = q.c[i];
+            for (int k = 0; k < 4; k++)
+                f.corners[k] = q.c[k];
             f.texture = q.texture;
             part.faces.append(f);
         }

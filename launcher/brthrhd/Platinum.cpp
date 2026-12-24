@@ -7,6 +7,7 @@
 #include "Platinum.h"
 
 #include <QApplication>
+#include <QWidget>
 
 #include "Application.h"
 #include "settings/SettingsObject.h"

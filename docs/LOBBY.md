@@ -181,8 +181,12 @@ game) are the lights at the bottom right; point at one for the details. Everythi
 **Extras…** (on the Cosmetics tab) adds open-source mods to the selected instance from Modrinth, matched
 to its version and loader: Emotecraft (emote wheel) and Polyfrost's GPL mods (Chatting, VanillaHUD,
 EvergreenHUD, PolyNametag, PolySprint and CrashPatch, plus optional PolyWeather, PolyTime, PolyBlur,
-OverflowParticles and Redaction). Their settings open from OneConfig in game (Right Shift). Mods you
-already have are left alone. OneClient's own cosmetics and branding are not open source and are not used.
+OverflowParticles and Redaction). Their settings open from V Config in game (Right Shift). Mods you
+already have are left alone. A mod's newest version can need a newer OneConfig than the V Config that comes with the
+launcher (only its `fabric.mod.json` says so, not Modrinth), and the game wouldn't start with it: then its newest
+version that works is added instead, or the mod is left out, and the dialog says why. The same check runs before each
+launch for every mod that uses OneConfig, whichever way it was added: one that doesn't fit is swapped (the old jar stays
+as `.disabled`) or turned off, and PolyCompose is updated when a mod needs a newer one. OneClient's own cosmetics and branding are not open source and are not used.
 
 The item pictures, descriptions and traits both screens show are made by `mods/brthrhd-cosmetics/loadout.py`
 (`textures/loadout/` and `loadout.json` in the mod, bundled by the launcher too). The font is Rajdhani (SIL Open

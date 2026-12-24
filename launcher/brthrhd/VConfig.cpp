@@ -15,6 +15,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QSaveFile>
+#include <QTemporaryFile>
 #include <QUrlQuery>
 
 #include "Application.h"
@@ -26,6 +27,7 @@
 #include "minecraft/PackProfile.h"
 #include "minecraft/mod/Mod.h"
 #include "minecraft/mod/tasks/LocalModParseTask.h"
+#include "SystemNotify.h"
 #include "party/PartyTypes.h"
 
 namespace VConfig {
@@ -55,6 +57,63 @@ QString plainVersion(QString v)
     return plus >= 0 ? v.left(plus) : v;
 }
 
+/** "1.12.1-beta+26.2" -> 1, 12, 1 */
+QList<int> numbers(const QString& version)
+{
+    QList<int> out;
+    for (const auto& part : plainVersion(version).section('-', 0, 0).split('.'))
+        out << part.toInt();
+    return out;
+}
+
+/** "~1.11.2": 1.11.2 or a later 1.11.z; "^1.11.2": 1.11.2 or a later 1.y.z. `same` is how many numbers have to match. */
+bool sameLine(const QString& version, const QString& base, int same)
+{
+    const auto have = numbers(version), want = numbers(base);
+    for (int i = 0; i < same; ++i)
+        if (have.value(i) != want.value(i))
+            return false;
+    return (Version(plainVersion(version)) <=> Version(plainVersion(base))) >= 0;
+}
+
+/** ">=1.13.0", or "<1.0 or >=1.13.0" for a list */
+QString rangeText(const QJsonValue& ranges)
+{
+    if (!ranges.isArray())
+        return ranges.toString();
+    QStringList parts;
+    for (const auto& r : ranges.toArray())
+        parts << r.toString();
+    return parts.join(QObject::tr(" or "));
+}
+
+/** The ids V Config goes by, which mods made for OneConfig depend on */
+const QStringList kOneConfigIds{ "oneconfig", "oneconfigv1" };
+
+QJsonObject primaryFile(const QJsonObject& version)
+{
+    QJsonObject file;
+    for (const auto& f : version.value("files").toArray())
+        if (file.isEmpty() || f.toObject().value("primary").toBool())
+            file = f.toObject();
+    return file;
+}
+
+/** Renames a jar to .disabled, as the mod list does, so that the game doesn't load it */
+bool turnOff(const QString& file)
+{
+    const QString off = file + ".disabled";
+    if (QFileInfo::exists(off)) {
+        // turned off before and added again: the same jar needn't be kept twice, and another one isn't ours to overwrite
+        QFile a(file), b(off);
+        if (!a.open(QIODevice::ReadOnly) || !b.open(QIODevice::ReadOnly) || a.readAll() != b.readAll())
+            return false;
+        a.close();
+        return a.remove();
+    }
+    return QFile::rename(file, off);
+}
+
 /** Modrinth projects of the libraries V Config needs, by mod id */
 QString projectFor(const QString& modId)
 {
@@ -76,24 +135,6 @@ QString nameFor(const QString& modId)
     if (modId == "polycompose")
         return "PolyCompose";
     return modId;
-}
-
-struct Installed {
-    QString file;
-    QString version;
-};
-
-/** The enabled jars in the mods folder, by mod id */
-QMultiHash<QString, Installed> scanMods(const QString& modsDir)
-{
-    QMultiHash<QString, Installed> out;
-    for (const QFileInfo& fi : QDir(modsDir).entryInfoList({ "*.jar" }, QDir::Files)) {
-        Mod mod(fi);
-        ModUtils::process(mod, ModUtils::ProcessingLevel::BasicInfoOnly);
-        if (!mod.mod_id().isEmpty())
-            out.insert(mod.mod_id(), { fi.absoluteFilePath(), mod.version() });
-    }
-    return out;
 }
 
 /**
@@ -195,9 +236,16 @@ bool satisfies(const QString& version, const QString& range)
         return true;
     const Version have(plainVersion(version));
     for (const auto& token : r.split(' ', Qt::SkipEmptyParts)) {
-        // "26.2.x": that release line; "~26.4": 26.4 or a later 26.4.z
-        if (token.endsWith(".x") || token.startsWith('~')) {
-            const QString base = token.startsWith('~') ? plainVersion(token.mid(1)) : token.chopped(2);
+        if (token == "*")
+            continue;
+        if (token.startsWith('~') || token.startsWith('^')) {
+            if (!sameLine(version, token.mid(1), token.startsWith('~') ? 2 : 1))
+                return false;
+            continue;
+        }
+        // "26.2.x": that release line
+        if (token.endsWith(".x") || token.endsWith(".X") || token.endsWith(".*")) {
+            const QString base = token.chopped(2);
             const QString v = plainVersion(version);
             if (v != base && !v.startsWith(base + '.'))
                 return false;
@@ -228,6 +276,67 @@ bool satisfies(const QString& version, const QString& range)
     return true;
 }
 
+bool satisfies(const QString& version, const QJsonValue& ranges)
+{
+    if (!ranges.isArray())
+        return satisfies(version, ranges.toString());
+    for (const auto& r : ranges.toArray())
+        if (satisfies(version, r.toString()))
+            return true;
+    return false;
+}
+
+QString bundledVersion()
+{
+    return manifest().value("version").toString();
+}
+
+ModMeta readMeta(const QString& jarPath)
+{
+    MMCZip::ArchiveReader zip(jarPath);
+    auto file = zip.goToFile("fabric.mod.json");
+    if (!file)
+        return {};
+    const auto o = QJsonDocument::fromJson(file->readAll()).object();
+    ModMeta meta{ o.value("id").toString(), o.value("name").toString(), o.value("version").toString(), o.value("depends").toObject() };
+    if (meta.name.isEmpty())
+        meta.name = meta.id;
+    return meta;
+}
+
+ModMeta readMeta(const QByteArray& jar)
+{
+    QTemporaryFile tmp;
+    if (!tmp.open() || tmp.write(jar) != jar.size() || !tmp.flush())
+        return {};
+    return readMeta(tmp.fileName());
+}
+
+QString whyNot(const ModMeta& mod, const QString& vConfigVersion, const QJsonObject& breaks)
+{
+    for (const auto& id : kOneConfigIds)
+        if (mod.depends.contains(id) && !satisfies(vConfigVersion, mod.depends.value(id)))
+            return QObject::tr("it needs OneConfig %1, and V Config is %2").arg(rangeText(mod.depends.value(id)), vConfigVersion);
+    if (breaks.contains(mod.id) && satisfies(mod.version, breaks.value(mod.id)))
+        return QObject::tr("V Config %1 doesn't work with %2 %3").arg(vConfigVersion, mod.name, rangeText(breaks.value(mod.id)));
+    return {};
+}
+
+QString whyNot(const ModMeta& mod, const QString& mcVersion)
+{
+    return whyNot(mod, bundledVersion(), entryFor(mcVersion).value("breaks").toObject());
+}
+
+QList<QJsonObject> preferredOrder(const QJsonArray& versions)
+{
+    QList<QJsonObject> out;
+    for (const char* type : { "release", "beta", "alpha" })
+        for (const auto& v : versions)
+            if (v.toObject().value("version_type").toString() == type)
+                out << v.toObject();
+    return out;
+}
+
 }  // namespace VConfig
 
 using namespace VConfig;
@@ -248,6 +357,12 @@ void InstallVConfig::say(const QString& line, bool warning)
     emit logLine(line, warning ? MessageLevel::Warning : MessageLevel::Launcher);
 }
 
+void InstallVConfig::tell(const QString& line)
+{
+    say(tr("V Config: %1").arg(line), true);
+    SystemNotify::show(tr("V Config"), line);
+}
+
 void InstallVConfig::executeTask()
 {
     if (!m_instance) {
@@ -256,8 +371,8 @@ void InstallVConfig::executeTask()
     }
     const auto info = PartyInstanceInfo::fromInstance(m_instance);
     const QString loader = info.loader.toLower();
-    const bool quilt = loader.contains("quilt");
-    const bool fabricLike = quilt || loader.contains("fabric");
+    m_quilt = loader.contains("quilt");
+    const bool fabricLike = m_quilt || loader.contains("fabric");
     m_mcVersion = info.mcVersion;
     m_modsDir = m_instance->modsRoot();
     const QString jarPath = FS::PathCombine(m_modsDir, kJarName);
@@ -279,7 +394,7 @@ void InstallVConfig::executeTask()
     }
 
     // the loader has to be new enough, or the game stops at the mod loading screen
-    if (!quilt) {
+    if (!m_quilt) {
         const QString have = m_instance->getPackProfile()->getComponentVersion("net.fabricmc.fabric-loader");
         const QString want = m_entry.value("fabricloader").toString();
         if (!have.isEmpty() && !satisfies(have, want)) {
@@ -293,35 +408,158 @@ void InstallVConfig::executeTask()
         }
     }
 
-    m_loaders = quilt ? QStringList{ "quilt", "fabric" } : QStringList{ "fabric" };
-    const auto installed = scanMods(m_modsDir);
+    m_loaders = m_quilt ? QStringList{ "quilt", "fabric" } : QStringList{ "fabric" };
+    scanMods();
+    nextMisfit();
+}
 
-    // OneConfig itself (from Modrinth or by hand): V Config is the same mod under our name, and two copies won't load
-    for (const auto& i : installed.values("oneconfig"))
-        if (QFileInfo(i.file).fileName() != kJarName)
-            m_otherOneConfigs << i.file;
+void InstallVConfig::scanMods()
+{
+    for (const QFileInfo& fi : QDir(m_modsDir).entryInfoList({ "*.jar" }, QDir::Files)) {
+        Mod mod(fi);
+        ModUtils::process(mod, ModUtils::ProcessingLevel::BasicInfoOnly);
+        const QString file = fi.absoluteFilePath();
+        // OneConfig itself (from Modrinth or by hand): V Config is the same mod under our name, and two copies won't load
+        if (mod.mod_id() == "oneconfig") {
+            if (fi.fileName() != kJarName)
+                m_otherOneConfigs << file;
+            continue;
+        }
+        if (!mod.mod_id().isEmpty())
+            m_installed.insert(mod.mod_id(), { file, mod.version() });
+        const auto dependsOn = mod.dependencies();
+        if (!dependsOn.contains(kOneConfigIds[0]) && !dependsOn.contains(kOneConfigIds[1]) && !dependsOn.contains("polycompose"))
+            continue;
+        const ModMeta meta = readMeta(file);
+        const QString why = whyNot(meta, m_mcVersion);
+        if (why.isEmpty())
+            m_users << meta;
+        else
+            m_misfits << Misfit{ file, meta, why };
+    }
+}
 
+void InstallVConfig::nextMisfit()
+{
+    if (m_misfits.isEmpty()) {
+        collectNeeds();
+        return;
+    }
+    const Misfit misfit = m_misfits.takeFirst();
+    say(tr("V Config: looking for a version of %1 that works with it…").arg(misfit.mod.name));
+    QCryptographicHash hash(QCryptographicHash::Sha1);
+    QFile f(misfit.file);
+    if (!f.open(QIODevice::ReadOnly) || !hash.addData(&f)) {
+        turnOffMisfit(misfit);
+        return;
+    }
+    auto reply = get(QString(kApi) + "/version_file/" + hash.result().toHex() + "?algorithm=sha1");
+    connect(reply, &QNetworkReply::finished, this, [this, reply, misfit] {
+        reply->deleteLater();
+        const auto current = QJsonDocument::fromJson(reply->readAll()).object();
+        const QString project = current.value("project_id").toString();
+        if (reply->error() != QNetworkReply::NoError || project.isEmpty()) {  // offline, or not from Modrinth
+            turnOffMisfit(misfit);
+            return;
+        }
+        getVersions(project, [this, misfit, current](const QList<QJsonObject>& versions) {
+            QList<QJsonObject> others;
+            for (const auto& v : versions)
+                if (v.value("id") != current.value("id") && others.size() < kMaxOlderVersions)
+                    others << v;
+            tryReplacement(misfit, others);
+        });
+    });
+}
+
+void InstallVConfig::tryReplacement(const Misfit& misfit, QList<QJsonObject> versions)
+{
+    if (versions.isEmpty()) {
+        turnOffMisfit(misfit);
+        return;
+    }
+    const auto version = versions.takeFirst();
+    download(misfit.mod.name, version, [this, misfit, versions](const QString& fileName, const QByteArray& data) {
+        const ModMeta meta = data.isEmpty() ? ModMeta() : readMeta(data);
+        if (meta.id != misfit.mod.id || !whyNot(meta, m_mcVersion).isEmpty()) {
+            tryReplacement(misfit, versions);
+            return;
+        }
+        // the old one goes first: with both in the folder the game wouldn't start either
+        const QString target = FS::PathCombine(m_modsDir, fileName);
+        QSaveFile out(target);
+        if (!turnOff(misfit.file) || !out.open(QIODevice::WriteOnly) || out.write(data) != data.size() || !out.commit()) {
+            turnOffMisfit(misfit);
+            return;
+        }
+        m_users << meta;
+        tell(tr("%1 %2 can't be used: %3. It was replaced with %4, the newest version that works.")
+                 .arg(misfit.mod.name, misfit.mod.version, misfit.why, meta.version));
+        nextMisfit();
+    });
+}
+
+void InstallVConfig::turnOffMisfit(const Misfit& misfit)
+{
+    if (!QFileInfo::exists(misfit.file) || turnOff(misfit.file))
+        tell(tr("%1 %2 can't be used: %3. It was turned off, since no version of it that works could be found.")
+                 .arg(misfit.mod.name, misfit.mod.version, misfit.why));
+    else
+        say(tr("V Config: couldn't turn off %1. The game may not start: %2.").arg(QFileInfo(misfit.file).fileName(), misfit.why), true);
+    nextMisfit();
+}
+
+void InstallVConfig::collectNeeds()
+{
     const auto depends = m_entry.value("depends").toObject();
     for (auto it = depends.begin(); it != depends.end(); ++it) {
         const QString id = it.key();
         const QString project = projectFor(id);
         if (project.isEmpty())
             continue;  // minecraft, fabricloader, java: not ours to fetch
-        const QString range = it.value().toString();
-        Need need{ id, project, range, nameFor(id), {} };
+        if (id == "fabric-api" && m_quilt && m_installed.contains("quilted_fabric_api"))
+            continue;
+        const auto installed = m_installed.values(id);
+        Need need{ id, project, nameFor(id), it.value(), { it.value() }, {}, {}, false };
+        // Fabric also checks what the mods themselves ask for, which can be newer than what V Config does
+        for (const auto& user : m_users) {
+            if (!user.depends.contains(id))
+                continue;
+            const QJsonValue range = user.depends.value(id);
+            need.ranges << range;
+            bool enough = false;
+            for (const auto& i : installed)
+                enough |= satisfies(i.version, range);
+            if (!enough)
+                need.askedBy << user.name;
+        }
         bool ok = false;
-        for (const auto& i : installed.values(id)) {
-            if (satisfies(i.version, range))
-                ok = true;
-            else
+        for (const auto& i : installed) {
+            bool all = true;
+            for (const auto& range : need.ranges)
+                all &= satisfies(i.version, range);
+            ok |= all;
+            need.ownOk |= satisfies(i.version, need.ownRange);
+            if (!all)
                 need.oldFile = i.file;
         }
-        if (id == "fabric-api" && quilt && installed.contains("quilted_fabric_api"))
-            ok = true;
         if (!ok)
             m_needs << need;
     }
     nextNeed();
+}
+
+void InstallVConfig::getVersions(const QString& project, const std::function<void(const QList<QJsonObject>&)>& done)
+{
+    QUrlQuery q;
+    q.addQueryItem("loaders", QString::fromUtf8(QJsonDocument(QJsonArray::fromStringList(m_loaders)).toJson(QJsonDocument::Compact)));
+    q.addQueryItem("game_versions", QString::fromUtf8(QJsonDocument(QJsonArray{ m_mcVersion }).toJson(QJsonDocument::Compact)));
+    auto reply = get(QString(kApi) + "/project/" + project + "/version?" + q.toString(QUrl::FullyEncoded));
+    connect(reply, &QNetworkReply::finished, this, [reply, done] {
+        reply->deleteLater();
+        done(reply->error() == QNetworkReply::NoError ? preferredOrder(QJsonDocument::fromJson(reply->readAll()).array())
+                                                      : QList<QJsonObject>());
+    });
 }
 
 void InstallVConfig::nextNeed()
@@ -330,96 +568,90 @@ void InstallVConfig::nextNeed()
         finish(m_failed.isEmpty());
         return;
     }
-    const Need need = m_needs.first();
-    QUrlQuery q;
-    q.addQueryItem("loaders", QString::fromUtf8(QJsonDocument(QJsonArray::fromStringList(m_loaders)).toJson(QJsonDocument::Compact)));
-    q.addQueryItem("game_versions", QString::fromUtf8(QJsonDocument(QJsonArray{ m_mcVersion }).toJson(QJsonDocument::Compact)));
-    auto reply = get(QString(kApi) + "/project/" + need.project + "/version?" + q.toString(QUrl::FullyEncoded));
-    connect(reply, &QNetworkReply::finished, this, [this, reply, need] {
-        reply->deleteLater();
-        QJsonObject pick;
-        if (reply->error() == QNetworkReply::NoError) {
-            const auto versions = QJsonDocument::fromJson(reply->readAll()).array();
-            // newest release that's new enough, else the newest beta/alpha that is
-            for (const char* type : { "release", "beta", "alpha" }) {
-                for (const auto& v : versions) {
-                    const auto o = v.toObject();
-                    if (o.value("version_type").toString() == type && satisfies(o.value("version_number").toString(), need.range)) {
-                        pick = o;
-                        break;
-                    }
-                }
-                if (!pick.isEmpty())
-                    break;
+    const Need need = m_needs.takeFirst();
+    getVersions(need.project, [this, need](const QList<QJsonObject>& versions) {
+        // the newest that's good for everyone, else for V Config itself
+        QJsonObject pick, ownPick;
+        for (const auto& v : versions) {
+            const QString number = v.value("version_number").toString();
+            if (!satisfies(number, need.ownRange))
+                continue;
+            if (ownPick.isEmpty())
+                ownPick = v;
+            bool all = true;
+            for (const auto& range : need.ranges)
+                all &= satisfies(number, range);
+            if (all) {
+                pick = v;
+                break;
             }
         }
+        if (pick.isEmpty() && !need.ownOk)
+            pick = ownPick;
         if (pick.isEmpty()) {
-            m_failed << need.name;
-            m_needs.removeFirst();
-            nextNeed();
+            needDone(need, false);
             return;
         }
-        fetched(need, pick);
+        download(need.name, pick, [this, need](const QString& fileName, const QByteArray& data) {
+            QDir().mkpath(m_modsDir);
+            const QString target = FS::PathCombine(m_modsDir, fileName);
+            QSaveFile out(target);
+            if (data.isEmpty() || !out.open(QIODevice::WriteOnly) || out.write(data) != data.size() || !out.commit()) {
+                needDone(need, false);
+                return;
+            }
+            if (!need.oldFile.isEmpty() && QFileInfo(need.oldFile) != QFileInfo(target))
+                turnOff(need.oldFile);
+            say(need.ownOk ? tr("V Config: updated %1 (%2), which %3 needs.").arg(need.name, fileName, need.askedBy.join(", "))
+                           : tr("V Config: added %1 (%2), which it needs.").arg(need.name, fileName));
+            needDone(need, true);
+        });
     });
 }
 
-void InstallVConfig::fetched(const Need& need, const QJsonObject& version)
+void InstallVConfig::needDone(const Need& need, bool ok)
 {
-    QJsonObject file;
-    for (const auto& f : version.value("files").toArray())
-        if (file.isEmpty() || f.toObject().value("primary").toBool())
-            file = f.toObject();
-    const QString fileName = QFileInfo(file.value("filename").toString()).fileName();
-    const QString sha512 = file.value("hashes").toObject().value("sha512").toString();
-    if (!fileName.endsWith(".jar") || sha512.isEmpty()) {
+    if (!ok && need.ownOk)  // V Config can still be used
+        say(tr("V Config: couldn't get the newer %1 that %2 needs. The game may not start.").arg(need.name, need.askedBy.join(", ")), true);
+    else if (!ok)
         m_failed << need.name;
-        m_needs.removeFirst();
-        nextNeed();
+    nextNeed();
+}
+
+void InstallVConfig::download(const QString& name, const QJsonObject& version, const Downloaded& done)
+{
+    const auto file = primaryFile(version);
+    const QString fileName = QFileInfo(file.value("filename").toString()).fileName();
+    const QByteArray sha512 = file.value("hashes").toObject().value("sha512").toString().toLatin1();
+    if (!fileName.endsWith(".jar") || sha512.isEmpty()) {
+        done(fileName, {});
         return;
     }
-
-    // shared between instances, so each library is downloaded once
+    // shared between instances, so each jar is downloaded once
     const QString cacheDir = FS::PathCombine(APPLICATION->dataRoot(), "cache", "v-config");
     const QString cached = FS::PathCombine(cacheDir, fileName);
-    auto install = [this, need, fileName](const QByteArray& data) {
-        QDir().mkpath(m_modsDir);
-        const QString target = FS::PathCombine(m_modsDir, fileName);
-        QSaveFile out(target);
-        if (!out.open(QIODevice::WriteOnly) || out.write(data) != data.size() || !out.commit()) {
-            m_failed << need.name;
-        } else {
-            if (!need.oldFile.isEmpty() && QFileInfo(need.oldFile) != QFileInfo(target))
-                QFile::rename(need.oldFile, need.oldFile + ".disabled");
-            say(tr("V Config: added %1 (%2), which it needs.").arg(need.name, fileName));
-        }
-        m_needs.removeFirst();
-        nextNeed();
-    };
-
     QFile c(cached);
     if (c.open(QIODevice::ReadOnly)) {
         const QByteArray data = c.readAll();
-        if (QCryptographicHash::hash(data, QCryptographicHash::Sha512).toHex() == sha512.toLatin1()) {
-            install(data);
+        if (QCryptographicHash::hash(data, QCryptographicHash::Sha512).toHex() == sha512) {
+            done(fileName, data);
             return;
         }
     }
-    say(tr("V Config: downloading %1…").arg(need.name));
+    say(tr("V Config: downloading %1 %2…").arg(name, version.value("version_number").toString()));
     auto reply = get(file.value("url").toString());
-    connect(reply, &QNetworkReply::finished, this, [this, reply, need, sha512, cacheDir, cached, install] {
+    connect(reply, &QNetworkReply::finished, this, [reply, sha512, cacheDir, cached, fileName, done] {
         reply->deleteLater();
         const QByteArray data = reply->readAll();
-        if (reply->error() != QNetworkReply::NoError || QCryptographicHash::hash(data, QCryptographicHash::Sha512).toHex() != sha512.toLatin1()) {
-            m_failed << need.name;
-            m_needs.removeFirst();
-            nextNeed();
+        if (reply->error() != QNetworkReply::NoError || QCryptographicHash::hash(data, QCryptographicHash::Sha512).toHex() != sha512) {
+            done(fileName, {});
             return;
         }
         QDir().mkpath(cacheDir);
         QSaveFile out(cached);
         if (out.open(QIODevice::WriteOnly) && out.write(data) == data.size())
             out.commit();
-        install(data);
+        done(fileName, data);
     });
 }
 
@@ -460,9 +692,9 @@ void InstallVConfig::finish(bool depsOk)
         }
     }
     for (const auto& f : m_otherOneConfigs)
-        if (QFile::rename(f, f + ".disabled"))
+        if (turnOff(f))
             say(tr("V Config: turned off %1 (OneConfig), since V Config takes its place.").arg(QFileInfo(f).fileName()));
-    say(same ? tr("V Config %1 is up to date. Open it in game with Right Shift.").arg(manifest().value("version").toString())
-             : tr("Added V Config %1 to the mods folder. Open it in game with Right Shift.").arg(manifest().value("version").toString()));
+    say(same ? tr("V Config %1 is up to date. Open it in game with Right Shift.").arg(bundledVersion())
+             : tr("Added V Config %1 to the mods folder. Open it in game with Right Shift.").arg(bundledVersion()));
     emitSucceeded();
 }

@@ -120,6 +120,8 @@
         packages = with pkgs; [
           ccache
           ninja
+          # clang-tidy, for .clang-tidy; its options need version 22
+          llvmPackages_22.clang-tools
         ];
       };
     });

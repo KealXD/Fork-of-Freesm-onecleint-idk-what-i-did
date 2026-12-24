@@ -154,9 +154,9 @@ void paintSunset(Ctx& c)
     cloud(c, snap(c, c.w * 0.08), snap(c, c.h * 0.2), 12, QColor(246, 182, 170, 170), QColor(190, 110, 140, 150));
     cloud(c, snap(c, c.w * 0.5), snap(c, c.h * 0.12), 16, QColor(246, 182, 170, 140), QColor(190, 110, 140, 130));
     cloud(c, snap(c, c.w * 0.82), snap(c, c.h * 0.3), 9, QColor(250, 200, 170, 160), QColor(200, 120, 130, 140));
-    ridge(c, 0.5, 0.08, 1.0f, 2.2f, QColor(138, 74, 122));
-    ridge(c, 0.56, 0.06, 3.0f, 3.0f, QColor(90, 47, 94));
-    const auto tops = ridge(c, 0.64, 0.03, 5.0f, 4.0f, QColor(42, 24, 56), QColor(64, 44, 84));
+    ridge(c, 0.5f, 0.08f, 1.0f, 2.2f, QColor(138, 74, 122));
+    ridge(c, 0.56f, 0.06f, 3.0f, 3.0f, QColor(90, 47, 94));
+    const auto tops = ridge(c, 0.64f, 0.03f, 5.0f, 4.0f, QColor(42, 24, 56), QColor(64, 44, 84));
     for (int i = 3; i < tops.size(); i += 11)
         pine(c, i * c.b, tops[i], 4, QColor(30, 16, 40));
 }
@@ -171,11 +171,11 @@ void paintNight(Ctx& c)
     c.p.fillRect(mx, my, moon, moon, QColor(236, 234, 219));
     c.p.fillRect(mx + moon / 5, my + moon / 4, moon / 4, moon / 4, QColor(205, 203, 190));
     c.p.fillRect(mx + moon * 3 / 5, my + moon * 3 / 5, moon / 5, moon / 5, QColor(205, 203, 190));
-    ridge(c, 0.48, 0.08, 2.0f, 2.0f, QColor(20, 33, 63));
-    const auto mid = ridge(c, 0.55, 0.06, 4.0f, 3.2f, QColor(13, 23, 48));
+    ridge(c, 0.48f, 0.08f, 2.0f, 2.0f, QColor(20, 33, 63));
+    const auto mid = ridge(c, 0.55f, 0.06f, 4.0f, 3.2f, QColor(13, 23, 48));
     for (int i = 6; i < mid.size(); i += 9)
         pine(c, i * c.b, mid[i], 3, QColor(10, 18, 38));
-    const auto tops = ridge(c, 0.64, 0.03, 6.0f, 4.5f, QColor(7, 13, 29), QColor(12, 22, 44));
+    const auto tops = ridge(c, 0.64f, 0.03f, 6.0f, 4.5f, QColor(7, 13, 29), QColor(12, 22, 44));
     for (int i = 2; i < tops.size(); i += 7)
         pine(c, i * c.b, tops[i], 5, QColor(5, 9, 22));
 }
@@ -186,11 +186,11 @@ void paintCherry(Ctx& c)
     glow(c, QPointF(c.w * 0.82, c.h * 0.12), c.h * 0.3, QColor(255, 255, 240, 170));
     cloud(c, snap(c, c.w * 0.12), snap(c, c.h * 0.16), 14, QColor(255, 255, 255, 220), QColor(220, 230, 245, 200));
     cloud(c, snap(c, c.w * 0.55), snap(c, c.h * 0.26), 10, QColor(255, 255, 255, 200), QColor(220, 230, 245, 180));
-    ridge(c, 0.49, 0.07, 1.5f, 2.0f, QColor(156, 199, 160));
-    const auto mid = ridge(c, 0.55, 0.05, 3.5f, 3.0f, QColor(118, 178, 122), QColor(138, 196, 136));
+    ridge(c, 0.49f, 0.07f, 1.5f, 2.0f, QColor(156, 199, 160));
+    const auto mid = ridge(c, 0.55f, 0.05f, 3.5f, 3.0f, QColor(118, 178, 122), QColor(138, 196, 136));
     for (int i = 4; i < mid.size(); i += 13)
         cherryTree(c, i * c.b, mid[i], 11 + i);
-    const auto tops = ridge(c, 0.64, 0.03, 5.5f, 4.0f, QColor(84, 148, 90), QColor(106, 170, 104));
+    const auto tops = ridge(c, 0.64f, 0.03f, 5.5f, 4.0f, QColor(84, 148, 90), QColor(106, 170, 104));
     for (int i = 9; i < tops.size(); i += 17)
         cherryTree(c, i * c.b, tops[i], 31 + i);
     // falling petals
@@ -212,8 +212,8 @@ void paintNether(Ctx& c)
         c.p.fillRect(x, 0, c.b, len + c.b, QColor(40, 7, 7));
     }
     glow(c, QPointF(c.w * 0.5, c.h * 0.75), c.h * 0.6, QColor(255, 110, 30, 110));
-    ridge(c, 0.46, 0.09, 2.5f, 2.5f, QColor(74, 14, 12));
-    ridge(c, 0.54, 0.06, 4.5f, 3.5f, QColor(51, 9, 8));
+    ridge(c, 0.46f, 0.09f, 2.5f, 2.5f, QColor(74, 14, 12));
+    ridge(c, 0.54f, 0.06f, 4.5f, 3.5f, QColor(51, 9, 8));
     // the lava sea
     const int lava = snap(c, c.h * 0.6);
     QLinearGradient g(0, lava, 0, c.h);

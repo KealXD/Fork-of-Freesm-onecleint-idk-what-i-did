@@ -130,7 +130,7 @@ class LobbyWidget : public QWidget {
     void joinFriendWorld(const PartyPerson& person);
     void onPartyLaunch(const PartyLaunchRequest& request);
     void onFriendMessage(const FriendMessage& message, const PartyPerson& from);
-    void onPartyNotice(const QString& text, const QString& kind, const QJsonObject& data);
+    void onPartyNotice(const QString& text, const QString& kind, const QJsonObject& details);
     void onPartyChanged();
     /** Puts you, and your party when you are in one, on the lobby stage. */
     void refreshScene();
