@@ -931,6 +931,7 @@ SET(LAUNCHER_SOURCES
     ui/lobby/LobbySettings.cpp
     ui/lobby/LobbyBackground.h
     ui/lobby/LobbyBackground.cpp
+    ui/lobby/ImageMirror.h
     ui/lobby/LobbyUtils.h
     ui/lobby/LobbyUtils.cpp
     ui/lobby/LobbyWidget.h

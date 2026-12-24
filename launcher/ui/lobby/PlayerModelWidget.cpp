@@ -19,6 +19,7 @@
 #include "PlayerModelWidget.h"
 
 #include "CosmeticMesh.h"
+#include "ImageMirror.h"
 
 #include <QFile>
 #include <cmath>
@@ -40,7 +41,7 @@ QImage region(const QImage& skin, int x, int y, int w, int h, bool mirror)
     if (w <= 0 || h <= 0 || x + w > skin.width() || y + h > skin.height())
         return {};
     QImage img = skin.copy(x, y, w, h);
-    return mirror ? img.flipped(Qt::Horizontal) : img;
+    return mirror ? mirroredHorizontally(img) : img;
 }
 
 bool hasTransparency(const QImage& img)
