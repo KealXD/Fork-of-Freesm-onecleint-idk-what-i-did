@@ -217,7 +217,7 @@ fun OneConfigInterface(
                                     Box(if (wardrobe == null) Modifier else Modifier.drawWithContent { }.clearAndSetSemantics { }) {
                                         Shell(windowWidth, windowHeight, shellBackdrop)
                                     }
-                                    if (wardrobe != null) key(wardrobe) { Wardrobe(wardrobe, visible, Modifier.fillMaxSize()) }
+                                    if (wardrobe != null) key(wardrobe) { Wardrobe(wardrobe, visible, visible && dragAlpha >= 1f, openRevision, enterMs, Modifier.fillMaxSize()) }
                                 }
                             }
                         }

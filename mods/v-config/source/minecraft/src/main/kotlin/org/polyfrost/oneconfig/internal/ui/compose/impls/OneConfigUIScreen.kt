@@ -54,6 +54,7 @@ import org.polyfrost.oneconfig.internal.MainMenuFpsSampler
 import org.polyfrost.oneconfig.internal.OneConfig
 import org.polyfrost.oneconfig.internal.OneConfigConfig
 import org.polyfrost.oneconfig.internal.ThemeConfig
+import org.polyfrost.oneconfig.internal.ui.compose.HiddenWorld
 import org.polyfrost.oneconfig.internal.ui.OneConfigInterface
 import org.polyfrost.oneconfig.internal.ui.UiErrors
 import org.polyfrost.oneconfig.internal.ui.api.ConfigRegistry
@@ -103,8 +104,11 @@ class OneConfigUIScreen @JvmOverloads constructor(
     // over the blur, legacy HUDs stay as sharp as the HUD previews next to them
     override val underlay get() = LegacyHudRenderer.liveDraw.takeIf { client.level != null }
 
+    /** True while the page on screen leaves nothing of the world to be seen. */
+    fun coversWorld(): Boolean = WardrobeHost.covers && !closeRequested && System.currentTimeMillis() - openedAt > OPEN_ANIMATION_MS
+
     override fun blurAlpha(): Float {
-        if (!ThemeConfig.enableBackgroundBlur || ThemeConfig.reduceTransparency) return 0f
+        if (!ThemeConfig.enableBackgroundBlur || ThemeConfig.reduceTransparency || coversWorld()) return 0f
         if (!ThemeConfig.animations) return if (closeRequested) 0f else 1f
         val now = System.currentTimeMillis()
         val progress = if (closeRequested) {
@@ -358,6 +362,7 @@ class OneConfigUIScreen @JvmOverloads constructor(
 
         HudManager.overrideShowInScreens = true
         HudManager.isConfigUiOpen = true
+        HiddenWorld.screen = this
 
         closeRequested = false
         closeRequestedAt = 0L
@@ -385,6 +390,7 @@ class OneConfigUIScreen @JvmOverloads constructor(
     override fun removed() {
         HudManager.overrideShowInScreens = false
         HudManager.isConfigUiOpen = false
+        if (HiddenWorld.screen === this) HiddenWorld.screen = null
         shell.layout.updateShellBounds(null)
         shell.session.stop()
         UiSounds.releaseAmbience()

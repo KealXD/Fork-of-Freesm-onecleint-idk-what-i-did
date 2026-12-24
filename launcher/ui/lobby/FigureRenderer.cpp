@@ -97,13 +97,13 @@ QMatrix4x4 viewMatrix(const FigureRenderer::Camera& camera)
     return view;
 }
 
-/** Three box blurs in a row: close to a Gaussian, and cheap at any radius. */
-void blur(std::vector<float>& a, int w, int h, int channels, int radius)
+/** Two box blurs in a row, of one of a picture's three interleaved channels. */
+void blur(std::vector<float>& a, int w, int h, int channel, int radius)
 {
     std::vector<float> line(static_cast<size_t>(std::max(w, h)));
-    auto pass = [&](int count, int length, int stride, int step, int offset) {
+    auto pass = [&](int count, int length, int stride, int step) {
         for (int i = 0; i < count; i++) {
-            float* base = a.data() + offset + static_cast<ptrdiff_t>(i) * step;
+            float* base = a.data() + channel + static_cast<ptrdiff_t>(i) * step;
             float sum = 0;
             for (int j = 0; j < length; j++)
                 line[static_cast<size_t>(j)] = base[static_cast<ptrdiff_t>(j) * stride];
@@ -119,12 +119,13 @@ void blur(std::vector<float>& a, int w, int h, int channels, int radius)
             }
         }
     };
-    for (int c = 0; c < channels; c++)
-        for (int i = 0; i < 2; i++) {
-            pass(h, w, channels, w * channels, c);
-            pass(w, h, w * channels, channels, c);
-        }
+    for (int i = 0; i < 2; i++) {
+        pass(h, w, 3, w * 3);
+        pass(w, h, w * 3, 3);
+    }
 }
+
+constexpr int kSamples = 2;  // each way
 
 }  // namespace
 
@@ -295,48 +296,82 @@ QMatrix4x4 FigureRenderer::limbPose(int limb, const Pose& pose)
     return m;
 }
 
-void FigureRenderer::raster(const std::vector<Triangle>& triangles, int bandTop, int bandBottom)
+/** Fills a band's own two buffers, which start at its top left. Colours have alpha 0 for nothing there, 254 for glowing, 255 for lit. */
+void FigureRenderer::raster(const Band& band, quint32* colour, float* depth) const
 {
-    for (const auto& t : triangles) {
+    const auto pitch = static_cast<ptrdiff_t>(band.right - band.left);
+    const float bandTop = static_cast<float>(band.top * kSamples), bandBottom = static_cast<float>(band.bottom * kSamples);
+    // a hair of overlap closes the seam between a quad's two halves
+    constexpr float slack = -1e-4f;
+    for (const auto& t : m_triangles) {
+        if (t.bottom < bandTop || t.top > bandBottom)
+            continue;
         const Vertex &a = t.v[0], &b = t.v[1], &c = t.v[2];
         const float area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
         if (std::abs(area) < 1e-5f)
             continue;
-        const int y0 = std::max(bandTop, static_cast<int>(std::floor(std::min({ a.y, b.y, c.y }))));
-        const int y1 = std::min(bandBottom, static_cast<int>(std::ceil(std::max({ a.y, b.y, c.y }))) + 1);
-        const int x0 = std::max(0, static_cast<int>(std::floor(std::min({ a.x, b.x, c.x }))));
-        const int x1 = std::min(m_w, static_cast<int>(std::ceil(std::max({ a.x, b.x, c.x }))) + 1);
+        const int y0 = std::max(band.top * kSamples, static_cast<int>(std::floor(t.top)));
+        const int y1 = std::min(band.bottom * kSamples, static_cast<int>(std::ceil(t.bottom)) + 1);
+        const int x0 = std::max(band.left, static_cast<int>(std::floor(t.left)));
+        const int x1 = std::min(band.right, static_cast<int>(std::ceil(t.right)) + 1);
         if (y0 >= y1 || x0 >= x1)
             continue;
         const float inv = 1.0f / area;
-        const float dbx = (c.y - a.y) * inv, dcx = -(b.y - a.y) * inv;
+        // how the weights of the corners change from one pixel to the next
+        const float dwb = (c.y - a.y) * inv, dwc = -(b.y - a.y) * inv, dwa = -dwb - dwc;
+        const float dk = dwa * a.k + dwb * b.k + dwc * c.k;
+        const float au = a.k * a.u, bu = b.k * b.u, cu = c.k * c.u, av = a.k * a.v, bv = b.k * b.v, cv = c.k * c.v;
+        const float du = dwa * au + dwb * bu + dwc * cu, dv = dwa * av + dwb * bv + dwc * cv;
         const int tw = t.texture->width(), th = t.texture->height();
         const auto bits = reinterpret_cast<const QRgb*>(t.texture->constBits());
         const int stride = static_cast<int>(t.texture->bytesPerLine() / 4);
+        const quint32 mark = t.glow ? 0xfe000000u : 0xff000000u;
+        const float px = static_cast<float>(x0) + 0.5f - a.x;
         for (int y = y0; y < y1; y++) {
             const float py = static_cast<float>(y) + 0.5f - a.y;
-            const float px = static_cast<float>(x0) + 0.5f - a.x;
-            float wb = (px * (c.y - a.y) - py * (c.x - a.x)) * inv;
-            float wc = ((b.x - a.x) * py - (b.y - a.y) * px) * inv;
-            size_t at = static_cast<size_t>(y) * static_cast<size_t>(m_w) + static_cast<size_t>(x0);
-            for (int x = x0; x < x1; x++, at++, wb += dbx, wc += dcx) {
-                const float wa = 1.0f - wb - wc;
-                // a hair of overlap closes the seam between a quad's two halves
-                if (wa < -1e-4f || wb < -1e-4f || wc < -1e-4f)
-                    continue;
-                const float k = wa * a.k + wb * b.k + wc * c.k;
-                if (k <= m_depth[at])
+            const float wb0 = (px * (c.y - a.y) - py * (c.x - a.x)) * inv;
+            const float wc0 = ((b.x - a.x) * py - (b.y - a.y) * px) * inv;
+            const float wa0 = 1.0f - wb0 - wc0;
+            // the stretch of this row that is inside all three edges
+            float from = 0, to = static_cast<float>(x1 - x0 - 1);
+            const float at0[3] = { wa0, wb0, wc0 }, step[3] = { dwa, dwb, dwc };
+            for (int e = 0; e < 3; e++) {
+                if (step[e] > 1e-12f)
+                    from = std::max(from, (slack - at0[e]) / step[e]);
+                else if (step[e] < -1e-12f)
+                    to = std::min(to, (slack - at0[e]) / step[e]);
+                else if (at0[e] < slack)
+                    to = -1;
+            }
+            if (to < from)
+                continue;
+            const int first = static_cast<int>(std::ceil(from)), last = static_cast<int>(std::floor(to));
+            const float s = static_cast<float>(first);
+            const float wa = wa0 + s * dwa, wb = wb0 + s * dwb, wc = wc0 + s * dwc;
+            float k = wa * a.k + wb * b.k + wc * c.k, u = wa * au + wb * bu + wc * cu, v = wa * av + wb * bv + wc * cv;
+            const ptrdiff_t at = (y - band.top * kSamples) * pitch + x0 - band.left;
+            quint32* const colours = colour + at;
+            float* const depths = depth + at;
+            // neighbours mostly show the same texel, so its colour is only worked out once
+            int known = -1;
+            quint32 shade = 0;
+            for (int x = first; x <= last; x++, k += dk, u += du, v += dv) {
+                if (k <= depths[x])
                     continue;
                 const float w = 1.0f / k;
-                const int u = qBound(0, static_cast<int>((wa * a.k * a.u + wb * b.k * b.u + wc * c.k * c.u) * w), tw - 1);
-                const int v = qBound(0, static_cast<int>((wa * a.k * a.v + wb * b.k * b.v + wc * c.k * c.v) * w), th - 1);
-                const QRgb texel = bits[v * stride + u];
-                if (qAlpha(texel) < 90)
+                const int texel = qBound(0, static_cast<int>(v * w), th - 1) * stride + qBound(0, static_cast<int>(u * w), tw - 1);
+                if (texel != known) {
+                    known = texel;
+                    const QRgb c = bits[texel];
+                    shade = qAlpha(c) < 90 ? 0
+                                           : mark | static_cast<quint32>(std::min(255, qRed(c) * t.r >> 8)) << 16 |
+                                                 static_cast<quint32>(std::min(255, qGreen(c) * t.g >> 8)) << 8 |
+                                                 static_cast<quint32>(std::min(255, qBlue(c) * t.b >> 8));
+                }
+                if (!shade)
                     continue;
-                m_depth[at] = k;
-                m_colour[at] = qRgb(std::min(255, qRed(texel) * t.r >> 8), std::min(255, qGreen(texel) * t.g >> 8),
-                                    std::min(255, qBlue(texel) * t.b >> 8));
-                m_glow[at] = t.glow ? 1 : 0;
+                depths[x] = k;
+                colours[x] = shade;
             }
         }
     }
@@ -349,7 +384,7 @@ QImage FigureRenderer::render(const QSize& size, qreal dpr, const Camera& camera
         return {};
 
     // supersampled twice each way, also on sharp screens: pixel edges are what this character is made of
-    constexpr int ss = 2;
+    constexpr int ss = kSamples;
     // ---- geometry
     QMatrix4x4 view = viewMatrix(camera);
     if (pose.run > 0) {  // leaning into it, with a bounce per step
@@ -358,8 +393,8 @@ QImage FigureRenderer::render(const QSize& size, qreal dpr, const Camera& camera
     }
     const float toPixels = static_cast<float>(dpr) * ss;
     const float cx = static_cast<float>(camera.centre.x()) * toPixels, cy = static_cast<float>(camera.centre.y()) * toPixels;
-    std::vector<Triangle> triangles;
-    triangles.reserve(4096);
+    auto& triangles = m_triangles;
+    triangles.clear();
     auto add = [&](const Face& face, const QMatrix4x4& m) {
         QVector3D c[4];
         for (int i = 0; i < 4; i++)
@@ -381,7 +416,8 @@ QImage FigureRenderer::render(const QSize& size, qreal dpr, const Camera& camera
             drawn += v[i].x * v[(i + 1) % 4].y - v[(i + 1) % 4].x * v[i].y;
         drawn = std::max(1.0f, std::abs(drawn) / 2);
         const float ratio = static_cast<float>(full.width() * full.height()) / drawn;
-        const int level = qBound(0, static_cast<int>(std::floor(0.5f * std::log2(std::max(1.0f, ratio)) + 0.25f)), static_cast<int>(face.mips.size()) - 1);
+        const int level = qBound(0, static_cast<int>(std::floor(0.5f * std::log2(std::max(1.0f, ratio)) + 0.25f)),
+                                 static_cast<int>(face.mips.size()) - 1);
         const QImage& texture = face.mips.at(level);
         const float tw = static_cast<float>(texture.width()), th = static_cast<float>(texture.height());
         const float us[4] = { 0, tw, tw, 0 }, vs[4] = { 0, 0, th, th };
@@ -407,8 +443,8 @@ QImage FigureRenderer::render(const QSize& size, qreal dpr, const Camera& camera
             b *= 1 + 0.50f * pose.highlight;
         }
         const int ir = static_cast<int>(r * 256), ig = static_cast<int>(g * 256), ib = static_cast<int>(b * 256);
-        triangles.push_back({ { v[0], v[1], v[2] }, &texture, ir, ig, ib, face.glow });
-        triangles.push_back({ { v[0], v[2], v[3] }, &texture, ir, ig, ib, face.glow });
+        triangles.push_back({ { v[0], v[1], v[2] }, &texture, ir, ig, ib, face.glow, 0, 0, 0, 0, 0 });
+        triangles.push_back({ { v[0], v[2], v[3] }, &texture, ir, ig, ib, face.glow, 0, 0, 0, 0, 0 });
     };
     for (const auto& limb : std::as_const(m_limbs)) {
         const QMatrix4x4 m = view * limbPose(limb.limb, pose);
@@ -439,24 +475,29 @@ QImage FigureRenderer::render(const QSize& size, qreal dpr, const Camera& camera
     const int fromX = qBound(0, static_cast<int>(left / ss - spill), fullW), toX = qBound(0, static_cast<int>(right / ss + spill), fullW);
     const int fromY = qBound(0, static_cast<int>(top / ss - spill), fullH), toY = qBound(0, static_cast<int>(bottom / ss + spill), fullH);
     const int outW = toX - fromX, outH = toY - fromY;
-    if (triangles.empty() || outW < 2 || outH < 2)
+    if (triangles.empty() || outW < 8 || outH < 8)
         return {};
-    for (auto& t : triangles)
+    for (auto& t : triangles) {
         for (auto& v : t.v) {
             v.x -= static_cast<float>(fromX * ss);
             v.y -= static_cast<float>(fromY * ss);
         }
-    at = QPointF(fromX, fromY) / dpr;
-    QImage out(outW, outH, QImage::Format_ARGB32_Premultiplied);
-    out.setDevicePixelRatio(dpr);
-    m_w = outW * ss;
-    m_h = outH * ss;
-    const size_t total = static_cast<size_t>(m_w) * static_cast<size_t>(m_h);
-    if (m_colour.size() < total) {
-        m_colour.resize(total);
-        m_depth.resize(total);
-        m_glow.resize(total);
+        const auto& v = t.v;
+        t.left = std::min({ v[0].x, v[1].x, v[2].x });
+        t.right = std::max({ v[0].x, v[1].x, v[2].x });
+        t.top = std::min({ v[0].y, v[1].y, v[2].y });
+        t.bottom = std::max({ v[0].y, v[1].y, v[2].y });
+        t.nearest = std::max({ v[0].k, v[1].k, v[2].k });
     }
+    // what is in front goes first, so little of what it hides gets coloured in
+    std::stable_sort(triangles.begin(), triangles.end(), [](const Triangle& a, const Triangle& b) { return a.nearest > b.nearest; });
+    at = QPointF(fromX, fromY) / dpr;
+    // the same memory again, unless someone still holds on to the last picture
+    if (m_out.size() != QSize(outW, outH) || !m_out.isDetached())
+        m_out = QImage(outW, outH, QImage::Format_ARGB32_Premultiplied);
+    QImage& out = m_out;
+    out.setDevicePixelRatio(dpr);
+    const int wide = outW * ss;
 
     // ---- fill and resolve, a band of rows per task
     const float headTop = static_cast<float>(project(camera, { 0, 34, 0 }).y()) * static_cast<float>(dpr) - static_cast<float>(fromY);
@@ -464,51 +505,94 @@ QImage FigureRenderer::render(const QSize& size, qreal dpr, const Camera& camera
     const float scanY = pose.scan >= 0 ? headTop + (feet - headTop) * pose.scan : -1e6f;
     const int edge = std::max(1, qRound(1.4 * dpr * ss));
     const int gw = outW / 4 + 1, gh = outH / 4 + 1;
-    std::vector<float> glow(static_cast<size_t>(gw) * static_cast<size_t>(gh) * 3, 0.0f);
-    QList<int> bands;
-    constexpr int bandCount = 8;
-    for (int i = 0; i < bandCount; i++)
-        bands << i;
-    auto rowsOf = [outH](int band) { return std::pair{ outH * band / bandCount, outH * (band + 1) / bandCount }; };
-    QtConcurrent::blockingMap(bands, [&](int band) {
-        const auto [top, bottom] = rowsOf(band);
-        const auto from = static_cast<ptrdiff_t>(top) * ss * m_w, to = static_cast<ptrdiff_t>(bottom) * ss * m_w;
-        std::fill(m_colour.begin() + from, m_colour.begin() + to, 0u);
-        std::fill(m_depth.begin() + from, m_depth.begin() + to, 0.0f);
-        std::fill(m_glow.begin() + from, m_glow.begin() + to, quint8(0));
-        raster(triangles, top * ss, bottom * ss);
-    });
+    const size_t cells = static_cast<size_t>(gw) * static_cast<size_t>(gh) * 3;
+    if (anyGlow) {
+        m_near.assign(cells, 0.0f);
+        m_lit.assign(static_cast<size_t>(outW) * static_cast<size_t>(outH), 0);
+    }
+    std::vector<Band> bands;
+    constexpr int bandRows = 12;  // whole rows of the glow, which is a quarter of the size, and few enough to stay in a core's cache
+    for (int y = 0; y < outH; y += bandRows) {
+        Band band;
+        band.top = y;
+        band.bottom = std::min(outH, y + bandRows);
+        float l = static_cast<float>(wide), r = 0;
+        for (const auto& t : triangles)
+            if (t.bottom >= static_cast<float>(band.top * ss) && t.top <= static_cast<float>(band.bottom * ss)) {
+                l = std::min(l, t.left);
+                r = std::max(r, t.right);
+            }
+        band.left = qBound(0, static_cast<int>(l) - 1, wide) / ss * ss;
+        band.right = std::max(band.left, std::min(wide, (static_cast<int>(r) + 1 + ss) / ss * ss));
+        bands.push_back(band);
+    }
     const int outStride = static_cast<int>(out.bytesPerLine() / 4);
     const auto outBits = reinterpret_cast<QRgb*>(out.bits());  // detached once, before the threads
-    QtConcurrent::blockingMap(bands, [&](int band) {
-        const auto [top, bottom] = rowsOf(band);
-        for (int y = top; y < bottom; y++) {
+    QtConcurrent::blockingMap(m_pool, bands, [&](const Band& band) {
+        const auto pitch = static_cast<ptrdiff_t>(band.right - band.left);
+        thread_local std::vector<quint32> colour;
+        thread_local std::vector<float> depth;
+        colour.assign(static_cast<size_t>(pitch) * static_cast<size_t>((band.bottom - band.top) * ss), 0u);
+        depth.assign(colour.size(), 0.0f);
+        raster(band, colour.data(), depth.data());
+        const int columns = band.right - band.left;
+        for (int y = band.top; y < band.bottom; y++) {
             QRgb* line = outBits + static_cast<ptrdiff_t>(y) * outStride;
+            std::fill(line, line + band.left / ss, 0u);
+            std::fill(line + band.right / ss, line + outW, 0u);
             // darker towards the feet, as if lit from above
             const float down = qBound(0.0f, (static_cast<float>(y) - headTop) / std::max(1.0f, feet - headTop), 1.0f);
             const int fade = static_cast<int>(256 * (1.0f - 0.26f * down));
             const float scanDistance = std::abs(static_cast<float>(y) - scanY) / static_cast<float>(dpr);
-            const int scan = scanDistance < 26 ? static_cast<int>(150 * std::pow(1 - scanDistance / 26, 3.0f)) + (scanDistance < 1.2f ? 90 : 0) : 0;
-            for (int x = 0; x < outW; x++) {
+            const int scan =
+                scanDistance < 26 ? static_cast<int>(150 * std::pow(1 - scanDistance / 26, 3.0f)) + (scanDistance < 1.2f ? 90 : 0) : 0;
+            const quint32* rows[ss];
+            for (int sy = 0; sy < ss; sy++)
+                rows[sy] = colour.data() + static_cast<ptrdiff_t>((y - band.top) * ss + sy) * pitch;
+            line += band.left / ss;
+            quint32 known = 0;
+            QRgb shade = 0;
+            for (int x = 0; x < columns / ss; x++) {
+                // nothing, or well inside one texel: most of the picture
+                const int from = x * ss;
+                const quint32 one = rows[0][from];
+                if (one == rows[0][from + 1] && one == rows[1][from] && one == rows[1][from + 1]) {
+                    if (!one) {
+                        line[x] = 0;
+                        continue;
+                    }
+                    const bool inside = qAlpha(one) == 254 ||
+                                        (from >= edge && from + 1 + edge < columns && rows[0][from - edge] && rows[0][from + 1 - edge] &&
+                                         rows[0][from + edge] && rows[0][from + 1 + edge] && rows[1][from - edge] &&
+                                         rows[1][from + 1 - edge] && rows[1][from + edge] && rows[1][from + 1 + edge]);
+                    if (inside) {
+                        if (one != known) {
+                            known = one;
+                            const int f = qAlpha(one) == 255 ? fade : 256;
+                            shade = qRgba(std::min(255, (qRed(one) * f >> 8) + scan / 3), std::min(255, (qGreen(one) * f >> 8) + scan),
+                                          std::min(255, (qBlue(one) * f >> 8) + scan), 255);
+                        }
+                        line[x] = shade;
+                        continue;
+                    }
+                }
                 int r = 0, g = 0, b = 0, a = 0;
-                for (int sy = 0; sy < ss; sy++) {
-                    const size_t row = static_cast<size_t>(y * ss + sy) * static_cast<size_t>(m_w);
-                    for (int sx = 0; sx < ss; sx++) {
-                        const int px = x * ss + sx;
-                        const quint32 c = m_colour[row + static_cast<size_t>(px)];
+                for (const quint32* row : rows) {
+                    for (int px = x * ss; px < (x + 1) * ss; px++) {
+                        const quint32 c = row[px];
                         if (!c)
                             continue;
                         int cr = qRed(c), cg = qGreen(c), cb = qBlue(c);
-                        if (!m_glow[row + static_cast<size_t>(px)]) {
+                        if (qAlpha(c) == 255) {
                             cr = cr * fade >> 8;
                             cg = cg * fade >> 8;
                             cb = cb * fade >> 8;
                             // light catching the outline: red on the right, a cool edge on the left
-                            if (px + edge >= m_w || !m_colour[row + static_cast<size_t>(px + edge)]) {
+                            if (px + edge >= columns || !row[px + edge]) {
                                 cr = std::min(255, cr + 120);
                                 cg = std::min(255, cg + 26);
                                 cb = std::min(255, cb + 22);
-                            } else if (px < edge || !m_colour[row + static_cast<size_t>(px - edge)]) {
+                            } else if (px - edge < 0 || !row[px - edge]) {
                                 cr = std::min(255, cr + 34);
                                 cg = std::min(255, cg + 44);
                                 cb = std::min(255, cb + 52);
@@ -520,59 +604,82 @@ QImage FigureRenderer::render(const QSize& size, qreal dpr, const Camera& camera
                         a += 255;
                     }
                 }
+                if (!a) {
+                    line[x] = 0;
+                    continue;
+                }
                 constexpr int n = ss * ss;
                 a /= n;
                 line[x] = qRgba(std::min(a, r / n), std::min(a, g / n), std::min(a, b / n), a);
             }
         }
+        if (!anyGlow)
+            return;
+        // what glows, at a quarter of the size
+        for (int y = band.top * ss; y < band.bottom * ss; y += 2) {
+            const quint32* row = colour.data() + static_cast<ptrdiff_t>(y - band.top * ss) * pitch;
+            quint8* lit = m_lit.data() + static_cast<ptrdiff_t>(y / ss) * outW + band.left / ss;
+            float* cellsOf = m_near.data() + static_cast<ptrdiff_t>(y / (4 * ss)) * gw * 3;
+            for (int x = 0; x < columns; x += 2) {
+                const quint32 c = row[x];
+                if (qAlpha(c) != 254)
+                    continue;
+                lit[x / ss] = 1;
+                float* cell = cellsOf + static_cast<ptrdiff_t>((band.left + x) / (4 * ss)) * 3;
+                constexpr float share = 1.0f / 16.0f;
+                cell[0] += static_cast<float>(qRed(c)) * share;
+                cell[1] += static_cast<float>(qGreen(c)) * share;
+                cell[2] += static_cast<float>(qBlue(c)) * share;
+            }
+        }
     });
 
-    // ---- glow around neon parts, blurred at a quarter of the size
+    // ---- the glow around neon parts
     if (anyGlow) {
-        for (int y = 0; y < outH * ss; y += 2)
-            for (int x = 0; x < m_w; x += 2) {
-                const size_t at = static_cast<size_t>(y) * static_cast<size_t>(m_w) + static_cast<size_t>(x);
-                if (!m_glow[at])
-                    continue;
-                const quint32 c = m_colour[at];
-                const size_t cell = (static_cast<size_t>(y / (4 * ss)) * static_cast<size_t>(gw) + static_cast<size_t>(x / (4 * ss))) * 3;
-                constexpr float share = 1.0f / 16.0f;
-                glow[cell] += static_cast<float>(qRed(c)) * share;
-                glow[cell + 1] += static_cast<float>(qGreen(c)) * share;
-                glow[cell + 2] += static_cast<float>(qBlue(c)) * share;
-            }
         const float unit = camera.scale * static_cast<float>(dpr) / 4;  // glow pixels per model unit
-        auto wide = glow;
-        blur(glow, gw, gh, 3, std::max(1, qRound(unit * 0.25f)));
-        blur(wide, gw, gh, 3, std::max(2, qRound(unit * 1.1f)));
-        for (size_t i = 0; i < glow.size(); i++)
-            glow[i] = glow[i] * 0.55f + wide[i] * 0.85f;
-        QtConcurrent::blockingMap(bands, [&](int band) {
-            const auto [top, bottom] = rowsOf(band);
-            for (int y = top; y < bottom; y++) {
+        auto& glow = m_near;
+        m_wide = m_near;
+        QList<int> channels{ 0, 1, 2, 3, 4, 5 };
+        QtConcurrent::blockingMap(m_pool, channels, [&](int i) {
+            if (i < 3)
+                blur(m_near, gw, gh, i, std::max(1, qRound(unit * 0.25f)));
+            else
+                blur(m_wide, gw, gh, i - 3, std::max(2, qRound(unit * 1.1f)));
+        });
+        for (size_t i = 0; i < cells; i++)
+            glow[i] = glow[i] * 0.55f + m_wide[i] * 0.85f;
+        m_brightest.resize(cells / 3);
+        for (size_t i = 0; i < cells / 3; i++)
+            m_brightest[i] = std::max({ glow[i * 3], glow[i * 3 + 1], glow[i * 3 + 2] });
+        QtConcurrent::blockingMap(m_pool, bands, [&](const Band& band) {
+            for (int y = band.top; y < band.bottom; y++) {
                 QRgb* line = outBits + static_cast<ptrdiff_t>(y) * outStride;
                 const float fy = qBound(0.0f, (static_cast<float>(y) - 1.5f) / 4, static_cast<float>(gh - 2));
                 const int iy = static_cast<int>(fy);
                 const float ty = fy - static_cast<float>(iy);
+                const float* upper = glow.data() + static_cast<ptrdiff_t>(iy) * gw * 3;
+                const float* lower = upper + static_cast<ptrdiff_t>(gw) * 3;
+                const quint8* lit = m_lit.data() + static_cast<ptrdiff_t>(y) * outW;
+                const float* bright = m_brightest.data() + static_cast<ptrdiff_t>(iy) * gw;
                 for (int x = 0; x < outW; x++) {
                     const float fx = qBound(0.0f, (static_cast<float>(x) - 1.5f) / 4, static_cast<float>(gw - 2));
                     const int ix = static_cast<int>(fx);
+                    if (std::max({ bright[ix], bright[ix + 1], bright[ix + gw], bright[ix + gw + 1] }) < 2)
+                        continue;  // too far from anything that glows
                     const float tx = fx - static_cast<float>(ix);
-                    const size_t c00 = (static_cast<size_t>(iy) * static_cast<size_t>(gw) + static_cast<size_t>(ix)) * 3;
-                    const size_t c10 = c00 + static_cast<size_t>(gw) * 3;
+                    const float *u0 = upper + static_cast<ptrdiff_t>(ix) * 3, *l0 = lower + static_cast<ptrdiff_t>(ix) * 3;
                     int rgb[3];
                     int most = 0;
-                    for (size_t c = 0; c < 3; c++) {
-                        const float upper = glow[c00 + c] * (1 - tx) + glow[c00 + 3 + c] * tx;
-                        const float lower = glow[c10 + c] * (1 - tx) + glow[c10 + 3 + c] * tx;
-                        rgb[c] = static_cast<int>(upper * (1 - ty) + lower * ty);
+                    for (int c = 0; c < 3; c++) {
+                        const float above = u0[c] * (1 - tx) + u0[c + 3] * tx;
+                        const float below = l0[c] * (1 - tx) + l0[c + 3] * tx;
+                        rgb[c] = static_cast<int>(above * (1 - ty) + below * ty);
                         most = std::max(most, rgb[c]);
                     }
                     if (most < 2)
                         continue;
                     // the lit part keeps its own colour; the glow falls on what's around it
-                    const size_t at = static_cast<size_t>(y * ss) * static_cast<size_t>(m_w) + static_cast<size_t>(x * ss);
-                    if (m_glow[at])
+                    if (lit[x])
                         for (int& v : rgb)
                             v /= 5;
                     const QRgb p = line[x];

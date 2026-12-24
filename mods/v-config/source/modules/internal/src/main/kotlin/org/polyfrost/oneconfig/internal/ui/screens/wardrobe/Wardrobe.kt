@@ -57,6 +57,12 @@ import org.polyfrost.oneconfig.internal.ui.sound.UiSounds
 object WardrobeHost {
     internal var view: WardrobeView? = null
 
+    /** True while the wardrobe fills the window and nothing behind it shows through. */
+    @JvmStatic
+    @Volatile
+    var covers = false
+        internal set
+
     /** One step out of whatever is open in the wardrobe; false when there is no wardrobe or nothing open in it. */
     fun stepBack(): Boolean = view?.stepBack() == true
 }
@@ -71,10 +77,10 @@ internal fun openWardrobe(shell: ShellController): WardrobePage? {
     return ConfigRegistry.findTree(route.id)?.getMetadata<Any>(WardrobePage.METADATA) as? WardrobePage
 }
 
-/** [page] over the whole window. */
+/** [page] over the whole window. [solid] is false while it fades; each time it is [opened] that takes [enterMillis]. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun Wardrobe(page: WardrobePage, visible: Boolean, modifier: Modifier = Modifier) {
+internal fun Wardrobe(page: WardrobePage, visible: Boolean, solid: Boolean, opened: Int, enterMillis: Int, modifier: Modifier = Modifier) {
     val shell = LocalShell.current
     val family = remember(page) {
         val fonts = listOf(500, 600, 700).mapNotNull { weight -> page.font(weight)?.let { Font("wardrobe-$weight", it, FontWeight(weight)) } }
@@ -97,11 +103,26 @@ internal fun Wardrobe(page: WardrobePage, visible: Boolean, modifier: Modifier =
     SideEffect {
         view.animated = !ReducedMotion.enabled
         view.onSound = { UiSounds.play(UiSoundEvent.CLICK) }
-        view.onLeave = { if (shell.navigation.canGoBack()) shell.navigation.back() else shell.navigation.navigate(ModsGraph) }
+        view.onLeave = {
+            WardrobeHost.covers = false // before the page goes, so the world is back behind the next one
+            if (shell.navigation.canGoBack()) shell.navigation.back() else shell.navigation.navigate(ModsGraph)
+        }
     }
     DisposableEffect(view) {
         WardrobeHost.view = view
-        onDispose { if (WardrobeHost.view === view) WardrobeHost.view = null }
+        onDispose {
+            if (WardrobeHost.view === view) {
+                WardrobeHost.view = null
+                WardrobeHost.covers = false
+            }
+        }
+    }
+    LaunchedEffect(view, solid, opened) {
+        WardrobeHost.covers = false
+        if (!solid) return@LaunchedEffect
+        delay(enterMillis + 100L)
+        repeat(2) { withFrameNanos { } } // drawn for certain by now
+        WardrobeHost.covers = true
     }
     LaunchedEffect(view, visible) { if (visible) runCatching { focus.requestFocus() } }
     LaunchedEffect(view) {

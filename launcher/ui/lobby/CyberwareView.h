@@ -19,15 +19,16 @@
 #pragma once
 
 #include <QElapsedTimer>
+#include <QFutureWatcher>
 #include <QHash>
 #include <QImage>
 #include <QPixmap>
 #include <QTimer>
 #include <QWidget>
 #include <array>
-#include <deque>
+#include <functional>
 
-#include "ui/lobby/FigureRenderer.h"
+#include "ui/lobby/CyberwareScene.h"
 
 /**
  * The cyberware screen. At home the character stands on a lit platform with six places around it, each wired to
@@ -68,9 +69,11 @@ class CyberwareView : public QWidget {
         QString title;
         QString text;
         Level level = Off;
+        bool operator==(const Status& o) const = default;
     };
 
     explicit CyberwareView(QWidget* parent = nullptr);
+    ~CyberwareView() override;
 
     void setPlace(Place place, const PlaceInfo& info);
     void setWorn(Place place, const QString& id);
@@ -114,9 +117,9 @@ class CyberwareView : public QWidget {
    private:
     enum class Act {
         None,
-        Open,     // index: place
+        Open,  // index: place
         Home,
-        Equip,    // id: item, empty for nothing
+        Equip,  // id: item, empty for nothing
         DrawCape,
         EditCape,
         DeleteCape,
@@ -151,7 +154,7 @@ class CyberwareView : public QWidget {
         float yaw, pitch, scale, cx, cy, tx, ty, tz;
     };
     struct Geometry {
-        qreal u = 1;  // one design unit in pixels
+        qreal u = 1;               // one design unit in pixels
         QRectF home[PlaceCount];   // tiles around the figure
         QRectF block[PlaceCount];  // tile with its text
         QRectF tabs[PlaceCount];
@@ -190,27 +193,33 @@ class CyberwareView : public QWidget {
     int cellCount() const;
     qreal maxScroll() const;
     void updateOutfit();
-    void renderTrailCards();
+    void orderTrailCards();
+    CyberwareScene::Frame frame() const;
+    void orderFrame();
+    void frameReady();
     QPixmap scaled(const QPixmap& icon, qreal size) const;
     QRectF figureArea() const;
 
     // drawing
     QFont face(qreal units, int weight, qreal spacing = 0) const;
-    void write(QPainter& p, const QRectF& rect, int flags, const QString& text, const QFont& font, const QColor& colour, bool elide = true) const;
-    void paintBackdrop(QPainter& p);
-    void paintStage(QPainter& p, bool front);
-    void paintFigure(QPainter& p);
+    void write(QPainter& p, const QRectF& rect, int flags, const QString& text, const QFont& font, const QColor& colour, bool elide = true)
+        const;
+    /** Draws something still: once into a picture of its own, and from then on just that. The key has to tell apart every look it can have.
+     */
+    void kept(QPainter& p, const QString& key, const QRectF& area, const std::function<void(QPainter&)>& draw) const;
     void paintHome(QPainter& p, qreal amount);
     void paintPlace(QPainter& p, int place, qreal hover) const;
-    void paintWire(QPainter& p, int place, qreal amount);
-    void paintBracket(QPainter& p, int place, qreal amount);
     void paintPanel(QPainter& p, qreal amount);
     void paintItems(QPainter& p, qreal amount);
-    void paintDetails(QPainter& p);
+    void paintDetails(QPainter& p, const Item* item, bool worn, bool pointed) const;
     void paintTrailPanel(QPainter& p);
     void paintFooter(QPainter& p, qreal amount);
     void paintTip(QPainter& p);
     void paintTile(QPainter& p, const QRectF& rect, const QPixmap& icon, qreal hover, bool worn, bool empty, bool focus) const;
+    void drawButton(QPainter& p, const QRectF& rect, const QString& text, qreal hover, bool solid, bool enabled, bool focus) const;
+    void drawSwitch(QPainter& p, const QRectF& rect, const QString& text, bool on, qreal hover, bool enabled, bool focus) const;
+    void paintCell(QPainter& p, const QRectF& rect, const Item* item, bool draw, bool worn, qreal hover, bool focus) const;
+    void paintTab(QPainter& p, int place, qreal hover) const;
     void paintButton(QPainter& p, const QRectF& rect, const QString& text, qreal hover, bool solid, bool enabled, bool focus) const;
     void paintSwitch(QPainter& p, const QRectF& rect, const QString& text, bool on, qreal hover, bool enabled, bool focus) const;
     qreal heat(const QString& key) const { return m_heat.value(key, 0.0f); }
@@ -223,11 +232,11 @@ class CyberwareView : public QWidget {
     bool m_animated = true;
     int m_fontScale = 100;
 
-    int m_place = -1;      // open place, -1 at home
+    int m_place = -1;        // open place, -1 at home
     int m_lastPlace = Head;  // what the panel shows while it slides out
-    float m_open = 0;      // 0 home .. 1 panel
-    float m_swap = 1;      // 0..1 since the panel's contents changed
-    float m_boot = 0;      // seconds since the screen came up
+    float m_open = 0;        // 0 home .. 1 panel
+    float m_swap = 1;        // 0..1 since the panel's contents changed
+    float m_boot = 0;        // seconds since the screen came up
     qreal m_scroll = 0, m_scrollTo = 0;
 
     Geometry m_geo;
@@ -242,7 +251,7 @@ class CyberwareView : public QWidget {
     QHash<QString, float> m_heat;
     mutable QHash<QString, QPixmap> m_scaled;
 
-    FigureRenderer m_figure;
+    FigureRenderer::Outfit m_outfit;
     QImage m_skin;
     bool m_slim = false;
     Spring m_yaw, m_pitch, m_scale, m_cx, m_cy, m_tx, m_ty, m_tz, m_headYaw, m_headPitch;
@@ -250,22 +259,21 @@ class CyberwareView : public QWidget {
     float m_deploy = 0;
     float m_run = 0;
     float m_phase = 0;
-    float m_scan = 2;    // 0..1 while the light sweeps over the figure
+    float m_scan = 2;  // 0..1 while the light sweeps over the figure
     float m_flash = 0;
-    QImage m_figureImage;
-    QPointF m_figureAt;
-    struct Ghost {
-        float time;
-        QImage image;
-        QPointF at;
-    };
-    std::deque<Ghost> m_ghosts;
+
+    // the scene is drawn on other threads: one frame at a time, the next one while this one is on screen
+    CyberwareScene m_scene;
+    QFutureWatcher<QImage> m_frames;
+    QImage m_picture;
+    bool m_late = false;  // it was time for a frame while one was still being drawn
+    int m_trailId = 0;
+    QElapsedTimer m_ordered;
+    float m_cost = 10;  // how long a frame takes, in ms
+    QFutureWatcher<CyberwareScene::Cards> m_cards;
     QPixmap m_classicCard, m_surgeCard, m_trailIcon;
     QString m_cardKey;
-
-    // drawn once and kept until something changes
-    QPixmap m_backdrop, m_light, m_dial;
-    std::array<QPixmap, PlaceCount> m_blocks;
+    mutable QHash<QString, QPixmap> m_kept;
     QElapsedTimer m_clock;
     QTimer m_timer;
     float m_time = 0;
