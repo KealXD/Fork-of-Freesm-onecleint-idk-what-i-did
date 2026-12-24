@@ -196,6 +196,24 @@ bool ModPlan::fits(const QList<Supplier>& suppliers, const QJsonValue& range)
     return false;
 }
 
+bool ModPlan::comesWithFixed(const QString& id) const
+{
+    for (const auto& mod : m_fixed)
+        if (id == mod.id || mod.depends.contains(id) || (VConfig::isOneConfig(mod.id) && VConfig::isOneConfig(id)))
+            return true;
+    return false;
+}
+
+QString ModPlan::libraryWithoutVersions(const Entry& e) const
+{
+    for (const auto& required : requiredProjects(e.versions[e.current])) {
+        const auto it = m_entries.constFind(required);
+        if (it != m_entries.constEnd() && it->installed < 0 && it->broken.isEmpty() && it->versions.isEmpty())
+            return required;
+    }
+    return {};
+}
+
 /** What everything else that's going to be there asks of a library */
 QList<ModPlan::Need> ModPlan::needsOn(const Entry& library) const
 {
@@ -365,7 +383,16 @@ bool ModPlan::settle(Step& step)
             if (kPlatform.contains(dep.key()))
                 continue;
             const auto from = suppliers(dep.key());
-            if (from.isEmpty() || fits(from, dep.value()))
+            if (from.isEmpty()) {
+                // The jar insists on something nobody brings. When a library on Modrinth has nothing for this Minecraft
+                // version that's the one, and Fabric wouldn't start the game without it.
+                auto& e = m_entries[project];
+                if (comesWithFixed(dep.key()) || libraryWithoutVersions(e).isEmpty())
+                    continue;
+                reject(e, QObject::tr("it needs %1, and there is none for this Minecraft version").arg(dep.key()));
+                return true;
+            }
+            if (fits(from, dep.value()))
                 continue;
 
             // a version of the library that suits everyone

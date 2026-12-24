@@ -114,6 +114,10 @@ class ModPlan {
     bool superseded(int installed) const;
     QList<Supplier> suppliers(const QString& id, bool installedOnly = false) const;
     static bool fits(const QList<Supplier>& suppliers, const QJsonValue& range);
+    /** Will it be there without us, with V Config? */
+    bool comesWithFixed(const QString& id) const;
+    /** A library Modrinth lists for the picked version that has nothing for this Minecraft version, or "" */
+    QString libraryWithoutVersions(const Entry& e) const;
     QList<Need> needsOn(const Entry& library) const;
     bool versionFits(const Entry& e, int index, const Need& need) const;
     int newestFor(const Entry& e, const QList<Need>& needs) const;

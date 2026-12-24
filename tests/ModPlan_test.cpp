@@ -308,6 +308,34 @@ class ModPlanTest : public QObject {
         QCOMPARE(plan.leftOut().size(), 1);
     }
 
+    /** CrashPatch 2.3.3 on 26.4: its jar needs notenoughcrashes, which has nothing for that version. The game wouldn't start. */
+    void neededLibraryWithoutVersions()
+    {
+        const Release newest{ "2", "release", { { "crashes", ">=4.5.1" }, { "oneconfigv1", "*" } }, { "lib" } };
+        Modrinth m{ { { "a", { newest } }, { "b", { { "1", "release" } } } } };
+        ModPlan plan;
+        plan.addFixed({ "oneconfig", "V Config", "1.12.1", {} });
+        m.want(plan, "a");
+        m.want(plan, "b");
+        QCOMPARE(m.run(plan), QStringList({ "b 1" }));
+        QCOMPARE(plan.leftOut().size(), 1);
+        QVERIFY2(plan.leftOut().first().contains("needs crashes"), qPrintable(plan.leftOut().first()));
+
+        // an older version that doesn't need it is used, and what comes with V Config isn't missing
+        Modrinth older{ { { "a", { newest, { "1", "release", { { "oneconfigv1", "*" } }, { "lib" } } } } } };
+        ModPlan second;
+        second.addFixed({ "oneconfig", "V Config", "1.12.1", {} });
+        older.want(second, "a");
+        QCOMPARE(older.run(second), QStringList({ "a 1" }));
+
+        // somebody else can bring it too
+        ModPlan third;
+        third.setInstalled({ installed("crashes", { "4.6", "release" }, false) });
+        third.addFixed({ "oneconfig", "V Config", "1.12.1", {} });
+        m.want(third, "a");
+        QCOMPARE(m.run(third), QStringList({ "a 2" }));
+    }
+
     /** V Config stands in for OneConfig: mods have to work with it, and libraries have to be new enough for it */
     void withVConfig()
     {

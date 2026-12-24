@@ -305,6 +305,11 @@ QString rangeText(const QJsonValue& ranges)
     return parts.join(QObject::tr(" or "));
 }
 
+bool isOneConfig(const QString& modId)
+{
+    return kOneConfigIds.contains(modId);
+}
+
 QString bundledVersion()
 {
     return manifest().value("version").toString();

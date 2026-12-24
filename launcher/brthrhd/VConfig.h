@@ -52,6 +52,9 @@ bool satisfies(const QString& version, const QJsonValue& ranges);
 /** ">=1.13.0", or "<1.0 or >=1.13.0" for a list */
 QString rangeText(const QJsonValue& ranges);
 
+/** Is this one of the mod ids V Config goes by? */
+bool isOneConfig(const QString& modId);
+
 /** The version of the bundled V Config, which is the version of OneConfig it stands in for. */
 QString bundledVersion();
 
