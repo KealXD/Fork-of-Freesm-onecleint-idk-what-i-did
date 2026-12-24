@@ -362,11 +362,11 @@ void FigureRenderer::raster(const Band& band, quint32* colour, float* depth) con
                 const int texel = qBound(0, static_cast<int>(v * w), th - 1) * stride + qBound(0, static_cast<int>(u * w), tw - 1);
                 if (texel != known) {
                     known = texel;
-                    const QRgb c = bits[texel];
-                    shade = qAlpha(c) < 90 ? 0
-                                           : mark | static_cast<quint32>(std::min(255, qRed(c) * t.r >> 8)) << 16 |
-                                                 static_cast<quint32>(std::min(255, qGreen(c) * t.g >> 8)) << 8 |
-                                                 static_cast<quint32>(std::min(255, qBlue(c) * t.b >> 8));
+                    const QRgb texelColour = bits[texel];
+                    shade = qAlpha(texelColour) < 90 ? 0
+                                                     : mark | static_cast<quint32>(std::min(255, qRed(texelColour) * t.r >> 8)) << 16 |
+                                                           static_cast<quint32>(std::min(255, qGreen(texelColour) * t.g >> 8)) << 8 |
+                                                           static_cast<quint32>(std::min(255, qBlue(texelColour) * t.b >> 8));
                 }
                 if (!shade)
                     continue;

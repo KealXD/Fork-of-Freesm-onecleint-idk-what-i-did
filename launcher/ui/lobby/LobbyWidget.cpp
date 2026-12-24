@@ -1078,18 +1078,18 @@ void LobbyWidget::onFriendMessage(const FriendMessage& message, const PartyPerso
         SystemNotify::show(from.name, message.text.left(200), openChat);
 }
 
-void LobbyWidget::onPartyNotice(const QString& text, const QString& kind, const QJsonObject& data)
+void LobbyWidget::onPartyNotice(const QString& text, const QString& kind, const QJsonObject& details)
 {
     if (kind == "party_join" || kind == "party_leave" || kind == "party_leader")
         m_partyPanel->addSystemMessage(text);
     if (!APPLICATION->settings()->get("PartyShowToasts").toBool())
         return;
-    const auto from = PartyPerson::fromJson(data.value("from"));
+    const auto from = PartyPerson::fromJson(details.value("from"));
     QPixmap icon = from.isValid() ? PlayerSkins::instance()->face(from.name, from.provider, from.skinUrl, 28) : QPixmap();
     QList<LobbyToasts::Action> actions;
     QString key;
     if (kind == "party_invite") {
-        const auto inviteId = data.value("inviteId").toString();
+        const auto inviteId = details.value("inviteId").toString();
         key = "invite:" + inviteId;
         actions.append({ tr("Join"), [this, inviteId] { m_partyPanel->acceptInvite(inviteId); } });
         actions.append({ tr("Decline"), [this, inviteId] { m_party->declineInvite(inviteId); } });
@@ -1101,7 +1101,7 @@ void LobbyWidget::onPartyNotice(const QString& text, const QString& kind, const 
     } else if (kind == "party_created") {
         actions.append({ tr("Invite players"), [this] { m_partyPanel->showInviteDialog(); } });
     }
-    const auto body = data.value("body").toString();
+    const auto body = details.value("body").toString();
     const auto shown = body.isEmpty() ? text.toHtmlEscaped() : QString("<b>%1</b><br>%2").arg(text.toHtmlEscaped(), body.toHtmlEscaped());
     m_toasts->showToast(shown, actions, icon, key);
 }

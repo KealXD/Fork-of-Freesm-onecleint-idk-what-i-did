@@ -24,6 +24,7 @@
 
 #include "party/PartyTypes.h"
 
+class QImage;
 class QLabel;
 class QWidget;
 class QPushButton;
@@ -53,5 +54,8 @@ QFrame* card(QWidget* parent);
 QLabel* label(const QString& text, const char* role, QWidget* parent);
 QPushButton* button(const QString& text, QWidget* parent, const char* property = nullptr);
 void repolish(QWidget* widget);
+
+/** Left and right swapped; QImage::flipped() needs Qt 6.9, and Qt 6.8 is enough to build the launcher. */
+QImage flipped(const QImage& image);
 
 }  // namespace LobbyUtils
