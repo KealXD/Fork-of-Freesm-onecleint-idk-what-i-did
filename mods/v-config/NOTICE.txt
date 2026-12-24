@@ -5,6 +5,8 @@ V Config is a modified version of OneConfig, the config library made by
 Polyfrost (https://polyfrost.org/oneconfig, https://github.com/Polyfrost/OneConfig).
 Copyright (C) 2021-2026 Polyfrost.
 
+It is based on OneConfig 1.12.1 (commit d006872) and has the same version number.
+
 It was modified by the BRTHRHD Client project in December 2026. The changes:
   * the name and logo players see are "V Config" instead of OneConfig's
   * the mod metadata, Modrinth user agent and in-game report text point to BRTHRHD Client

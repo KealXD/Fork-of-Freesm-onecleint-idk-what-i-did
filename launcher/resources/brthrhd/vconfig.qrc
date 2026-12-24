@@ -30,15 +30,15 @@
         <file alias="libs/common-io-3.15.3-c70f455222.jar">../../../mods/v-config/dist/libs/common-io-3.15.3-c70f455222.jar</file>
         <file alias="libs/common-lang-3.15.3-85d1c0fe2f.jar">../../../mods/v-config/dist/libs/common-lang-3.15.3-85d1c0fe2f.jar</file>
         <file alias="libs/commonmark-0.33.0-e7ee3b156a.jar">../../../mods/v-config/dist/libs/commonmark-0.33.0-e7ee3b156a.jar</file>
-        <file alias="libs/config-1.11.2-4e793dd76b.jar">../../../mods/v-config/dist/libs/config-1.11.2-4e793dd76b.jar</file>
-        <file alias="libs/config-impl-1.11.2-2ced6e6987.jar">../../../mods/v-config/dist/libs/config-impl-1.11.2-2ced6e6987.jar</file>
+        <file alias="libs/config-1.12.1-83e2d03c96.jar">../../../mods/v-config/dist/libs/config-1.12.1-83e2d03c96.jar</file>
+        <file alias="libs/config-impl-1.12.1-ec9341f175.jar">../../../mods/v-config/dist/libs/config-impl-1.12.1-ec9341f175.jar</file>
         <file alias="libs/core-3.9.0-5cb0cf1146.jar">../../../mods/v-config/dist/libs/core-3.9.0-5cb0cf1146.jar</file>
-        <file alias="libs/design-tokens-0.1.0-05c6c93f50.jar">../../../mods/v-config/dist/libs/design-tokens-0.1.0-05c6c93f50.jar</file>
-        <file alias="libs/design-ui-0.1.0-39fb27b0f1.jar">../../../mods/v-config/dist/libs/design-ui-0.1.0-39fb27b0f1.jar</file>
-        <file alias="libs/events-1.11.2-102ab6e23a.jar">../../../mods/v-config/dist/libs/events-1.11.2-102ab6e23a.jar</file>
+        <file alias="libs/design-tokens-0.1.1-86296789c8.jar">../../../mods/v-config/dist/libs/design-tokens-0.1.1-86296789c8.jar</file>
+        <file alias="libs/design-ui-0.1.1-63af6866b9.jar">../../../mods/v-config/dist/libs/design-ui-0.1.1-63af6866b9.jar</file>
+        <file alias="libs/events-1.12.1-02473ad597.jar">../../../mods/v-config/dist/libs/events-1.12.1-02473ad597.jar</file>
         <file alias="libs/examination-api-1.3.0-d06c1047d8.jar">../../../mods/v-config/dist/libs/examination-api-1.3.0-d06c1047d8.jar</file>
         <file alias="libs/examination-string-1.3.0-a3f80f7e81.jar">../../../mods/v-config/dist/libs/examination-string-1.3.0-a3f80f7e81.jar</file>
-        <file alias="libs/hud-1.11.2-bb1bb24451.jar">../../../mods/v-config/dist/libs/hud-1.11.2-bb1bb24451.jar</file>
+        <file alias="libs/hud-1.12.1-50663476a3.jar">../../../mods/v-config/dist/libs/hud-1.12.1-50663476a3.jar</file>
         <file alias="libs/hypixel-data-0.2.0-5183d379f3.jar">../../../mods/v-config/dist/libs/hypixel-data-0.2.0-5183d379f3.jar</file>
         <file alias="libs/hypixel-mod-api-1.0.1+build.1+mc1.21-270d789a65.jar">../../../mods/v-config/dist/libs/hypixel-mod-api-1.0.1+build.1+mc1.21-270d789a65.jar</file>
         <file alias="libs/hypixel-mod-api-1.0.2+build.1+mc26.1-2e1c1a9749.jar">../../../mods/v-config/dist/libs/hypixel-mod-api-1.0.2+build.1+mc26.1-2e1c1a9749.jar</file>
@@ -46,18 +46,18 @@
         <file alias="libs/imageio-core-3.15.3-ff5f5c1540.jar">../../../mods/v-config/dist/libs/imageio-core-3.15.3-ff5f5c1540.jar</file>
         <file alias="libs/imageio-metadata-3.15.3-a9083917d3.jar">../../../mods/v-config/dist/libs/imageio-metadata-3.15.3-a9083917d3.jar</file>
         <file alias="libs/imageio-webp-3.15.3-8e8429af85.jar">../../../mods/v-config/dist/libs/imageio-webp-3.15.3-8e8429af85.jar</file>
-        <file alias="libs/internal-1.11.2-5829c5896b.jar">../../../mods/v-config/dist/libs/internal-1.11.2-5829c5896b.jar</file>
+        <file alias="libs/internal-1.12.1-59b3e93cec.jar">../../../mods/v-config/dist/libs/internal-1.12.1-59b3e93cec.jar</file>
         <file alias="libs/java-objc-bridge-1.3.0-b7a41fa7d0.jar">../../../mods/v-config/dist/libs/java-objc-bridge-1.3.0-b7a41fa7d0.jar</file>
         <file alias="libs/json-3.9.0-78ef9f8679.jar">../../../mods/v-config/dist/libs/json-3.9.0-78ef9f8679.jar</file>
         <file alias="libs/mixinsquared-common-0.3.7-beta.1-6000731d25.jar">../../../mods/v-config/dist/libs/mixinsquared-common-0.3.7-beta.1-6000731d25.jar</file>
         <file alias="libs/mod-toggles-1.0.0-f540a7799c.jar">../../../mods/v-config/dist/libs/mod-toggles-1.0.0-f540a7799c.jar</file>
-        <file alias="libs/notifications-1.11.2-b73e7cb30c.jar">../../../mods/v-config/dist/libs/notifications-1.11.2-b73e7cb30c.jar</file>
+        <file alias="libs/notifications-1.12.1-077b7d338c.jar">../../../mods/v-config/dist/libs/notifications-1.12.1-077b7d338c.jar</file>
         <file alias="libs/option-1.1.0-8567baa88d.jar">../../../mods/v-config/dist/libs/option-1.1.0-8567baa88d.jar</file>
         <file alias="libs/snakeyaml-2.7-8fd2ee9ab3.jar">../../../mods/v-config/dist/libs/snakeyaml-2.7-8fd2ee9ab3.jar</file>
         <file alias="libs/toml-3.9.0-5e586b8165.jar">../../../mods/v-config/dist/libs/toml-3.9.0-5e586b8165.jar</file>
-        <file alias="libs/ui-1.11.2-76c9547ff4.jar">../../../mods/v-config/dist/libs/ui-1.11.2-76c9547ff4.jar</file>
-        <file alias="libs/ui-compat-1.11.2-222589962f.jar">../../../mods/v-config/dist/libs/ui-compat-1.11.2-222589962f.jar</file>
-        <file alias="libs/utils-1.11.2-0fb26a4cd7.jar">../../../mods/v-config/dist/libs/utils-1.11.2-0fb26a4cd7.jar</file>
+        <file alias="libs/ui-1.12.1-6a677cfa51.jar">../../../mods/v-config/dist/libs/ui-1.12.1-6a677cfa51.jar</file>
+        <file alias="libs/ui-compat-1.12.1-c365909e5d.jar">../../../mods/v-config/dist/libs/ui-compat-1.12.1-c365909e5d.jar</file>
+        <file alias="libs/utils-1.12.1-92b56c534e.jar">../../../mods/v-config/dist/libs/utils-1.12.1-92b56c534e.jar</file>
         <file alias="libs/yaml-3.9.0-47c8254b7b.jar">../../../mods/v-config/dist/libs/yaml-3.9.0-47c8254b7b.jar</file>
     </qresource>
 </RCC>

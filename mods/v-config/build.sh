@@ -41,7 +41,7 @@ for v in versions:
     version = meta["version"]
     deps = dict(meta["depends"])
     jars.append({"file": name, "minecraft": deps.pop("minecraft"), "fabricloader": deps.pop("fabricloader", "*"),
-                 "depends": deps, "nested": nested})
+                 "depends": deps, "breaks": meta.get("breaks", {}), "nested": nested})
 (dist / "vconfig.json").write_text(json.dumps({"version": version, "jars": jars}, indent=2) + "\n")
 files = ["vconfig.json"] + [j["file"] for j in jars] + sorted(libs)
 qrc = here.parent.parent / "launcher/resources/brthrhd/vconfig.qrc"

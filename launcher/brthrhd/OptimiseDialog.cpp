@@ -422,11 +422,44 @@ QString OptimiseDialog::versionsQuery() const
 QJsonObject OptimiseDialog::pickVersion(const QJsonArray& versions)
 {
     // newest release, else newest beta, else whatever is newest
-    for (const char* type : { "release", "beta", "alpha" })
-        for (const auto& v : versions)
-            if (v.toObject().value("version_type").toString() == type)
-                return v.toObject();
-    return {};
+    auto order = VConfig::preferredOrder(versions);
+    if (order.isEmpty())
+        return {};
+    const auto pick = order.takeFirst();
+    m_older[pick.value("project_id").toString()] = order.mid(0, VConfig::kMaxOlderVersions);
+    return pick;
+}
+
+/**
+ * A mod can need a newer OneConfig than the V Config in this launcher, which Modrinth doesn't tell: only the downloaded
+ * jar does, and the game wouldn't start with it. Returns true when that's so: then the next older version is in its
+ * place in the queue, or the mod is left out when there is none.
+ */
+bool OptimiseDialog::useOlderVersion(const QByteArray& jar)
+{
+    if (!m_vConfig)
+        return false;
+    const auto meta = VConfig::readMeta(jar);
+    const QString pid = m_queue[m_downloadIndex].value("project_id").toString();
+    const QString why = VConfig::whyNot(meta, m_mcVersion);
+    if (why.isEmpty()) {
+        if (m_passedOver.contains(pid))
+            m_notes << tr("%1 %2 was used instead of %3.").arg(meta.name, meta.version, m_passedOver.value(pid));
+        return false;
+    }
+    if (!m_passedOver.contains(pid))
+        m_passedOver.insert(pid, tr("%1 (%2)").arg(meta.version, why));
+    auto& older = m_older[pid];
+    if (older.isEmpty()) {
+        m_failed << tr("%1 %2").arg(meta.name, m_passedOver.value(pid));
+        m_queue.removeAt(m_downloadIndex);
+        return true;
+    }
+    m_queue[m_downloadIndex] = older.takeFirst();
+    for (auto& c : m_candidates)
+        if (c.version.value("project_id").toString() == pid)
+            c.version = m_queue[m_downloadIndex];
+    return true;
 }
 
 void OptimiseDialog::startChecks()
@@ -662,11 +695,14 @@ void OptimiseDialog::startInstall()
     m_queue.clear();
     m_queuedProjects = m_installedProjects;
     // V Config comes with the launcher and is OneConfig under our name, so OneConfig itself isn't fetched as a dependency
-    if (VConfig::covers(m_instance))
+    m_vConfig = VConfig::covers(m_instance);
+    if (m_vConfig)
         m_queuedProjects.insert(VConfig::kOneConfigProject);
     m_unresolved.clear();
     m_installed.clear();
     m_failed.clear();
+    m_passedOver.clear();
+    m_notes.clear();
     if (m_loaderBox)
         m_loaderBox->setEnabled(false);
     for (auto& c : m_candidates) {
@@ -755,6 +791,10 @@ void OptimiseDialog::downloadNext()
         bool ok = reply->error() == QNetworkReply::NoError && !data.isEmpty() && fileName.endsWith(".jar");
         if (ok && !expected.isEmpty())
             ok = QCryptographicHash::hash(data, QCryptographicHash::Sha512).toHex() == expected.toLatin1();
+        if (ok && useOlderVersion(data)) {
+            resolveNext();  // an older version can need other libraries; downloading goes on from the same place after that
+            return;
+        }
         if (ok) {
             QDir().mkpath(m_modsRoot);
             QSaveFile out(FS::PathCombine(m_modsRoot, fileName));
@@ -816,6 +856,8 @@ void OptimiseDialog::finishInstall()
         msg += tr("Java settings applied.");
     if (!m_failed.isEmpty())
         msg += "  " + tr("Not installed: %1").arg(m_failed.join(", "));
+    if (!m_notes.isEmpty())
+        msg += "  " + m_notes.join(" ");
     m_status->setText(msg);
     m_go->setText(tr("Done"));
     m_go->setEnabled(true);

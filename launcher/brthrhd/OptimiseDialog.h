@@ -8,6 +8,7 @@
 #pragma once
 
 #include <QDialog>
+#include <QHash>
 #include <QJsonObject>
 #include <QSet>
 #include <functional>
@@ -66,7 +67,8 @@ class OptimiseDialog : public QDialog {
     QNetworkReply* post(const QString& url, const QByteArray& json);
     QString loadersQuery() const;
     QString versionsQuery() const;
-    static QJsonObject pickVersion(const QJsonArray& versions);
+    QJsonObject pickVersion(const QJsonArray& versions);
+    bool useOlderVersion(const QByteArray& jar);
 
     BaseInstance* m_instance = nullptr;
     LobbyStyle m_style;
@@ -89,6 +91,10 @@ class OptimiseDialog : public QDialog {
     QSet<QString> m_queuedProjects;     // project ids already queued or installed
     QStringList m_unresolved;           // project ids whose versions still need looking up
     int m_downloadIndex = 0;
+    bool m_vConfig = false;                        // V Config stands in for OneConfig in this instance
+    QHash<QString, QList<QJsonObject>> m_older;    // by project id: what to try when the picked version needs a newer V Config
+    QHash<QString, QString> m_passedOver;          // by project id: the version that was picked first, and what was wrong with it
+    QStringList m_notes;
     QStringList m_installed;
     QStringList m_failed;
 
