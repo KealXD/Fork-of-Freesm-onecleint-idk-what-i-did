@@ -19,7 +19,7 @@ before(async () => {
     stateDir = mkdtempSync(join(tmpdir(), 'party-test-'));
     proc = spawn(
         'npx',
-        ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'ALLOW_OFFLINE:true', '--persist-to', stateDir, '--log-level', 'warn'],
+        ['wrangler', 'dev', 'test/worker.js', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'ALLOW_OFFLINE:true', '--persist-to', stateDir, '--log-level', 'warn'],
         { cwd: root, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NO_PROXY: '127.0.0.1,localhost', WRANGLER_SEND_METRICS: 'false' } },
     );
     proc.stderr.on('data', (d) => process.env.DEBUG && process.stderr.write(d));
@@ -46,17 +46,8 @@ after(() => {
     if (stateDir) rmSync(stateDir, { recursive: true, force: true });
 });
 
-/** fetch, sent again when `wrangler dev` itself asks for that: its own connection to the worker dropped. */
-async function send(path, options) {
-    for (let attempt = 1; ; attempt++) {
-        const res = await fetch(BASE + path, options);
-        if (res.status !== 503 || attempt === 3) return res;
-        if (!(await res.clone().text()).startsWith('Your worker restarted mid-request')) return res;
-    }
-}
-
 async function api(token, method, path, body) {
-    const res = await send(path, {
+    const res = await fetch(BASE + path, {
         method,
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: body === undefined ? undefined : JSON.stringify(body),
@@ -505,7 +496,7 @@ test('custom capes: upload, wear, anyone can download; bad images are refused', 
     const r = await api(null, 'POST', '/v1/auth/offline', { username: 'Painter' });
     const token = r.body.token;
     const upload = (bytes) =>
-        send('/v1/cosmetics/capes', { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'image/png' }, body: bytes });
+        fetch(`${BASE}/v1/cosmetics/capes`, { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'image/png' }, body: bytes });
 
     let res = await upload(pngHeader(64, 32));
     assert.equal(res.status, 200);
