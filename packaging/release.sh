@@ -19,6 +19,19 @@ RAW="$WEB/raw/downloads"
 
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 cd "$WORK"; git init -q -b downloads
+# a Windows package without one of the Qt libraries the launcher needs wouldn't start at all
+if [ -f "$ART/BRTHRHD-Client-Windows-Portable.zip" ]; then
+    python3 - "$ART/BRTHRHD-Client-Windows-Portable.zip" <<'PY'
+import re, sys, zipfile
+z = zipfile.ZipFile(sys.argv[1])
+names = {n.rsplit("/", 1)[-1].lower() for n in z.namelist()}
+exe = next(n for n in z.namelist() if n.endswith("/brthrhd.exe"))
+needed = {m.decode() for m in re.findall(rb"\0(Qt6\w+\.dll)\0", z.read(exe))}
+missing = sorted(d for d in needed if d.lower() not in names)
+if missing or not needed:
+    sys.exit("the Windows package lacks " + (", ".join(missing) or "any sign of Qt: check it by hand"))
+PY
+fi
 declare -A KIND=( [BRTHRHD-Client-Windows-Setup.exe]=windows-installer
                   [BRTHRHD-Client-Windows-Portable.zip]=windows-portable
                   [BRTHRHD-Client.flatpak]=linux-flatpak
