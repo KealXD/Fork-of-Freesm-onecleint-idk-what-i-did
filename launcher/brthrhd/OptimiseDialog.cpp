@@ -808,10 +808,10 @@ void OptimiseDialog::installPicks()
     QDir().mkpath(m_modsRoot);
     for (const auto& pick : m_plan.picks()) {
         const QString name = pick.version.value("name").toString();
-        const QByteArray data = m_jars.value(pick.version.value("id").toString());
+        const QByteArray jar = m_jars.value(pick.version.value("id").toString());
         const QString target = FS::PathCombine(m_modsRoot, QFileInfo(primaryFile(pick.version).value("filename").toString()).fileName());
         QSaveFile out(target);
-        bool ok = out.open(QIODevice::WriteOnly) && out.write(data) == data.size() && out.commit();
+        bool ok = out.open(QIODevice::WriteOnly) && out.write(jar) == jar.size() && out.commit();
         if (ok && !pick.replaces.isEmpty() && QFileInfo(pick.replaces) != QFileInfo(target) && !VConfig::turnOff(pick.replaces)) {
             QFile::remove(target);  // two versions of a library side by side are no good
             ok = false;
