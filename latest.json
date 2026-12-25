@@ -1,0 +1,35 @@
+{
+  "build": 61,
+  "version": "alpha1.12.1.0",
+  "date": "2026-12-25",
+  "notes": [
+    "Fixed: games with V Config no longer stop at \"Incompatible mods found\" with newer versions of VanillaHUD. V Config is now 1.12.1.",
+    "If a mod needs a newer OneConfig than V Config offers, the launcher swaps it for a version that works, or turns it off and tells you.",
+    "Fixed: Extras installed Emotecraft with too old a library, so the game didn't start. Extras and Optimise now pick library versions that fit every mod.",
+    "Fixed: on Minecraft 26.4, Extras no longer adds CrashPatch, which can't start there yet because it needs a mod that isn't out for 26.4.",
+    "A quickhacked screen now just goes black for the set time and comes straight back: no text and no fades."
+  ],
+  "page": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/tree/downloads",
+  "downloads": {
+    "linux-flatpak": {
+      "url": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/raw/downloads/BRTHRHD-Client.flatpak",
+      "sha256": "597fb98ae9d14a9beff6ee443cea9adefc3042a541d8e2b5f486574916b0bc29"
+    },
+    "windows-installer": {
+      "url": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/raw/downloads/BRTHRHD-Client-Windows-Setup.exe",
+      "sha256": "008f98bb9b69b04ad3c7d76101745ea51881a162a8799da319f81c9ff551fa20"
+    },
+    "macos-dmg": {
+      "url": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/raw/downloads/BRTHRHD-Client-macOS.dmg",
+      "sha256": "8342219e97335cc1254f1809ccf650e6a1bc342b262cff00ffedcb09171a99a8"
+    },
+    "macos-update": {
+      "url": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/raw/downloads/BRTHRHD-Client-macOS.dmg",
+      "sha256": "8342219e97335cc1254f1809ccf650e6a1bc342b262cff00ffedcb09171a99a8"
+    },
+    "windows-portable": {
+      "url": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/raw/downloads/BRTHRHD-Client-Windows-Portable.zip",
+      "sha256": "e96050ce776d2c67678cd8edefb38ba9e90e0dca70007494918c641f6956ad2d"
+    }
+  }
+}
