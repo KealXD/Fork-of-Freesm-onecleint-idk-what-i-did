@@ -21,7 +21,9 @@ here, versions = pathlib.Path(sys.argv[1]), sys.argv[2:]
 dist = here / "dist"
 jars, version, libs = [], None, set()
 for v in versions:
-    src = next((here / f"source/minecraft/versions/{v}-fabric/build/dist").glob("*.jar"))
+    built = list((here / f"source/minecraft/versions/{v}-fabric/build/dist").glob("*.jar"))
+    assert len(built) == 1, f"{v}: one jar expected, delete those of older versions: {[b.name for b in built]}"
+    src = built[0]
     name = f"v-config-mc{v}.jar"
     nested = {}
     with zipfile.ZipFile(src) as zin, zipfile.ZipFile(dist / name, "w", zipfile.ZIP_DEFLATED) as zout:

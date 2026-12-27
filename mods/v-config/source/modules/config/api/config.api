@@ -244,8 +244,10 @@ public final class org/polyfrost/oneconfig/api/config/v1/WardrobePage$Place : ja
 public final class org/polyfrost/oneconfig/api/config/v1/WardrobePage$Quickhack {
 	public final field allow Z
 	public final field key Ljava/lang/String;
+	public final field readout Z
 	public final field seconds I
 	public fun <init> (Ljava/lang/String;IZ)V
+	public fun <init> (Ljava/lang/String;IZZ)V
 }
 
 public final class org/polyfrost/oneconfig/api/config/v1/WardrobePage$Settings {

@@ -428,6 +428,9 @@ void CyberwareView::activate(const Hot& hot)
         case Act::HackTime:
             edit([&h](Options& o) { o.hackSeconds = Cosmetics::kHackSeconds[h.index]; });
             break;
+        case Act::HackReadout:
+            edit([](Options& o) { o.hackReadout = !o.hackReadout; });
+            break;
         case Act::HackAllow:
             edit([](Options& o) { o.allowHacks = !o.allowHacks; });
             break;
@@ -505,19 +508,23 @@ void CyberwareView::rebuildLayout()
     g.cellW = (g.grid.width() - gap * (g.columns - 1)) / g.columns;
     // the implants share their page with what they do
     g.cellH = g.cellW + 16 * u;
+    const qreal hackRoom = g.grid.height(), spare = qMax(0.0, hackRoom - 330 * u);
+    const bool tight = hackRoom < 284 * u;  // large text in a small window: the switches go side by side
+    const qreal implantH = (tight ? 96 : 120) * u;
     if (m_lastPlace == Neural) {
         g.cellW = qMin(g.cellW, 136 * u);
-        g.cellH = 120 * u;
+        g.cellH = implantH;
     }
-    const qreal spare = qMax(0.0, g.grid.height() - (120 + 150) * u);
-    g.hacks = QRectF(g.panel.left(), g.grid.top() + (120 + 12) * u + qMin(spare * 0.35, 24 * u), g.panel.width(), 22 * u);
-    const qreal line = 36 * u, step = line + 6 * u + qMin(spare * 0.12, 12 * u);
+    g.hacks = QRectF(g.panel.left(), g.grid.top() + implantH + (tight ? 8 * u : 12 * u + qMin(spare * 0.35, 24 * u)), g.panel.width(), 22 * u);
+    const qreal step = tight ? 34 * u : qBound(34 * u, (hackRoom - 150 * u) / 4, 42 * u) + qMin(spare * 0.12, 12 * u);
+    const qreal line = qMin(36 * u, step - 2 * u);
     g.hackKey = QRectF(g.panel.left(), g.hacks.bottom() + 4 * u, g.panel.width(), line);
     g.hackKeyButton = QRectF(g.panel.right() - 170 * u, g.hackKey.top() + 2 * u, 170 * u, line - 4 * u);
     const int times = static_cast<int>(std::size(Cosmetics::kHackSeconds));
     for (int i = 0; i < times; i++)
         g.hackTimes << QRectF(g.panel.right() - (times - i) * 46 * u + 6 * u, g.hackKey.top() + step + 3 * u, 40 * u, line - 6 * u);
-    g.hackAllow = QRectF(g.panel.left(), g.hackKey.top() + 2 * step, g.panel.width(), line);
+    g.hackReadout = QRectF(g.panel.left(), g.hackKey.top() + 2 * step, tight ? g.panel.width() / 2 - 14 * u : g.panel.width(), line);
+    g.hackAllow = g.hackReadout.translated(tight ? g.panel.width() / 2 : 0, tight ? 0 : step);
     if (m_lastPlace == Neural)
         g.grid.setHeight(g.cellH);
     m_geo = g;
@@ -630,6 +637,13 @@ QList<CyberwareView::Hot> CyberwareView::hots() const
                     list << Hot{ g.hackTimes[i], Act::HackTime, i, {},
                                  (s == 1 ? tr("1 second") : tr("%1 seconds").arg(s)) + (s == m_options.hackSeconds ? ", " + tr("selected") : QString()), {} };
                 }
+                list << Hot{ g.hackReadout,
+                             Act::HackReadout,
+                             0,
+                             {},
+                             tr("Quickhack HUD") + ", " + state(m_options.hackReadout),
+                             tr("Shows who went dark and when you can go again, next to your crosshair. Switched off, your key just does it "
+                                "and nothing shows.") };
                 list << Hot{ g.hackAllow,
                              Act::HackAllow,
                              0,
@@ -1996,6 +2010,8 @@ void CyberwareView::paintHacks(QPainter& p) const
              m_geo.hacks.united(m_geo.hackTimes.last()).adjusted(-3, -3, 3, 3), [this](QPainter& k) { drawHacks(k); });
     else
         drawHacks(p);
+    paintSwitch(p, m_geo.hackReadout, tr("Quickhack HUD"), m_options.hackReadout, heat(Hot{ {}, Act::HackReadout, 0, {}, {}, {} }.key()), true,
+                focused(Act::HackReadout));
     paintSwitch(p, m_geo.hackAllow, tr("Others can quickhack you"), m_options.allowHacks, heat(Hot{ {}, Act::HackAllow, 0, {}, {}, {} }.key()),
                 true, focused(Act::HackAllow));
 }

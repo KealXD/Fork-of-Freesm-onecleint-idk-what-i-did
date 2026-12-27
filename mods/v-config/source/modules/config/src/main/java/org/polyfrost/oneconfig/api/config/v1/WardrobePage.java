@@ -62,11 +62,18 @@ public interface WardrobePage {
         public final int seconds;
         /** Whether other players can do it to you. */
         public final boolean allow;
+        /** Whether yours show on your own HUD what became of them. */
+        public final boolean readout;
 
         public Quickhack(@NotNull String key, int seconds, boolean allow) {
+            this(key, seconds, allow, true);
+        }
+
+        public Quickhack(@NotNull String key, int seconds, boolean allow, boolean readout) {
             this.key = key;
             this.seconds = seconds;
             this.allow = allow;
+            this.readout = readout;
         }
     }
 

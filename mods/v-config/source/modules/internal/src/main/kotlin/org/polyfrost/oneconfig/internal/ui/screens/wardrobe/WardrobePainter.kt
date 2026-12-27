@@ -669,6 +669,7 @@ internal class WardrobePainter(private val view: WardrobeView, private val ink: 
             ink.write(c, Side.Middle, view.hackTimes[i].toString(), Face(17f, 700), if (on) InkBlack else mix(Text, Cyan, warm))
             if (view.focused(Act.HackTime, i)) ink.stroke(plate(c.grow(4 * u), 9 * u), Text, 1.4f * u)
         }
+        switch(geo.hackReadout, "Quickhack HUD", q.readout, view.heat(Act.HackReadout), true, view.focused(Act.HackReadout))
         switch(geo.hackAllow, "Others can quickhack you", q.allow, view.heat(Act.HackAllow), true, view.focused(Act.HackAllow))
     }
 

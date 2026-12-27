@@ -16,9 +16,10 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.sounds.SoundEvents;
 
 /**
- * Quickhacks as you see them: the key that sends one, the readout next to the crosshair that says what became of it, and
- * the black screen when somebody else's hits you. The black covers the world and everything on the HUD, also with the HUD
- * hidden, but never a menu: you can always pause, change your settings or leave. Render thread only.
+ * Quickhacks as you see them: the key that sends one, the readout next to the crosshair that says what became of it
+ * (unless you switched that off), and the black screen when somebody else's hits you. The black covers the world and
+ * everything on the HUD, also with the HUD hidden, but never a menu: you can always pause, change your settings or leave.
+ * Render thread only.
  */
 public final class Quickhacking {
     /** What the HUD is drawn with: Minecraft's own class for that has a different name in each version. */
@@ -120,7 +121,6 @@ public final class Quickhacking {
             return;
         }
         darkUntil = now + h.seconds() * 1000L;
-        mc.player.playSound(SoundEvents.BEACON_DEACTIVATE, 0.7f, 1.35f);
         hacks.answer("hit");
     }
 
@@ -161,7 +161,6 @@ public final class Quickhacking {
         sentSeconds = hacks.settings().seconds();
         hacks.hack(near, sentSeconds);
         say("Uploading");
-        mc.player.playSound(SoundEvents.BEACON_DEACTIVATE, 0.35f, 2f);
     }
 
     private static void say(String text) {
@@ -207,7 +206,7 @@ public final class Quickhacking {
             // nothing but black, from one frame to the next and back
             c.above();
             c.fill(0, 0, c.width(), c.height(), 0xFF000000);
-        } else if (now < shownUntil) {
+        } else if (now < shownUntil && hacks() != null && hacks().settings().readout()) {
             readout(c, Minecraft.getInstance().font, now);
         }
     }

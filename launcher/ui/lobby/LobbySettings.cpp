@@ -90,6 +90,7 @@ const QList<Key>& keys()
         { "CosmeticsSmearFastOnly", false, false },  // afterimages only when sprinting with Speed II or so
         { "CosmeticsHackKey", QString("key.keyboard.h"), false },  // quickhacks (netrunner implant): a key by Minecraft's name
         { "CosmeticsHackSeconds", 3, false },                      // how long yours black out a screen
+        { "CosmeticsHackReadout", true, false },                   // whether yours show on your HUD what became of them
         { "CosmeticsAllowHacks", true, false },                    // whether others' black out yours
     };
     return s_keys;

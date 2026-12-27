@@ -10,7 +10,7 @@ import java.nio.file.Path;
 /**
  * config/brthrhd-cosmetics.json, written by the BRTHRHD Client launcher each time it starts the game:
  * { "enabled": true, "show_others": true, "sprint_smear": true, "smear_style": "classic" | "surge", "smear_fast_only": false, "server": "https://...", "self": { "cape": "ember", "head": "", "back": "" },
- *   "quickhack": { "key": "key.keyboard.h", "seconds": 3, "allow": true }, "ticket_file": "..." }
+ *   "quickhack": { "key": "key.keyboard.h", "seconds": 3, "allow": true, "readout": true }, "ticket_file": "..." }
  * Re-read when it changes, so picking a cosmetic in the launcher shows up in a running game within a few seconds.
  */
 final class CosmeticsConfig {
@@ -24,7 +24,7 @@ final class CosmeticsConfig {
     volatile boolean smearSurge = false;
     /** Afterimages only when sprinting fast (Speed II or so), not on every sprint. */
     volatile boolean smearFastOnly = false;
-    /** Your quickhack key, how long yours last, and whether others' work on you. */
+    /** Your quickhack key, how long yours last, whether others' work on you, and whether yours show a readout. */
     volatile Quickhacks.Settings quickhack = Quickhacks.Settings.DEFAULT;
     /** Where the launcher keeps what lets this game send and receive quickhacks. */
     volatile Path ticketFile;

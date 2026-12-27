@@ -52,6 +52,9 @@ public final class CosmeticsVConfig extends Config {
     @Dropdown(title = "Your quickhacks last", description = "Set the key in the launcher's Cosmetics tab or on V Config's full page.", subcategory = "Quickhacks",
               options = { "1 second", "2 seconds", "3 seconds", "5 seconds", "8 seconds", "10 seconds" })
     public static int hackTime = 2;
+    @Switch(title = "Quickhack HUD", description = "Who went dark and when you can go again, next to your crosshair. Off: your key just does it and shows nothing.",
+            subcategory = "Quickhacks")
+    public static boolean hackReadout = true;
     @Switch(title = "Others can quickhack you", description = "Off: your screen never goes black, whoever tries.", subcategory = "Quickhacks")
     public static boolean allowHacks = true;
 
@@ -75,7 +78,7 @@ public final class CosmeticsVConfig extends Config {
     protected void initialize(boolean byConfigManager) {
         super.initialize(byConfigManager);
         for (String option : new String[] { "cape", "head", "back", "arms", "legs", "neural", "showOthers", "sprintSmear", "smearStyle", "smearFastOnly",
-                                            "hackTime", "allowHacks" })
+                                            "hackTime", "hackReadout", "allowHacks" })
             addCallback(option, this::changed);
         addDependency("smearStyle", "sprintSmear");
         addDependency("smearFastOnly", "sprintSmear");
@@ -136,6 +139,7 @@ public final class CosmeticsVConfig extends Config {
             quiet("smearStyle", store.smearSurgeSetting() ? 1 : 0);
             quiet("smearFastOnly", store.smearFastOnlySetting());
             quiet("hackTime", hackIndex(store.quickhacks().settings().seconds()));
+            quiet("hackReadout", store.quickhacks().settings().readout());
             quiet("allowHacks", store.quickhacks().settings().allow());
         } catch (Throwable t) {
             BrthrhdCosmeticsCommon.LOG.debug("BRTHRHD Cosmetics: V Config sync: {}", t.toString());
@@ -184,6 +188,7 @@ public final class CosmeticsVConfig extends Config {
             ids[i] = picked[i] == 0 && index(i, cur[i]) == 0 ? cur[i] : id(i, picked[i], cur[i]);
         Quickhacks.Settings hacks = store.quickhacks().settings();
         store.applyInGame(new Selection(ids[0], ids[1], ids[2], ids[3], ids[4], ids[5]), showOthers, sprintSmear, smearStyle == 1, smearFastOnly,
-                           new Quickhacks.Settings(hacks.key(), hackTime == hackIndex(hacks.seconds()) ? hacks.seconds() : Quickhacks.SECONDS[hackTime], allowHacks));
+                           new Quickhacks.Settings(hacks.key(), hackTime == hackIndex(hacks.seconds()) ? hacks.seconds() : Quickhacks.SECONDS[hackTime], allowHacks,
+                                                   hackReadout));
     }
 }

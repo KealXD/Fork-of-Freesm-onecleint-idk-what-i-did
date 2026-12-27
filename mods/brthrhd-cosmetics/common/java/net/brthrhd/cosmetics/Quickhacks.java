@@ -40,9 +40,9 @@ public final class Quickhacks {
     /** After a blackout nobody can start another one on you for this long. */
     public static final long GRACE_MS = 10_000;
 
-    /** What the wearer and their possible victims set up. */
-    public record Settings(String key, int seconds, boolean allow) {
-        public static final Settings DEFAULT = new Settings(DEFAULT_KEY, 3, true);
+    /** What the wearer and their possible victims set up. Without the readout your key does its work and shows nothing. */
+    public record Settings(String key, int seconds, boolean allow, boolean readout) {
+        public static final Settings DEFAULT = new Settings(DEFAULT_KEY, 3, true, true);
 
         public Settings {
             if (key == null || !key.matches("key\\.(keyboard|mouse)\\.[a-z0-9.]{1,40}")) key = DEFAULT_KEY;
@@ -53,7 +53,7 @@ public final class Quickhacks {
             if (o == null) return DEFAULT;
             try {
                 return new Settings(o.has("key") ? o.get("key").getAsString() : DEFAULT_KEY, o.has("seconds") ? o.get("seconds").getAsInt() : 3,
-                                    !o.has("allow") || o.get("allow").getAsBoolean());
+                                    !o.has("allow") || o.get("allow").getAsBoolean(), !o.has("readout") || o.get("readout").getAsBoolean());
             } catch (RuntimeException e) {
                 return DEFAULT;
             }
@@ -64,6 +64,7 @@ public final class Quickhacks {
             o.addProperty("key", key);
             o.addProperty("seconds", seconds);
             o.addProperty("allow", allow);
+            o.addProperty("readout", readout);
             return o;
         }
     }

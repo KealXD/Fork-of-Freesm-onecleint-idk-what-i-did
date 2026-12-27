@@ -253,6 +253,7 @@ void CosmeticsPage::showOptions()
     o.fastOnly = settings->get("CosmeticsSmearFastOnly").toBool();
     o.hackKey = settings->get("CosmeticsHackKey").toString();
     o.hackSeconds = settings->get("CosmeticsHackSeconds").toInt();
+    o.hackReadout = settings->get("CosmeticsHackReadout").toBool();
     o.allowHacks = settings->get("CosmeticsAllowHacks").toBool();
     m_view->setOptions(o);
 }
@@ -270,6 +271,7 @@ void CosmeticsPage::applyOptions(const View::Options& o)
     settings->set("CosmeticsSmearFastOnly", o.fastOnly);
     settings->set("CosmeticsHackKey", o.hackKey);
     settings->set("CosmeticsHackSeconds", o.hackSeconds);
+    settings->set("CosmeticsHackReadout", o.hackReadout);
     settings->set("CosmeticsAllowHacks", o.allowHacks);
     if (shared && m_party)
         m_party->pushCosmetics();
