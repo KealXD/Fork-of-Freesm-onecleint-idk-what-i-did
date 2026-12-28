@@ -188,7 +188,7 @@ public final class Quickhacking {
             default -> "Still rebooting";
         });
         shownUntil = now() + READOUT_MS;
-        if (r.result().equals("hit")) mc.player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.25f, 0.7f);
+        if (r.result().equals("hit") && hacks().settings().sound()) mc.player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.25f, 0.7f);
     }
 
     private static void cooldown(long ms) {

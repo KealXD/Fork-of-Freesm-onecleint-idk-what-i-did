@@ -246,8 +246,10 @@ public final class org/polyfrost/oneconfig/api/config/v1/WardrobePage$Quickhack 
 	public final field key Ljava/lang/String;
 	public final field readout Z
 	public final field seconds I
+	public final field sound Z
 	public fun <init> (Ljava/lang/String;IZ)V
 	public fun <init> (Ljava/lang/String;IZZ)V
+	public fun <init> (Ljava/lang/String;IZZZ)V
 }
 
 public final class org/polyfrost/oneconfig/api/config/v1/WardrobePage$Settings {

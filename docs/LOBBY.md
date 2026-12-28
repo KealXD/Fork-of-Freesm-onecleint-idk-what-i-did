@@ -145,7 +145,8 @@ game) are the lights at the bottom right; point at one for the details. Everythi
   "Others can quickhack you" is on until you turn it off, whether or not you wear the implant. The mod sends hacks
   through the party server (`/v1/game/ws`), signed in with a ticket the launcher keeps in `cosmetics/game-ticket`, so
   both players need the mod and a verified sign-in. A readout next to your crosshair says who went dark and when you
-  can go again; with "Quickhack HUD" off, the key just does it and shows nothing. Key, seconds and the switches are on the Neural page in the launcher
+  can go again; with "Quickhack HUD" off, the key just does it and shows nothing. "Quickhack sound"
+  is a quiet ding only you hear when yours hits. Key, seconds and the switches are on the Neural page in the launcher
   and in V Config.
 - **Cyberware**: arm and leg pieces sit on that limb (`"attach": "right_arm"` and so on) and swing with it.
   Mantis Blades fold along the forearm and snap out when you swing (and in the lobby when picked up, thrown or

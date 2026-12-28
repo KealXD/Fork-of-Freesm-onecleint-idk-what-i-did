@@ -34,14 +34,19 @@ public final class FigurePreview {
     }
 
     private static final float DEG = (float) (Math.PI / 180);
-    /** How fast the runner covers ground, in blocks a second. */
-    private static final float PACE = 5.6f;
+    /**
+     * How fast the runner leaves its afterimages behind, in blocks a second. Far slower than a real sprint, whose
+     * trail is several times longer than the page has room for: like this it looks the way the style cards next to it and
+     * the launcher show it, close behind the runner.
+     */
+    private static final float PACE = 1.55f;
 
     private Supplier<PlayerSkin> skin;
     private Method draw;
     private boolean looked;
     private final Deque<Afterimages.Ghost> trail = new ArrayDeque<>();
     private double way;
+    private boolean surge;
     private float before = -1;
 
     /** graphics is the game's GUI graphics (its class and method names depend on the version), sizes are at GUI scale. */
@@ -58,7 +63,7 @@ public final class FigurePreview {
         float ry = look.targetY * (float) Math.cos(b) - rz * (float) Math.sin(b);
         float right = (look.x - 0.5f) * width / unit - rx, down = (look.y - 0.5f) * height / unit + ry;
         Vector3f translation = new Vector3f(right / 16, down / 16, 0);
-        Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI).rotateX(-b);
+        Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI).rotateX(-b).rotateY(a);
         m.invoke(graphics, state, unit * 16, translation, rotation, null, 0, 0, width, height);
     }
 
@@ -70,7 +75,7 @@ public final class FigurePreview {
         s.eyeHeight = 1.62f;
         s.lightCoords = 0xF000F0;
         s.ageInTicks = look.time * 20;
-        s.bodyRot = 180 - look.yaw;
+        s.bodyRot = 180; // towards the viewer: render() turns the whole picture, so that the afterimages turn with the body
         s.yRot = -look.headYaw; // the game turns the other way
         s.xRot = look.headPitch;
         s.walkAnimationPos = look.stride / 0.6662f;
@@ -104,13 +109,14 @@ public final class FigurePreview {
         before = look.time;
         if (!look.trail || look.run < 0.5f) {
             trail.clear();
+            way = 0;
             return List.of();
         }
         way += dt * PACE * look.run;
-        // forward, the way the body is turned
-        s.x = -Math.sin(s.bodyRot * DEG) * way;
-        s.z = Math.cos(s.bodyRot * DEG) * way;
-        return Afterimages.next(trail, s, true, look.surge);
+        s.z = -way; // forward, for a body that is turned to 180 degrees
+        if (surge != look.surge) trail.clear(); // the other style starts over
+        surge = look.surge;
+        return Afterimages.next(trail, s, true, look.surge ? Afterimages.PAGE_SURGE : Afterimages.PAGE_CLASSIC);
     }
 
     private static ClientAsset.Texture cape(String id) {

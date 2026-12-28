@@ -368,7 +368,8 @@ static void writeConfig(MinecraftInstance* instance)
         { "quickhack", QJsonObject{ { "key", APPLICATION->settings()->get("CosmeticsHackKey").toString() },
                                     { "seconds", APPLICATION->settings()->get("CosmeticsHackSeconds").toInt() },
                                     { "allow", APPLICATION->settings()->get("CosmeticsAllowHacks").toBool() },
-                                    { "readout", APPLICATION->settings()->get("CosmeticsHackReadout").toBool() } } },
+                                    { "readout", APPLICATION->settings()->get("CosmeticsHackReadout").toBool() },
+                                    { "sound", APPLICATION->settings()->get("CosmeticsHackSound").toBool() } } },
         { "ticket_file", QDir::toNativeSeparators(QFileInfo(gameTicketFile()).absoluteFilePath()) },
     };
     if (isCustomCape(current().cape))
@@ -456,6 +457,10 @@ bool collectInGameChanges()
         const int seconds = hack.value("seconds").toInt();
         if (seconds >= 1 && seconds <= 10 && settings->get("CosmeticsHackSeconds").toInt() != seconds) {
             settings->set("CosmeticsHackSeconds", seconds);
+            changed = true;
+        }
+        if (hack.contains("sound") && settings->get("CosmeticsHackSound").toBool() != hack.value("sound").toBool()) {
+            settings->set("CosmeticsHackSound", hack.value("sound").toBool());
             changed = true;
         }
         if (hack.contains("readout") && settings->get("CosmeticsHackReadout").toBool() != hack.value("readout").toBool()) {

@@ -58,7 +58,7 @@ QString slotName(Slot slot);
 
 /** Settings: CosmeticCape, CosmeticHead, CosmeticBack, CosmeticArms, CosmeticLegs, CosmeticsInGame, CosmeticsShowOthers, CosmeticsSprintSmear,
  * CosmeticsSmearStyle, CosmeticsSmearFastOnly, and for quickhacks (the netrunner implant) CosmeticNeural, CosmeticsHackKey,
- * CosmeticsHackSeconds, CosmeticsHackReadout, CosmeticsAllowHacks. */
+ * CosmeticsHackSeconds, CosmeticsHackReadout, CosmeticsHackSound, CosmeticsAllowHacks. */
 Selection current();
 void setCurrent(const Selection& selection);
 bool inGameEnabled();

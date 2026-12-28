@@ -57,20 +57,19 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
         Matrix4f body = new Matrix4f(base).invert().mul(poseStack.last().pose());
         for (Afterimages.Ghost g : ghosts) {
             if (g.pose().m33() == 0f) g.pose().set(body);
-            float age = (now - g.time()) / (float) g.life();
+            float age = (now - g.time()) / (float) g.style().life();
             double dx = g.x() - state.x, dy = g.y() - state.y, dz = g.z() - state.z;
             // one right where the player is would just tint them
-            if (age >= 1f || dx * dx + dy * dy + dz * dz < 0.09) continue;
+            if (age >= 1f || dx * dx + dy * dy + dz * dz < g.style().near() * g.style().near()) continue;
             // where the player stood then, posed as they were then; a surge afterimage swells out from the body's
             // middle as it fades (in model space y = 0 is the neck and down is positive)
-            float grow = 1f + g.swell() * age;
+            float grow = g.style().size() + g.style().swell() * age;
             Matrix4f there = new Matrix4f(base).translate((float) dx, (float) dy, (float) dz).mul(g.pose())
                                  .translate(0f, 0.6f, 0f).scale(grow).translate(0f, -0.6f, 0f);
             poseStack.pushPose();
             poseStack.mulPose(new Matrix4f(poseStack.last().pose()).invert().mul(there));
-            // surge afterimages hold their brightness longer before fading
-            float fade = g.swell() > 0f ? 1f - age * age : (1f - age) * (1f - age);
-            int tint = ((int) (g.alpha() * fade) << 24) | Afterimages.colour(g.time());
+            float fade = g.style().holds() ? 1f - age * age : (1f - age) * (1f - age);
+            int tint = ((int) (g.style().alpha() * fade) << 24) | Afterimages.colour(g.time());
             submitTinted(collector, model, g.state(), poseStack, type, tint);
             poseStack.popPose();
         }

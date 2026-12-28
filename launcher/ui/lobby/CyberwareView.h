@@ -65,6 +65,7 @@ class CyberwareView : public QWidget {
         QString hackKey;  // by Minecraft's name for it
         int hackSeconds = 3;
         bool hackReadout = true;  // yours show on your own HUD what became of them
+        bool hackSound = true;    // and you hear it when they hit
         bool allowHacks = true;
         bool operator==(const Options& o) const = default;
     };
@@ -139,6 +140,7 @@ class CyberwareView : public QWidget {
         HackKey,
         HackTime,  // index in Cosmetics::kHackSeconds
         HackReadout,
+        HackSound,
         HackAllow,
         Extras,
         Status,  // index
@@ -173,7 +175,7 @@ class CyberwareView : public QWidget {
         QList<QRectF> status;
         bool statusWords = true;
         QRectF trailOn, trailClassic, trailSurge, trailFast, trailWear;
-        QRectF hacks, hackKey, hackKeyButton, hackReadout, hackAllow;
+        QRectF hacks, hackKey, hackKeyButton, hackReadout, hackSound, hackAllow;
         QList<QRectF> hackTimes;
         int columns = 1;
         qreal cellW = 0, cellH = 0, contentH = 0;

@@ -91,6 +91,7 @@ const QList<Key>& keys()
         { "CosmeticsHackKey", QString("key.keyboard.h"), false },  // quickhacks (netrunner implant): a key by Minecraft's name
         { "CosmeticsHackSeconds", 3, false },                      // how long yours black out a screen
         { "CosmeticsHackReadout", true, false },                   // whether yours show on your HUD what became of them
+        { "CosmeticsHackSound", true, false },                     // whether you hear it when yours hit
         { "CosmeticsAllowHacks", true, false },                    // whether others' black out yours
     };
     return s_keys;

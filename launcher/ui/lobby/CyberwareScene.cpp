@@ -18,6 +18,7 @@
 
 #include "CyberwareScene.h"
 
+#include <QElapsedTimer>
 #include <QLinearGradient>
 #include <QPainter>
 #include <QPainterPath>
@@ -155,6 +156,10 @@ QList<QPolygonF> within(const QList<QPolygonF>& lines, qreal top, qreal bottom, 
     return out;
 }
 
+/** How many afterimages are drawn anew in a frame while the view turns, and how many ms may go by before the last one starts. */
+constexpr int kGhostsAFrame = 4;
+constexpr qint64 kGhostTime = 5;
+
 constexpr QPainter::RenderHints kHints = QPainter::Antialiasing | QPainter::SmoothPixmapTransform;
 
 }  // namespace
@@ -286,6 +291,8 @@ void CyberwareScene::renderFigure(const Frame& f)
     const qreal dpr = qMin(f.dpr, qMax(0.75, std::sqrt(limit / (area.width() * static_cast<qreal>(area.height())))));
     auto camera = f.camera;
     camera.centre -= area.topLeft();
+    if (f.trail)
+        turnGhosts(f, area, dpr);
     m_figureImage = m_figure.render(area.size(), dpr, camera, f.pose, m_figureAt);
     if (m_figureImage.isNull())
         return;
@@ -298,10 +305,42 @@ void CyberwareScene::renderFigure(const Frame& f)
         QPointF at = m_figureAt;
         QImage image = tinted(m_figureImage, ghostColour(f.time), at);
         if (!image.isNull())
-            m_ghosts.push_back({ f.time, std::move(image), at });
+            m_ghosts.push_back({ f.time, std::move(image), at, f.pose, f.camera });
     }
     while (!m_ghosts.empty() && f.time - m_ghosts.front().time > (f.surge ? 1.3f : 0.42f))
         m_ghosts.pop_front();
+}
+
+/**
+ * Afterimages are pictures: moved and scaled they follow the view (see paintFigure), but once it has turned they show the
+ * character from the wrong side, or lack what was off the edge. Those are drawn anew, the most outdated first and no more
+ * than a few in a frame, so that turning the character stays smooth.
+ */
+void CyberwareScene::turnGhosts(const Frame& f, const QRect& area, qreal dpr)
+{
+    QElapsedTimer spent;
+    spent.start();
+    for (int i = 0; i < kGhostsAFrame && spent.elapsed() < kGhostTime; i++) {
+        Ghost* worst = nullptr;
+        float most = 1.5f;
+        for (auto& ghost : m_ghosts) {
+            const float zoom = 12 * std::abs(std::log(f.camera.scale / ghost.camera.scale));  // a quarter larger is like 2.7 degrees
+            const float turn = std::abs(std::remainder(f.camera.yaw - ghost.camera.yaw, 360.0f));
+            const float off = turn + std::abs(f.camera.pitch - ghost.camera.pitch) + zoom;
+            if (off > most)
+                most = off, worst = &ghost;
+        }
+        if (!worst)
+            return;
+        auto camera = f.camera;
+        camera.centre -= area.topLeft();
+        QPointF at;
+        const QImage picture = m_figure.render(area.size(), dpr * 0.5, camera, worst->pose, at);
+        at += area.topLeft();
+        worst->image = picture.isNull() ? QImage() : tinted(picture, ghostColour(worst->time), at);
+        worst->at = at;
+        worst->camera = f.camera;
+    }
 }
 
 void CyberwareScene::paintFigure(QPainter& p, const Frame& f) const
@@ -314,16 +353,20 @@ void CyberwareScene::paintFigure(QPainter& p, const Frame& f) const
         const QPointF back = FigureRenderer::project(f.camera, { 0, 16, -1 }) - FigureRenderer::project(f.camera, { 0, 16, 0 });
         for (const auto& ghost : m_ghosts) {
             const float age = f.time - ghost.time, share = age / life;
-            if (age <= 0.02f)
+            if (age <= 0.02f || ghost.image.isNull())
                 continue;
             const QSizeF size = QSizeF(ghost.image.size()) / ghost.image.devicePixelRatio();
             const qreal grow = 1 + swell * share;
             const QPointF shift = back * (pace * age);
+            // where the view has it now: around the same point of the character, at today's size
+            const qreal zoom = static_cast<qreal>(f.camera.scale / ghost.camera.scale);
+            const QPointF corner = FigureRenderer::project(f.camera, ghost.camera.target) + (ghost.at - ghost.camera.centre) * zoom;
+            const QSizeF shown = size * zoom;
             const qreal strength = start * (1 - share) * (1 - share) * f.pose.run;
             if (strength < 0.004)
                 continue;
             p.setOpacity(strength);
-            p.drawImage(QRectF(ghost.at + shift - QPointF(size.width(), size.height()) * (grow - 1) / 2, size * grow), ghost.image);
+            p.drawImage(QRectF(corner + shift - QPointF(shown.width(), shown.height()) * (grow - 1) / 2, shown * grow), ghost.image);
         }
     }
     // flickers on like a projection

@@ -17,7 +17,7 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 
-internal enum class Act { Open, Home, Wear, Unequip, ShowOthers, TrailOn, TrailClassic, TrailSurge, TrailFast, WearTrailItem, HackKey, HackTime, HackReadout, HackAllow, Status, Leave }
+internal enum class Act { Open, Home, Wear, Unequip, ShowOthers, TrailOn, TrailClassic, TrailSurge, TrailFast, WearTrailItem, HackKey, HackTime, HackReadout, HackSound, HackAllow, Status, Leave }
 
 private val PLACES = Place.entries.size
 
@@ -56,6 +56,7 @@ internal class Geometry {
     var hackKeyButton = Rect.Zero
     var hackTimes: List<Rect> = emptyList()
     var hackReadout = Rect.Zero
+    var hackSound = Rect.Zero
     var hackAllow = Rect.Zero
     var columns = 1
     var cellW = 0f
@@ -312,7 +313,7 @@ internal class WardrobeView(
         if (!listening) return
         stopListening()
         onSound()
-        change(WardrobePage.Quickhack(key, quickhack.seconds, quickhack.allow, quickhack.readout))
+        change(WardrobePage.Quickhack(key, quickhack.seconds, quickhack.allow, quickhack.readout, quickhack.sound))
     }
 
     private fun activate(hot: Hot) {
@@ -336,9 +337,10 @@ internal class WardrobeView(
                 onListening(true)
                 rebuild()
             }
-            Act.HackTime -> change(WardrobePage.Quickhack(q.key, hackTimes[hot.index], q.allow, q.readout))
-            Act.HackReadout -> change(WardrobePage.Quickhack(q.key, q.seconds, q.allow, !q.readout))
-            Act.HackAllow -> change(WardrobePage.Quickhack(q.key, q.seconds, !q.allow, q.readout))
+            Act.HackTime -> change(WardrobePage.Quickhack(q.key, hackTimes[hot.index], q.allow, q.readout, q.sound))
+            Act.HackReadout -> change(WardrobePage.Quickhack(q.key, q.seconds, q.allow, !q.readout, q.sound))
+            Act.HackSound -> change(WardrobePage.Quickhack(q.key, q.seconds, q.allow, q.readout, !q.sound))
+            Act.HackAllow -> change(WardrobePage.Quickhack(q.key, q.seconds, !q.allow, q.readout, q.sound))
             Act.Leave -> onLeave()
             Act.Status -> {}
         }
@@ -456,7 +458,9 @@ internal class WardrobeView(
         g.hackTimes = hackTimes.indices.map {
             box(g.panel.right - (hackTimes.size - it) * (chip + 6 * u) + 6 * u, g.hackKey.top + step + 3 * u, chip, row - 6 * u)
         }
-        g.hackReadout = box(panelX, g.hackKey.top + 2 * step, g.panel.width, row)
+        val half = g.panel.width / 2 // what you see and what you hear, side by side
+        g.hackReadout = box(panelX, g.hackKey.top + 2 * step, half - 14 * u, row)
+        g.hackSound = box(panelX + half, g.hackKey.top + 2 * step, half, row)
         g.hackAllow = box(panelX, g.hackKey.top + 3 * step, g.panel.width, row)
 
         // footer
@@ -525,6 +529,12 @@ internal class WardrobeView(
                         Hot(
                             g.hackReadout, Act.HackReadout, label = "Quickhack HUD, ${state(q.readout)}",
                             tip = "Shows who went dark and when you can go again, next to your crosshair. Switched off, your key just does it and nothing shows.",
+                        ),
+                    )
+                    add(
+                        Hot(
+                            g.hackSound, Act.HackSound, label = "Quickhack sound, ${state(q.sound)}",
+                            tip = "A quiet ding for you when your quickhack hits somebody. Nobody else hears it.",
                         ),
                     )
                     add(

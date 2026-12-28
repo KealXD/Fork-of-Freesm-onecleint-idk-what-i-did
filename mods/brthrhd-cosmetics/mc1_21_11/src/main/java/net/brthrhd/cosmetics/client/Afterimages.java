@@ -18,24 +18,31 @@ import net.minecraft.world.entity.Entity;
  * second; Surge leaves a longer, denser, brighter trail.
  */
 public final class Afterimages {
-    /** Classic: a short, light trail. How often a new afterimage is taken, and how long one takes to fade. */
-    static final long EVERY_MS = 55;
-    public static final long LIFE_MS = 420;
-    /** Surge: a long, dense, bright trail that hangs in the air and swells as it fades. */
-    static final long SURGE_EVERY_MS = 40;
-    static final long SURGE_LIFE_MS = 1300;
+    /**
+     * How a trail looks: how often a new afterimage is taken and how long one takes to fade (ms), its starting opacity
+     * (0-255), its size (1 is the player's) and how much it swells by the time it is gone, how close to the player (blocks)
+     * it isn't drawn because it would just tint them, and whether it holds its brightness for a while before fading.
+     */
+    public record Style(long every, long life, int alpha, float size, float swell, float near, boolean holds) {}
+
+    /** A short, light trail. */
+    static final Style CLASSIC = new Style(55, 420, 130, 1f, 0f, 0.3f, false);
+    /** A long, dense, bright trail that hangs in the air and swells as it fades. */
+    static final Style SURGE = new Style(40, 1300, 170, 1f, 0.12f, 0.3f, true);
+    /** The same two on the settings page, where the runner is large, slow and close by. A little smaller, so that
+     * the newest ones are inside the body where they overlap it, instead of flickering on its sides. */
+    static final Style PAGE_CLASSIC = new Style(80, 440, 165, 0.97f, 0f, 0.1f, false);
+    static final Style PAGE_SURGE = new Style(90, 1250, 150, 0.97f, 0.12f, 0.1f, false);
 
     /** Smoothed ground speed (blocks per tick) above which a sprint counts as "fast": plain sprinting, and
      * sprint-jumping, stay below it; sprinting with Speed II (or Speed I while sprint-jumping) gets above it. */
     static final double FAST = 0.375;
 
     /**
-     * One afterimage: where the player was and a copy of their render state at that moment, plus how it is
-     * drawn: how long it lasts, its starting opacity (0-255), how much it swells by the time it is gone, and the
+     * One afterimage: where the player was and a copy of their render state at that moment, how it is drawn, and the
      * body's full pose relative to where they stood (filled in when it is first drawn; all zero until then).
      */
-    public record Ghost(long time, double x, double y, double z, AvatarRenderState state, long life, int alpha, float swell,
-                        org.joml.Matrix4f pose) {}
+    public record Ghost(long time, double x, double y, double z, AvatarRenderState state, Style style, org.joml.Matrix4f pose) {}
 
     /** Per frame: the renderer's pose for the player being drawn, before it turns and tilts their body. */
     private static AvatarRenderState baseOf;
@@ -86,22 +93,18 @@ public final class Afterimages {
             trail = new ArrayDeque<>();
             TRAILS.put(entity, trail);
         }
-        List<Ghost> live = next(trail, state, active, surge);
+        List<Ghost> live = next(trail, state, active, surge ? SURGE : CLASSIC);
         if (trail.isEmpty()) TRAILS.remove(entity);
         return live;
     }
 
     /** Moves a trail on to this frame: drops what has faded, takes a new afterimage of state if it's time for one. */
-    static List<Ghost> next(Deque<Ghost> trail, AvatarRenderState state, boolean active, boolean surge) {
+    static List<Ghost> next(Deque<Ghost> trail, AvatarRenderState state, boolean active, Style style) {
         long now = System.currentTimeMillis();
-        trail.removeIf(g -> now - g.time() > g.life());
-        long every = surge ? SURGE_EVERY_MS : EVERY_MS;
-        if (active && (trail.isEmpty() || now - trail.peekLast().time() >= every)) {
+        trail.removeIf(g -> now - g.time() > g.style().life());
+        if (active && (trail.isEmpty() || now - trail.peekLast().time() >= style.every())) {
             AvatarRenderState copy = copy(state);
-            if (copy != null) {
-                trail.addLast(surge ? new Ghost(now, state.x, state.y, state.z, copy, SURGE_LIFE_MS, 170, 0.12f, new org.joml.Matrix4f().zero())
-                                    : new Ghost(now, state.x, state.y, state.z, copy, LIFE_MS, 130, 0f, new org.joml.Matrix4f().zero()));
-            }
+            if (copy != null) trail.addLast(new Ghost(now, state.x, state.y, state.z, copy, style, new org.joml.Matrix4f().zero()));
         }
         return List.copyOf(trail);
     }

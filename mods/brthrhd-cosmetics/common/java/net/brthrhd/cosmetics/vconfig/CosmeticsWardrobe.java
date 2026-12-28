@@ -125,12 +125,12 @@ final class CosmeticsWardrobe implements WardrobePage {
     @Override
     public Quickhack quickhack() {
         Quickhacks.Settings q = hacks();
-        return new Quickhack(q.key(), q.seconds(), q.allow(), q.readout());
+        return new Quickhack(q.key(), q.seconds(), q.allow(), q.readout(), q.sound());
     }
 
     @Override
     public void change(Quickhack q) {
-        apply(store().selfPicks(), settings(), new Quickhacks.Settings(q.key, q.seconds, q.allow, q.readout));
+        apply(store().selfPicks(), settings(), new Quickhacks.Settings(q.key, q.seconds, q.allow, q.readout, q.sound));
     }
 
     @Override

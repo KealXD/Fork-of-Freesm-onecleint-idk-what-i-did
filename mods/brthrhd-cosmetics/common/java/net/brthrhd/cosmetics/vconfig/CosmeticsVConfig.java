@@ -55,6 +55,8 @@ public final class CosmeticsVConfig extends Config {
     @Switch(title = "Quickhack HUD", description = "Who went dark and when you can go again, next to your crosshair. Off: your key just does it and shows nothing.",
             subcategory = "Quickhacks")
     public static boolean hackReadout = true;
+    @Switch(title = "Quickhack sound", description = "A quiet ding for you when your quickhack hits somebody. Nobody else hears it.", subcategory = "Quickhacks")
+    public static boolean hackSound = true;
     @Switch(title = "Others can quickhack you", description = "Off: your screen never goes black, whoever tries.", subcategory = "Quickhacks")
     public static boolean allowHacks = true;
 
@@ -78,7 +80,7 @@ public final class CosmeticsVConfig extends Config {
     protected void initialize(boolean byConfigManager) {
         super.initialize(byConfigManager);
         for (String option : new String[] { "cape", "head", "back", "arms", "legs", "neural", "showOthers", "sprintSmear", "smearStyle", "smearFastOnly",
-                                            "hackTime", "hackReadout", "allowHacks" })
+                                            "hackTime", "hackReadout", "hackSound", "allowHacks" })
             addCallback(option, this::changed);
         addDependency("smearStyle", "sprintSmear");
         addDependency("smearFastOnly", "sprintSmear");
@@ -140,6 +142,7 @@ public final class CosmeticsVConfig extends Config {
             quiet("smearFastOnly", store.smearFastOnlySetting());
             quiet("hackTime", hackIndex(store.quickhacks().settings().seconds()));
             quiet("hackReadout", store.quickhacks().settings().readout());
+            quiet("hackSound", store.quickhacks().settings().sound());
             quiet("allowHacks", store.quickhacks().settings().allow());
         } catch (Throwable t) {
             BrthrhdCosmeticsCommon.LOG.debug("BRTHRHD Cosmetics: V Config sync: {}", t.toString());
@@ -189,6 +192,6 @@ public final class CosmeticsVConfig extends Config {
         Quickhacks.Settings hacks = store.quickhacks().settings();
         store.applyInGame(new Selection(ids[0], ids[1], ids[2], ids[3], ids[4], ids[5]), showOthers, sprintSmear, smearStyle == 1, smearFastOnly,
                            new Quickhacks.Settings(hacks.key(), hackTime == hackIndex(hacks.seconds()) ? hacks.seconds() : Quickhacks.SECONDS[hackTime], allowHacks,
-                                                   hackReadout));
+                                                   hackReadout, hackSound));
     }
 }

@@ -138,12 +138,16 @@ class CyberwareScene {
         float time;
         QImage image;
         QPointF at;
+        // what it was drawn from and with, to put it in its place again when the view has moved since
+        FigureRenderer::Pose pose;
+        FigureRenderer::Camera camera;
     };
     /** What a frame's strips share, worked out once. */
     struct Shared;
 
     void prepare(const Frame& f);
     void renderFigure(const Frame& f);
+    void turnGhosts(const Frame& f, const QRect& area, qreal dpr);
     /** Draws the rows from top to bottom; what lies outside them doesn't have to be cut off neatly. */
     void paint(QPainter& p, const Frame& f, const Shared& shared, qreal top, qreal bottom) const;
     void paintStage(QPainter& p, const Frame& f, const Shared& shared, bool front, qreal top, qreal bottom) const;
