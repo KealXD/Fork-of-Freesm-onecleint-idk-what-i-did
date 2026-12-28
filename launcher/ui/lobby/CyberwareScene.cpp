@@ -770,6 +770,17 @@ CyberwareScene::Cards CyberwareScene::renderCards(QThreadPool* pool,
         cam.centre = { size.width() * static_cast<qreal>(shift), size.height() * 0.52 };
         FigureRenderer::Pose pose;
         pose.run = 1;
+        // tall headwear has to fit too: see how high it reaches with room to spare, and step back if that is too high
+        {
+            auto roomy = cam;
+            roomy.centre.ry() += size.height();
+            pose.phase = 0;  // the top of the bounce
+            QPointF at;
+            if (!figure.render(size + QSize(0, size.height()), 0.5, roomy, pose, at).isNull()) {
+                const qreal tallest = roomy.centre.y() - at.y() - 1.6 * static_cast<qreal>(cam.scale);  // less some of the glow's margin
+                cam.scale *= static_cast<float>(qMin(1.0, cam.centre.y() / qMax(1.0, tallest)));
+            }
+        }
         const QPointF back = FigureRenderer::project(cam, { 0, 16, -1 }) - FigureRenderer::project(cam, { 0, 16, 0 });
         for (int i = ghosts; i >= 0; i--) {
             pose.phase = 1.1f - static_cast<float>(i) * 0.62f;
