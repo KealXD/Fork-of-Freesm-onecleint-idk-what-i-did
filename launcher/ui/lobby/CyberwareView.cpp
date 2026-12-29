@@ -152,6 +152,8 @@ void CyberwareView::setWorn(Place place, const QString& id)
     if (m_places[place].worn == id)
         return;
     m_places[place].worn = id;
+    if (m_place >= 0 && !hasPlace(m_place))  // the game took the Sandevistan off while its afterimages were open here
+        goHome();
     updateOutfit();
     rebuildLayout();
     wake();
@@ -224,9 +226,9 @@ const CyberwareView::Item* CyberwareView::shownItem() const
     return itemOf(m_lastPlace, m_places[static_cast<size_t>(m_lastPlace)].worn);
 }
 
-bool CyberwareView::wearsSpine() const
+bool CyberwareView::hasPlace(int place) const
 {
-    return m_places[Back].worn == kSpine;
+    return place != Trail || m_places[Back].worn == kSpine;
 }
 
 FigureRenderer::Outfit CyberwareView::wornOutfit() const
@@ -238,8 +240,7 @@ void CyberwareView::updateOutfit()
 {
     auto outfit = wornOutfit();
     if (m_place == Trail) {
-        outfit.back = kSpine;  // what the afterimages come from
-        outfit.cape.clear();
+        outfit.cape.clear();  // in the way of the Sandevistan
     } else if (m_place >= 0 && m_hover >= 0 && m_hover < m_hots.size() && m_hots[m_hover].act == Act::Equip) {
         const QString& id = m_hots[m_hover].id;
         switch (m_place) {
@@ -414,14 +415,6 @@ void CyberwareView::activate(const Hot& hot)
         case Act::TrailFast:
             edit([](Options& o) { o.fastOnly = !o.fastOnly; });
             break;
-        case Act::WearSpine:
-            m_places[Back].worn = kSpine;
-            m_scan = 0;
-            updateOutfit();
-            rebuildLayout();
-            wake();
-            emit picked(Back, kSpine);
-            break;
         case Act::HackKey:
             listen(!m_listening);
             break;
@@ -485,10 +478,18 @@ void CyberwareView::rebuildLayout()
     const qreal top = 92 * u, bottom = h - 74 * u;
     const qreal tile = 94 * u, head = 24 * u, blockH = tile + head;
     const qreal near = qBound(196 * u, w * 0.180, 330 * u);
+    const bool trail = hasPlace(Trail);
+    if (trail != m_trailShown) {
+        m_trailShown = trail;
+        m_kept.clear();  // the places next to it move
+    }
     for (int i = 0; i < PlaceCount; i++) {
+        if (!hasPlace(i))
+            continue;
         const bool left = i < CyberwareScene::kLeftPlaces;
-        const int rows = left ? CyberwareScene::kLeftPlaces : PlaceCount - CyberwareScene::kLeftPlaces;
-        const int row = left ? i : i - CyberwareScene::kLeftPlaces;
+        // two on a side sit across from the middle two of four
+        const int rows = left || !trail ? 4 : 3;
+        const int row = left ? i : trail ? i - Back : i == Back ? 1 : 2;
         const qreal inner = near + (row > 0 && row < rows - 1 ? 38 * u : 0);
         const qreal outer = qMin(inner + 306 * u, w / 2 - margin - 26 * u);
         const qreal mid = qBound(top + blockH / 2, top + (bottom - top) * (rows == 4 ? 0.12 + 0.2533 * row : 0.17 + 0.33 * row), bottom - blockH / 2);
@@ -500,8 +501,10 @@ void CyberwareView::rebuildLayout()
     // a place open: tabs, the character, the list
     const qreal tabH = 58 * u, tabGap = 8 * u, tabsH = int(PlaceCount) * tabH + (int(PlaceCount) - 1) * tabGap;
     const qreal tabTop = (h - tabsH) / 2 + 4 * u;
-    for (int i = 0; i < PlaceCount; i++)
-        g.tabs[i] = QRectF(margin, tabTop + i * (tabH + tabGap), 66 * u, tabH);
+    // (the tabs keep their places when the afterimages' comes or goes, but for the one below it)
+    for (int i = 0, n = 0; i < PlaceCount; i++)
+        if (hasPlace(i))
+            g.tabs[i] = QRectF(margin, tabTop + n++ * (tabH + tabGap), 66 * u, tabH);
     const qreal panelX = qMin(w * 0.47, w - margin - 470 * u);
     g.panel = QRectF(panelX, 78 * u, w - margin - panelX, h - (78 + 70) * u);
     g.details = QRectF(g.panel.left(), g.panel.bottom() - 148 * u, g.panel.width(), 148 * u);
@@ -540,9 +543,6 @@ void CyberwareView::rebuildLayout()
 
     // afterimages
     qreal y = g.panel.top() + 82 * u;
-    m_geo.trailWear = QRectF(g.panel.left(), y, g.panel.width(), 60 * u);
-    if (!wearsSpine())
-        y += 74 * u;
     m_geo.trailOn = QRectF(g.panel.left(), y, g.panel.width(), 46 * u);
     y += 46 * u + 28 * u;
     const qreal room = g.panel.bottom() - y - 62 * u;
@@ -584,12 +584,12 @@ QList<CyberwareView::Hot> CyberwareView::hots() const
     auto state = [](bool on) { return on ? tr("on") : tr("off"); };
     if (m_place < 0) {
         for (int i = 0; i < PlaceCount; i++) {
+            if (!hasPlace(i))
+                continue;
             const auto& info = m_places[static_cast<size_t>(i)];
             QString what;
             if (i == Trail)
-                what = !wearsSpine()     ? tr("needs the Sandevistan")
-                       : m_options.trail ? (m_options.surge ? tr("Surge") : tr("Classic"))
-                                         : tr("off");
+                what = !m_options.trail ? tr("off") : m_options.surge ? tr("Surge") : tr("Classic");
             else if (const auto item = itemOf(i, info.worn))
                 what = item->name;
             else
@@ -599,11 +599,10 @@ QList<CyberwareView::Hot> CyberwareView::hots() const
     } else {
         list << Hot{ g.back, Act::Home, 0, {}, tr("Back"), {} };
         for (int i = 0; i < PlaceCount; i++)
-            list << Hot{ g.tabs[i], Act::Open, i, {}, m_places[static_cast<size_t>(i)].name, m_places[static_cast<size_t>(i)].name };
+            if (hasPlace(i))
+                list << Hot{ g.tabs[i], Act::Open, i, {}, m_places[static_cast<size_t>(i)].name, m_places[static_cast<size_t>(i)].name };
         const auto& info = m_places[static_cast<size_t>(m_place)];
         if (m_place == Trail) {
-            if (!wearsSpine())
-                list << Hot{ g.trailWear, Act::WearSpine, 0, {}, tr("Wear the Sandevistan"), {} };
             list << Hot{ g.trailOn, Act::TrailOn, 0, {}, tr("Afterimages when sprinting") + ", " + state(m_options.trail), {} };
             list << Hot{ g.trailClassic, Act::TrailClassic, 0, {}, tr("Classic"), {}, m_options.trail };
             list << Hot{ g.trailSurge, Act::TrailSurge, 0, {}, tr("Surge"), {}, m_options.trail };
@@ -876,10 +875,11 @@ CyberwareScene::Frame CyberwareView::frame() const
     pose.scan = m_scan <= 1.0f && m_animated ? m_scan : -1.0f;
     for (int i = 0; i < PlaceCount; i++) {
         auto& wire = f.wires[static_cast<size_t>(i)];
+        wire.shown = hasPlace(i);
         wire.tile = m_geo.home[i];
         wire.heat = static_cast<float>(heat(Hot{ {}, Act::Open, i, {}, {}, {} }.key()));
         wire.bracket = m_place < 0 ? wire.heat : 0;
-        wire.filled = i == Trail ? wearsSpine() && m_options.trail : !m_places[static_cast<size_t>(i)].worn.isEmpty();
+        wire.filled = i == Trail ? m_options.trail : !m_places[static_cast<size_t>(i)].worn.isEmpty();
         if (wire.bracket > pose.highlight)
             pose.highlight = wire.bracket, pose.highlightSlot = wornSlot(i);
     }
@@ -1525,8 +1525,7 @@ void CyberwareView::paintPlace(QPainter& p, int i, qreal hover) const
     const QRectF& tile = m_geo.home[i];
 
     const auto worn = i == Trail ? nullptr : itemOf(i, info.worn);
-    const bool spine = wearsSpine();
-    const bool filled = i == Trail ? spine && m_options.trail : worn != nullptr;
+    const bool filled = i == Trail ? m_options.trail : worn != nullptr;
 
     // wide wings reach behind the words: keep those readable
     QLinearGradient shade(left ? tile.left() : tile.right(), 0, left ? block.left() : block.right(), 0);
@@ -1557,7 +1556,7 @@ void CyberwareView::paintPlace(QPainter& p, int i, qreal hover) const
 
     if (i == Trail) {
         p.save();
-        if (!spine || !m_options.trail)
+        if (!m_options.trail)
             p.setOpacity(p.opacity() * 0.55);
         paintTile(p, tile, m_trailIcon, hover, filled, m_trailIcon.isNull(), focused(Act::Open, i));
         p.restore();
@@ -1577,10 +1576,8 @@ void CyberwareView::paintPlace(QPainter& p, int i, qreal hover) const
                              : QRectF(tile.right() + textGap, tile.top(), block.right() - tile.right() - textGap, tile.height());
     QString name, note;
     if (i == Trail) {
-        name = !spine || !m_options.trail ? tr("Off") : m_options.surge ? tr("Surge") : tr("Classic");
-        note = !spine                                  ? tr("Needs the Sandevistan")
-               : m_options.trail && m_options.fastOnly ? tr("Speed II sprints")
-                                                       : tr("When you sprint");
+        name = !m_options.trail ? tr("Off") : m_options.surge ? tr("Surge") : tr("Classic");
+        note = m_options.trail && m_options.fastOnly ? tr("Speed II sprints") : tr("When you sprint");
     } else if (worn) {
         name = worn->name;
         note = i == Neural ? tr("Key %1, %2 s").arg(GameKeys::label(m_options.hackKey)).arg(m_options.hackSeconds) : worn->type;
@@ -1614,6 +1611,8 @@ void CyberwareView::paintHome(QPainter& p, qreal amount)
 {
     const qreal u = m_geo.u;
     for (int i = 0; i < PlaceCount; i++) {
+        if (!hasPlace(i))
+            continue;
         const bool left = i < CyberwareScene::kLeftPlaces;
         const qreal hover = heat(Hot{ {}, Act::Open, i, {}, {}, {} }.key());
         const qreal in = easeOut((m_boot - 0.18 - i * 0.06) / 0.5) * amount;
@@ -1626,8 +1625,7 @@ void CyberwareView::paintHome(QPainter& p, qreal amount)
             paintPlace(p, i, hover);
         } else {  // untouched ones are drawn once and kept
             const auto& info = m_places[static_cast<size_t>(i)];
-            const QString key = i == Trail ? QStringLiteral("block:trail:%1:%2:%3:%4")
-                                                 .arg(wearsSpine())
+            const QString key = i == Trail ? QStringLiteral("block:trail:%1:%2:%3")
                                                  .arg(m_options.trail)
                                                  .arg(m_options.surge)
                                                  .arg(m_options.fastOnly)
@@ -1734,6 +1732,8 @@ void CyberwareView::paintPanel(QPainter& p, qreal amount)
     p.setOpacity(smooth(amount));
     p.translate(-(1 - easeOut(amount)) * 60 * u, 0);
     for (int i = 0; i < PlaceCount; i++) {
+        if (!hasPlace(i))
+            continue;
         const bool open = i == m_lastPlace;
         const qreal hover = open ? 0 : heat(Hot{ {}, Act::Open, i, {}, {}, {} }.key());
         if (hover > 0 || focused(Act::Open, i))
@@ -1743,7 +1743,7 @@ void CyberwareView::paintPanel(QPainter& p, qreal amount)
                  QStringLiteral("tab:%1:%2:%3")
                      .arg(i)
                      .arg(open)
-                     .arg(i == Trail ? QString::number(wearsSpine() && m_options.trail) : m_places[static_cast<size_t>(i)].worn),
+                     .arg(i == Trail ? QString::number(m_options.trail) : m_places[static_cast<size_t>(i)].worn),
                  m_geo.tabs[i].adjusted(-8 * u, -3 * u, 3 * u, 3 * u), [&](QPainter& k) { paintTab(k, i, 0); });
     }
     p.restore();
@@ -1768,7 +1768,7 @@ void CyberwareView::paintTab(QPainter& p, int i, qreal hover) const
     if (!icon.isNull()) {
         const qreal side = r.height() - 10 * u;
         p.save();
-        if (i == Trail && !(wearsSpine() && m_options.trail))
+        if (i == Trail && !m_options.trail)
             p.setOpacity(p.opacity() * 0.5);
         p.drawPixmap(QPointF(r.center().x() - side / 2, r.center().y() - side / 2), scaled(icon, side));
         p.restore();
@@ -1965,19 +1965,6 @@ void CyberwareView::orderTrailCards()
 void CyberwareView::paintTrailPanel(QPainter& p)
 {
     const qreal u = m_geo.u;
-    if (!wearsSpine()) {
-        const QRectF& r = m_geo.trailWear;
-        const qreal hover = heat(Hot{ {}, Act::WearSpine, 0, {}, {}, {} }.key());
-        p.setPen(QPen(kYellow, 1.3 * u));
-        p.setBrush(QColor(0x33, 0x2c, 0x07, 215));
-        p.drawPath(plate(r, 12 * u));
-        p.fillRect(QRectF(r.left(), r.top(), 4 * u, r.height()), kYellow);
-        const QString action = tr("EQUIP");
-        const QRectF button(r.right() - 112 * u, r.top() + 13 * u, 96 * u, r.height() - 26 * u);
-        write(p, QRectF(r.left() + 20 * u, r.top(), button.left() - r.left() - 30 * u, r.height()), Qt::AlignLeft | Qt::AlignVCenter,
-              tr("Only the Sandevistan leaves afterimages"), face(18, QFont::DemiBold, 0.2), kText);
-        paintButton(p, button, action, hover, true, true, focused(Act::WearSpine));
-    }
     paintSwitch(p, m_geo.trailOn, tr("Leave afterimages when sprinting"), m_options.trail,
                 heat(Hot{ {}, Act::TrailOn, 0, {}, {}, {} }.key()), true, focused(Act::TrailOn));
     p.save();

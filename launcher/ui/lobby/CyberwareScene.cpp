@@ -630,7 +630,8 @@ void CyberwareScene::paint(QPainter& p, const Frame& f, const Shared& shared, qr
         for (int i = 0; i < kPlaces; i++)
             paintBracket(p, f, i, f.wires[static_cast<size_t>(i)].bracket);
         for (int i = 0; i < kPlaces; i++)
-            paintWire(p, f, i, easeOut((f.boot - 0.55 - i * 0.05) / 0.55) * smooth(home * 1.6 - 0.6));
+            if (f.wires[static_cast<size_t>(i)].shown)
+                paintWire(p, f, i, easeOut((f.boot - 0.55 - i * 0.05) / 0.55) * smooth(home * 1.6 - 0.6));
     }
     if (panel > 0) {
         // the character goes dark behind the list, and behind the other places

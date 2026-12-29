@@ -281,7 +281,7 @@ internal class WardrobePainter(private val view: WardrobeView, private val ink: 
     }
 
     /** An id nobody here knows (from a newer launcher, say) is nothing worn. */
-    private fun isFilled(at: Place) = if (at == Place.TRAIL) view.wearsTrailItem && view.settings.trail else view.itemOf(at, view.wornAt(at)) != null
+    private fun isFilled(at: Place) = if (at == Place.TRAIL) view.settings.trail else view.itemOf(at, view.wornAt(at)) != null
 
     private fun heatOf(at: Place) = view.heat(Act.Open, at.ordinal)
 
@@ -367,8 +367,7 @@ internal class WardrobePainter(private val view: WardrobeView, private val ink: 
         val tile = geo.home[i]
         val on = if (at == Place.TRAIL) null else view.itemOf(at, view.wornAt(at))
         val s = view.settings
-        val able = view.wearsTrailItem
-        val filled = if (at == Place.TRAIL) able && s.trail else on != null
+        val filled = if (at == Place.TRAIL) s.trail else on != null
 
         // wide wings reach behind the words: keep those readable
         val dark = Color(0xFF0C0407)
@@ -408,7 +407,7 @@ internal class WardrobePainter(private val view: WardrobeView, private val ink: 
         val note: String
         if (at == Place.TRAIL) {
             name = if (!filled) "Off" else if (s.surge) "Surge" else "Classic"
-            note = if (!able) "Needs the Sandevistan" else if (s.trail && s.fastOnly) "Speed II sprints" else "When you sprint"
+            note = if (s.trail && s.fastOnly) "Speed II sprints" else "When you sprint"
         } else {
             name = on?.name ?: "Empty"
             note = if (at == Place.NEURAL && on != null) "Key ${view.keyName(view.quickhack.key)}, ${view.quickhack.seconds} s" else on?.type ?: "${items.size} available"
@@ -433,9 +432,9 @@ internal class WardrobePainter(private val view: WardrobeView, private val ink: 
     }
 
     private fun home(amount: Float) {
-        for (at in Place.entries) bracket(at, if (view.place == null) heatOf(at) * smooth(view.boot * 2f - 1f) else 0f)
-        for (at in Place.entries) wire(at, easeOut((view.boot - 0.55f - at.ordinal * 0.05f) / 0.55f) * smooth(amount * 1.6f - 0.6f))
-        for (at in Place.entries) {
+        for (at in view.places) bracket(at, if (view.place == null) heatOf(at) * smooth(view.boot * 2f - 1f) else 0f)
+        for (at in view.places) wire(at, easeOut((view.boot - 0.55f - at.ordinal * 0.05f) / 0.55f) * smooth(amount * 1.6f - 0.6f))
+        for (at in view.places) {
             val shown = easeOut((view.boot - 0.18f - at.ordinal * 0.06f) / 0.5f) * amount
             ink.faded(shown) { ink.moved((if (at.ordinal < LEFT_PLACES) -1 else 1) * 46 * u * (1 - shown), 0f) { block(at, heatOf(at)) } }
         }
@@ -495,7 +494,7 @@ internal class WardrobePainter(private val view: WardrobeView, private val ink: 
 
         // the other places
         shade(Rect(0f, 0f, geo.tabs[0].right + 46 * u, h), Color(0xFF0B0407), 0.8f * smooth(amount), 0f)
-        ink.faded(smooth(amount)) { ink.moved(-(1 - easeOut(amount)) * 60 * u, 0f) { for (to in Place.entries) tab(to) } }
+        ink.faded(smooth(amount)) { ink.moved(-(1 - easeOut(amount)) * 60 * u, 0f) { for (to in view.places) tab(to) } }
     }
 
     private fun tab(at: Place) {
@@ -509,7 +508,7 @@ internal class WardrobePainter(private val view: WardrobeView, private val ink: 
         if (open) ink.fill(box(r.left - 5 * u, r.top, 3 * u, r.height), Red)
         val icon = if (at == Place.TRAIL) view.picture(at, "icon") else view.itemOf(at, view.wornAt(at))?.let { view.picture(at, it.id) }
         if (icon != null) {
-            val dim = at == Place.TRAIL && !(view.wearsTrailItem && view.settings.trail)
+            val dim = at == Place.TRAIL && !view.settings.trail
             ink.picture(icon, Rect(r.center, r.height / 2 - 5 * u), if (dim) 0.5f else 1f)
         } else {
             ink.write(r.grow(-4 * u, 0f), Side.Middle, view.page.name(at).uppercase(), Face(14f, 700, 0.8f), mix(Muted, Cyan, hover))
@@ -614,16 +613,6 @@ internal class WardrobePainter(private val view: WardrobeView, private val ink: 
 
     private fun trailPanel() {
         val s = view.settings
-        if (!view.wearsTrailItem) {
-            val r = geo.trailWear
-            val path = plate(r, 12 * u)
-            ink.fill(path, Color(0xD7332C07))
-            ink.stroke(path, Yellow, 1.3f * u)
-            ink.fill(box(r.left, r.top, 4 * u, r.height), Yellow)
-            val button = box(r.right - 112 * u, r.top + 13 * u, 96 * u, r.height - 26 * u)
-            ink.write(Rect(r.left + 20 * u, r.top, button.left - 10 * u, r.bottom), Side.Left, "Only the Sandevistan leaves afterimages", Face(18f, 600, 0.2f), Text)
-            button(button, "EQUIP", view.heat(Act.WearTrailItem), true, view.focused(Act.WearTrailItem))
-        }
         switch(geo.trailOn, "Leave afterimages when sprinting", s.trail, view.heat(Act.TrailOn), true, view.focused(Act.TrailOn))
         ink.faded(if (s.trail) 1f else 0.4f) {
             ink.write(box(geo.trailClassic.left, geo.trailClassic.top - 25 * u, 200 * u, 20 * u), Side.Left, "STYLE", Face(15f, 700, 2f), Red)

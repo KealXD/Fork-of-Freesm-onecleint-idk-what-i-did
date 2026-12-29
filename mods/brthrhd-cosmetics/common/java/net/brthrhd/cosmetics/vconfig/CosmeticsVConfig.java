@@ -23,6 +23,8 @@ import org.polyfrost.oneconfig.api.config.v1.annotations.Switch;
 @SuppressWarnings("unused")
 public final class CosmeticsVConfig extends Config {
     private static final String[] SLOTS = Catalogue.SLOTS;
+    private static final String SPINE = "chrono_spine";
+    private static final String[] TRAIL_OPTIONS = { "sprintSmear", "smearStyle", "smearFastOnly" };
 
     @Dropdown(title = "Cape", subcategory = "Wearing", options = { "None" })
     public static int cape = 0;
@@ -84,6 +86,14 @@ public final class CosmeticsVConfig extends Config {
             addCallback(option, this::changed);
         addDependency("smearStyle", "sprintSmear");
         addDependency("smearFastOnly", "sprintSmear");
+        try {
+            // afterimages are only there to set up while you wear what leaves them
+            for (String option : TRAIL_OPTIONS)
+                getProperty(option).addDisplayCondition(() -> SPINE.equals(id(2, back, "")) ? Property.Display.SHOWN : Property.Display.HIDDEN);
+            addCallback("back", this::showTrailOptions);
+        } catch (Throwable t) { // another OneConfig: they just stay
+            BrthrhdCosmeticsCommon.LOG.debug("BRTHRHD Cosmetics: V Config conditions: {}", t.toString());
+        }
         CosmeticsStore store = BrthrhdCosmeticsCommon.store();
         if (store != null)
             store.onReload = () -> {
@@ -144,10 +154,18 @@ public final class CosmeticsVConfig extends Config {
             quiet("hackReadout", store.quickhacks().settings().readout());
             quiet("hackSound", store.quickhacks().settings().sound());
             quiet("allowHacks", store.quickhacks().settings().allow());
+            showTrailOptions();
         } catch (Throwable t) {
             BrthrhdCosmeticsCommon.LOG.debug("BRTHRHD Cosmetics: V Config sync: {}", t.toString());
         } finally {
             syncing = false;
+        }
+    }
+
+    private void showTrailOptions() {
+        for (String option : TRAIL_OPTIONS) {
+            Property<?> p = getProperty(option);
+            if (p != null) p.revaluateDisplay();
         }
     }
 

@@ -119,7 +119,7 @@ Two full suits, **Trauma Team** and **MaxTac**, cover the head, chest and back, 
 
 The tab is laid out like the cyberware screen in Cyberpunk 2077: your own character (your skin) stands in the
 middle and the seven places something can go (head, neural, arms, legs, back, afterimages, cape) sit around it, each wired
-to its part of the body. Clicking a place turns the camera to it and opens what fits there; pointing at an item
+to its part of the body. Afterimages is only there while you wear the Sandevistan, which leaves them. Clicking a place turns the camera to it and opens what fits there; pointing at an item
 tries it on, clicking it equips it. Drag the character to turn it, scroll over it to zoom, right-click or Escape
 goes back, and the arrow keys, Tab and Enter work too. Statuses (your sign-in, the selected instance, the last
 game) are the lights at the bottom right; point at one for the details. Everything on it is drawn by

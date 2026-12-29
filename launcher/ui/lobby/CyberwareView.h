@@ -136,7 +136,6 @@ class CyberwareView : public QWidget {
         TrailClassic,
         TrailSurge,
         TrailFast,
-        WearSpine,
         HackKey,
         HackTime,  // index in Cosmetics::kHackSeconds
         HackReadout,
@@ -174,7 +173,7 @@ class CyberwareView : public QWidget {
         QRectF inGame, showOthers;
         QList<QRectF> status;
         bool statusWords = true;
-        QRectF trailOn, trailClassic, trailSurge, trailFast, trailWear;
+        QRectF trailOn, trailClassic, trailSurge, trailFast;
         QRectF hacks, hackKey, hackKeyButton, hackReadout, hackSound, hackAllow;
         QList<QRectF> hackTimes;
         int columns = 1;
@@ -205,7 +204,8 @@ class CyberwareView : public QWidget {
     const Item* itemOf(int place, const QString& id) const;
     /** The item the details strip is about: the one pointed at, else the one worn. */
     const Item* shownItem() const;
-    bool wearsSpine() const;
+    /** Whether a place is there at all: only the Sandevistan leaves afterimages, so their place comes and goes with it. */
+    bool hasPlace(int place) const;
     QRectF cell(int index) const;
     int cellCount() const;
     qreal maxScroll() const;
@@ -288,6 +288,7 @@ class CyberwareView : public QWidget {
     QImage m_picture;
     bool m_late = false;  // it was time for a frame while one was still being drawn
     int m_trailId = 0;
+    bool m_trailShown = false;  // whether the layout has the afterimages' place in it
     QElapsedTimer m_ordered;
     float m_cost = 10;  // how long a frame takes, in ms
     QFutureWatcher<CyberwareScene::Cards> m_cards;

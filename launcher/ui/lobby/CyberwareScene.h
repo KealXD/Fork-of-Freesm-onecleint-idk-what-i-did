@@ -106,6 +106,7 @@ class CyberwareScene {
         int trailId = 0;  // a different number starts over with an empty trail
 
         struct Wire {
+            bool shown = true;
             QRectF tile;
             float heat = 0;
             float bracket = 0;

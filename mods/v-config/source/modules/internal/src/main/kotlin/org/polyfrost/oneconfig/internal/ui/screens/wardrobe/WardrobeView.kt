@@ -17,7 +17,7 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 
-internal enum class Act { Open, Home, Wear, Unequip, ShowOthers, TrailOn, TrailClassic, TrailSurge, TrailFast, WearTrailItem, HackKey, HackTime, HackReadout, HackSound, HackAllow, Status, Leave }
+internal enum class Act { Open, Home, Wear, Unequip, ShowOthers, TrailOn, TrailClassic, TrailSurge, TrailFast, HackKey, HackTime, HackReadout, HackSound, HackAllow, Status, Leave }
 
 private val PLACES = Place.entries.size
 
@@ -46,7 +46,6 @@ internal class Geometry {
     var details = Rect.Zero
     var showOthers = Rect.Zero
     var status: List<Rect> = emptyList()
-    var trailWear = Rect.Zero
     var trailOn = Rect.Zero
     var trailClassic = Rect.Zero
     var trailSurge = Rect.Zero
@@ -187,7 +186,8 @@ internal class WardrobeView(
 
     fun itemOf(at: Place, id: String): WardrobePage.Item? = if (id.isEmpty()) null else items[at]?.firstOrNull { it.id == id }
 
-    val wearsTrailItem: Boolean get() = wornAt(Place.BACK) == page.trailItem()
+    /** The places there are: only one item leaves afterimages, so their place comes and goes with it. */
+    val places: List<Place> get() = if (wornAt(Place.BACK) == page.trailItem()) Place.entries else Place.entries - Place.TRAIL
 
     /** The picture of an item, or null while it is still loading (or when it has none). */
     fun picture(at: Place, id: String): Picture? {
@@ -219,8 +219,7 @@ internal class WardrobeView(
         f.cape = wornAt(Place.CAPE)
         val hot = hovered
         if (place == Place.TRAIL) {
-            f.back = page.trailItem() // what the afterimages come from
-            f.cape = ""
+            f.cape = "" // in the way of what the afterimages come from
         } else if (place != null && hot?.act == Act.Wear) {
             when (place) {
                 Place.HEAD -> f.head = hot.id
@@ -331,7 +330,6 @@ internal class WardrobeView(
             Act.TrailClassic -> change(WardrobePage.Settings(s.showOthers, s.trail, false, s.fastOnly))
             Act.TrailSurge -> change(WardrobePage.Settings(s.showOthers, s.trail, true, s.fastOnly))
             Act.TrailFast -> change(WardrobePage.Settings(s.showOthers, s.trail, s.surge, !s.fastOnly))
-            Act.WearTrailItem -> wear(Place.BACK, page.trailItem())
             Act.HackKey -> if (listening) stopListening() else {
                 listening = true
                 onListening(true)
@@ -398,10 +396,13 @@ internal class WardrobeView(
         val head = 24 * u
         val blockH = tile + head
         val near = (w * 0.18f).coerceIn(196 * u, 330 * u)
-        for (i in 0 until PLACES) {
+        val trail = Place.TRAIL in places
+        for (at in places) {
+            val i = at.ordinal
             val left = i < LEFT_PLACES
-            val rows = if (left) LEFT_PLACES else PLACES - LEFT_PLACES
-            val row = if (left) i else i - LEFT_PLACES
+            // two on a side sit across from the middle two of four
+            val rows = if (left || !trail) 4 else 3
+            val row = if (left) i else if (trail) i - LEFT_PLACES else if (at == Place.BACK) 1 else 2
             val inner = near + if (row in 1..rows - 2) 38 * u else 0f
             val outer = min(inner + 306 * u, w / 2 - margin - 26 * u)
             val mid = (top + (bottom - top) * (if (rows == 4) 0.12f + 0.2533f * row else 0.17f + 0.33f * row)).coerceIn(top + blockH / 2, max(top + blockH / 2, bottom - blockH / 2))
@@ -414,7 +415,8 @@ internal class WardrobeView(
         val tabH = 58 * u
         val tabGap = 8 * u
         val tabTop = (h - (PLACES * tabH + (PLACES - 1) * tabGap)) / 2 + 4 * u
-        for (i in 0 until PLACES) g.tabs[i] = box(margin, tabTop + i * (tabH + tabGap), 66 * u, tabH)
+        // (the tabs keep their places when the afterimages' comes or goes, but for the one below it)
+        places.forEachIndexed { n, at -> g.tabs[at.ordinal] = box(margin, tabTop + n * (tabH + tabGap), 66 * u, tabH) }
         val panelX = max(w * 0.47f, w - margin - 640 * u).coerceAtMost(w - margin - 470 * u)
         g.panel = Rect(panelX, 78 * u, w - margin, h - 70 * u)
         g.details = Rect(panelX, g.panel.bottom - 148 * u, g.panel.right, g.panel.bottom)
@@ -436,8 +438,6 @@ internal class WardrobeView(
 
         // afterimages
         var y = g.panel.top + 82 * u
-        g.trailWear = box(panelX, y, g.panel.width, 60 * u)
-        if (!wearsTrailItem) y += 74 * u
         g.trailOn = box(panelX, y, g.panel.width, 46 * u)
         y += 74 * u
         val cardH = (g.panel.bottom - y - 62 * u).coerceIn(120 * u, 230 * u)
@@ -484,18 +484,17 @@ internal class WardrobeView(
         fun state(on: Boolean) = if (on) "on" else "off"
         val open = place
         if (open == null) {
-            for (at in Place.entries) {
+            for (at in places) {
                 val what = when {
-                    at == Place.TRAIL -> if (!wearsTrailItem) "needs the Sandevistan" else if (!s.trail) "off" else if (s.surge) "Surge" else "Classic"
+                    at == Place.TRAIL -> if (!s.trail) "off" else if (s.surge) "Surge" else "Classic"
                     else -> itemOf(at, wornAt(at))?.name ?: "empty"
                 }
                 add(Hot(g.block[at.ordinal], Act.Open, at.ordinal, label = "${page.name(at)}, $what"))
             }
         } else {
             add(Hot(g.back, Act.Home, label = "Back"))
-            for (at in Place.entries) add(Hot(g.tabs[at.ordinal], Act.Open, at.ordinal, label = page.name(at), tip = page.name(at)))
+            for (at in places) add(Hot(g.tabs[at.ordinal], Act.Open, at.ordinal, label = page.name(at), tip = page.name(at)))
             if (open == Place.TRAIL) {
-                if (!wearsTrailItem) add(Hot(g.trailWear, Act.WearTrailItem, label = "Wear the Sandevistan"))
                 add(Hot(g.trailOn, Act.TrailOn, label = "Leave afterimages when sprinting, ${state(s.trail)}"))
                 add(Hot(g.trailClassic, Act.TrailClassic, label = "Classic", enabled = s.trail))
                 add(Hot(g.trailSurge, Act.TrailSurge, label = "Surge", enabled = s.trail))
@@ -563,6 +562,7 @@ internal class WardrobeView(
         val dt = seconds.coerceIn(0.001f, 0.05f)
         if (page.revision() != seen) {
             reload()
+            if (place != null && place !in places) goHome() // the launcher took off what the open afterimages come from
             rebuild()
             dress()
         }
