@@ -114,6 +114,8 @@ bool sameLine(const QString& version, const QString& base, int same)
 
 /** The ids V Config goes by, which mods made for OneConfig depend on */
 const QStringList kOneConfigIds{ "oneconfig", "oneconfigv1" };
+/** The library Emotecraft needs */
+constexpr const char* kAnimationLibrary = "player_animation_library";
 
 QJsonObject primaryFile(const QJsonObject& version)
 {
@@ -133,6 +135,8 @@ QString projectFor(const QString& modId)
         return "Ha28R6CL";
     if (modId == "polycompose")
         return "eHe8QhtD";
+    if (modId == kAnimationLibrary)
+        return "ha1mEyJS";
     return {};
 }
 
@@ -144,6 +148,8 @@ QString nameFor(const QString& modId)
         return "Fabric Language Kotlin";
     if (modId == "polycompose")
         return "PolyCompose";
+    if (modId == kAnimationLibrary)
+        return "Player Animation Library";
     return modId;
 }
 
@@ -470,7 +476,8 @@ void InstallVConfig::scanMods()
         if (!mod.mod_id().isEmpty())
             m_installed.insert(mod.mod_id(), { file, mod.version() });
         const auto dependsOn = mod.dependencies();
-        if (!dependsOn.contains(kOneConfigIds[0]) && !dependsOn.contains(kOneConfigIds[1]) && !dependsOn.contains("polycompose"))
+        if (!dependsOn.contains(kOneConfigIds[0]) && !dependsOn.contains(kOneConfigIds[1]) && !dependsOn.contains("polycompose") &&
+            !dependsOn.contains(kAnimationLibrary))
             continue;
         const ModMeta meta = readMeta(file);
         const QString why = whyNot(meta, m_mcVersion);
@@ -553,7 +560,11 @@ void InstallVConfig::turnOffMisfit(const Misfit& misfit)
 
 void InstallVConfig::collectNeeds()
 {
-    const auto depends = m_entry.value("depends").toObject();
+    auto depends = m_entry.value("depends").toObject();
+    // Not for V Config: Extras used to add Emotecraft with a Player Animation Library that was too old for it, and now sees
+    // both as installed. Any version will do for V Config itself, so it's only replaced when a mod needs a newer one.
+    if (m_installed.contains(kAnimationLibrary))
+        depends.insert(kAnimationLibrary, "*");
     for (auto it = depends.begin(); it != depends.end(); ++it) {
         const QString id = it.key();
         const QString project = projectFor(id);

@@ -192,7 +192,8 @@ way (Emotecraft 3.6.0 needs Player Animation Library 1.3.0, for example): the ne
 added, or a beta when no release does, and an installed library that's too old is replaced (the old jar stays as
 `.disabled`). Nothing goes into the mods folder until all of it fits. The OneConfig check also runs before each
 launch for every mod that uses OneConfig, whichever way it was added: one that doesn't fit is swapped (the old jar stays
-as `.disabled`) or turned off, and PolyCompose is updated when a mod needs a newer one. OneClient's own cosmetics and branding are not open source and are not used.
+as `.disabled`) or turned off, and PolyCompose is updated when a mod needs a newer one. So is Player
+Animation Library, which older launchers added in a version that was too old for Emotecraft. OneClient's own cosmetics and branding are not open source and are not used.
 
 The item pictures, descriptions and traits both screens show are made by `mods/brthrhd-cosmetics/loadout.py`
 (`textures/loadout/` and `loadout.json` in the mod, bundled by the launcher too). The font is Rajdhani (SIL Open

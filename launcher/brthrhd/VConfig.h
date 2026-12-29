@@ -94,6 +94,7 @@ bool turnOff(const QString& file);
  *
  * A mod that needs another OneConfig than the bundled V Config is swapped for its newest version that works with it, or
  * turned off when there is none, and the libraries are kept new enough for the mods that use OneConfig too.
+ * So is Player Animation Library for Emotecraft, which Extras adds.
  */
 class InstallVConfig : public LaunchStep {
     Q_OBJECT
@@ -149,7 +150,7 @@ class InstallVConfig : public LaunchStep {
     QStringList m_loaders;  // Modrinth loader names to ask for
     QStringList m_otherOneConfigs;
     QMultiHash<QString, Library> m_installed;  // enabled jars by mod id
-    QList<VConfig::ModMeta> m_users;           // the mods that use OneConfig and stay enabled
+    QList<VConfig::ModMeta> m_users;           // the mods that use OneConfig or one of the libraries and stay enabled
     QList<Misfit> m_misfits;
     QList<Need> m_needs;
     QStringList m_failed;
