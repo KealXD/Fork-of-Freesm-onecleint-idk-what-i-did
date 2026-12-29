@@ -213,6 +213,13 @@ class CapeCanvas : public QWidget {
     QPoint m_hoverPx;
 };
 
+/** The pixels of a cape texture that vanilla's elytra is made of, a row each; bit 0 is x = 22. The mod's CapeElytra has the same. */
+static constexpr quint32 kElytraShape[22] = {
+    0x03fe00, 0x000c00, 0x0ff000, 0x1ff000, 0x3fe000, 0x3fe000, 0x3fe000, 0x7fe000,
+    0x7fe000, 0x7fe000, 0x7fe000, 0xffc001, 0xffc001, 0xffc001, 0xffc001, 0xffc001,
+    0xff8001, 0xff8001, 0xff8001, 0xff0001, 0xff0001, 0xfe0001,
+};
+
 QImage CapeEditorDialog::compose(const QImage& outside, const QImage& inside, int scale)
 {
     const int k = qMax(1, scale);
@@ -233,13 +240,22 @@ QImage CapeEditorDialog::compose(const QImage& outside, const QImage& inside, in
     p.drawImage(r(11, 0, kW, 1), outside, bottom(outside));
     p.drawImage(r(0, 1, 1, kH), outside, left(outside));
     p.drawImage(r(11, 1, 1, kH), outside, right(outside));
-    // the elytra (10x20x2 at 22,0) wears the same picture
-    p.drawImage(r(24, 2, kW, 20), outside);
-    p.drawImage(r(36, 2, kW, 20), inside);
-    p.drawImage(r(22, 2, 2, 20), outside, left(outside));
-    p.drawImage(r(34, 2, 2, 20), outside, right(outside));
+    // the elytra (10x20x2 at 22,0) wears the same picture. Its boxes only look like wings because most of their texture is
+    // see-through, so just the pixels vanilla's elytra has are painted; the side facing outwards is the one at 36,2
+    QRegion wings;
+    for (int y = 0; y < 22; ++y)
+        for (int x = 0; x < 24; ++x)
+            if (kElytraShape[y] >> x & 1)
+                wings += r(22 + x, y, 1, 1);
+    p.setClipRegion(wings);
+    p.drawImage(r(36, 2, kW, 20), outside);
+    p.drawImage(r(22, 2, 2, 20), outside, right(outside));
+    p.drawImage(r(34, 2, 2, 20), outside, left(outside));
     p.drawImage(r(24, 0, kW, 2), outside, top(outside));
-    p.drawImage(r(34, 0, kW, 2), outside, bottom(outside));
+    p.drawImage(r(34, 0, kW, 2), outside, top(outside));
+    p.setCompositionMode(QPainter::CompositionMode_SourceAtop);
+    for (const QRect& edge : { r(22, 0, 24, 2), r(22, 2, 2, 20), r(34, 2, 2, 20) })
+        p.fillRect(edge, QColor(0, 0, 0, 64));
     return tex;
 }
 

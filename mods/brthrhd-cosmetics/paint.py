@@ -583,12 +583,19 @@ def cape_pixel(key, x, y, rng, W=10, H=16):
     raise SystemExit("unknown cape " + key)
 
 
+# which pixels vanilla's elytra is made of, a row each; bit 0 is x = 22 (CapeElytra.java has the same)
+ELYTRA = [
+    0x03fe00, 0x000c00, 0x0ff000, 0x1ff000, 0x3fe000, 0x3fe000, 0x3fe000, 0x7fe000,
+    0x7fe000, 0x7fe000, 0x7fe000, 0xffc001, 0xffc001, 0xffc001, 0xffc001, 0xffc001,
+    0xff8001, 0xff8001, 0xff8001, 0xff0001, 0xff0001, 0xfe0001,
+]
+
+
 def paint_cape(key):
     img = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
     rng = random.Random(key)
     W, H = 10, 16
     outer = [[cape_pixel(key, x, y, rng) for x in range(W)] for y in range(H)]
-    edge = shade(outer[0][0], 0.6)
     # vanilla layout (box 10x16x1 at 0,0): outer face at (1,1), inner face at (12,1), edges around
     for y in range(H):
         for x in range(W):
@@ -599,12 +606,17 @@ def paint_cape(key):
     for x in range(W):
         img.putpixel((1 + x, 0), (*shade(outer[0][x], 0.8), 255))
         img.putpixel((11 + x, 0), (*shade(outer[H - 1][x], 0.8), 255))
-    # elytra use the same texture: paint its region (22,0)-(46,22) from the cape design too
+    # elytra use the same texture, and only look like wings where vanilla's elytra has pixels (22,0)-(46,22)
     for y in range(22):
         for x in range(24):
-            c = outer[min(H - 1, y * H // 22)][min(W - 1, (x % 12) * W // 12)]
+            if not ELYTRA[y] >> x & 1:
+                continue
+            row = outer[max(0, y - 2) * H // 20]
+            if x >= 14 and y >= 2:
+                c = row[x - 14]  # the outward face
+            else:
+                c = shade(row[(x - 2) % W if y < 2 else W - 1 if x < 2 else 0], 0.75)
             img.putpixel((22 + x, y), (*c, 255))
-    del edge
     out = os.path.join(ASSETS, "textures", "cape", key + ".png")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     img.save(out)

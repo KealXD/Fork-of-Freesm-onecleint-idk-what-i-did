@@ -45,6 +45,7 @@ final class ModTextures {
                 image.close();
                 return false;
             }
+            CapeElytra.fix(image);
             DONE.add(path);
             Minecraft.getInstance().getTextureManager().register(path, new DynamicTexture(path::toString, image));
             return true;

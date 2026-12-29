@@ -175,7 +175,9 @@ game) are the lights at the bottom right; point at one for the details. Everythi
   (twice as wide as tall, 64–512 px wide) is used as it is; any other picture becomes the outside. Drawn
   capes are kept in `<data>/cosmetics/capes/c_<hash>.png`; pick one to get its Edit and Delete buttons. While
   you wear one, the launcher uploads it with `PUT /v1/cosmetics/capes` (raw PNG, at most 16 KB, 2:1,
-  10 per player) and everyone fetches it from `GET /v1/cosmetics/capes/<id>.png`.
+  10 per player) and everyone fetches it from `GET /v1/cosmetics/capes/<id>.png`. With an
+  elytra on, the cape's outside becomes the wings: the elytra part of the texture only has the pixels vanilla's elytra
+  has, and the mod (`CapeElytra`) gives older capes, whose elytra part was painted all over, the same shape.
 - The lobby stage shows what you and your party members wear.
 - In game the mod stays quiet in chat; it writes
   `config/brthrhd-cosmetics-status.json`. The Cosmetics tab shows it as the "Last game" light, including any

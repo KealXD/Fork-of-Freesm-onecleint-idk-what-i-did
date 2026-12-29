@@ -50,6 +50,7 @@ final class ModTextures {
                 image.close();
                 return false;
             }
+            CapeElytra.fix(image);
             DONE.add(path);
             register(path, image);
             return true;

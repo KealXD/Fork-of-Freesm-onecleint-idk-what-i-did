@@ -27,6 +27,7 @@
 #include <QTest>
 #include <QUrlQuery>
 
+#include "brthrhd/CapeEditorDialog.h"
 #include "party/GameActivityMonitor.h"
 #include "party/PartyTunnels.h"
 #include "party/PartyTypes.h"
@@ -422,6 +423,29 @@ class LobbyPartyTest : public QObject {
         QVERIFY(qRed(out.pixel(36, 32)) > 0);    // light spread outwards
         QVERIFY(qRed(out.pixel(32, 32)) < 255);  // and the peak got softer
         QCOMPARE(qRed(out.pixel(2, 2)), 0);      // far away stays dark
+    }
+
+    /** An elytra is two boxes whose texture is mostly see-through: painted all over, they look like two thick blocks. */
+    void drawnCapesHaveElytraWings()
+    {
+        for (const int k : { 1, 16 }) {
+            QImage outside(10 * k, 16 * k, QImage::Format_ARGB32), inside(outside.size(), QImage::Format_ARGB32);
+            outside.fill(Qt::red);
+            inside.fill(Qt::blue);
+            const QImage tex = CapeEditorDialog::compose(outside, inside, k);
+            const auto at = [&](int x, int y) { return tex.pixelColor(x * k + k / 2, y * k + k / 2); };
+            QCOMPARE(tex.size(), QSize(64 * k, 32 * k));
+            QCOMPARE(at(5, 8), QColor(Qt::red));  // the cape itself
+            QCOMPARE(at(16, 8), QColor(Qt::blue));
+            for (int y = 2; y < 22; ++y)
+                for (int x = 24; x < 34; ++x)
+                    QCOMPARE(at(x, y).alpha(), 0);  // the side against the player
+            QCOMPARE(at(40, 10), QColor(Qt::red));  // the wing, wearing the outside
+            QCOMPARE(at(36, 21).alpha(), 0);        // its cut away corner
+            QCOMPARE(at(45, 3).alpha(), 0);
+            QCOMPARE(at(35, 5).alpha(), 255);  // and its edge, a little darker
+            QVERIFY(at(35, 5).red() < 255);
+        }
     }
 };
 
