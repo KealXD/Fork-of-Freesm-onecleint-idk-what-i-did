@@ -5,7 +5,7 @@ concurrency:
   cancel-in-progress: true
 
 on:
-  # BRTHRHD Client: build downloadable Windows / Linux / macOS packages on every push to main
+  # BRTHRHD Client: build downloadable Windows / Linux packages on every push to main (macOS is discontinued)
   # (find them under Actions -> Build -> latest run -> Artifacts)
   push:
     branches: [ main ]
@@ -85,12 +85,6 @@ jobs:
             cmake-preset: windows_msvc
             vcvars-arch: arm64
             qt-version: 6.10.2
-
-          - os: macos-26
-            artifact-name: macOS
-            cmake-preset: macos_universal
-            macosx-deployment-target: 12.0
-            qt-version: 6.9.3
 
     runs-on: ${{ matrix.os }}
 
