@@ -95,16 +95,17 @@ class PartyClient : public QObject {
     const PartyPerson* findPerson(const QString& id) const;
     bool isFriend(const QString& id) const;
 
-    /** The badge other players see next to your name in game. The V needs premium, which a code activates. */
+    /** The badge other players see next to your name in game, and your name's colours. The V and the colours need premium, which a code activates. */
     struct Badge {
         bool known = false;  // the server has told (older ones don't have badges)
         bool premium = false;
         QString style = QStringLiteral("star");  // or "v"
         bool stars = true;                       // the ring around the V
+        QString nametag;                         // the name's colours, see NameColours
         QString picture() const { return style == "v" ? (stars ? "v_stars" : "v") : "star"; }
     };
     const Badge& badge() const { return m_badge; }
-    void setBadge(const QString& style, bool stars, ReplyCallback callback);
+    void setBadge(const QString& style, bool stars, const QString& nametag, ReplyCallback callback);
     void activatePremium(const QString& code, ReplyCallback callback);
 
     GameActivityMonitor* activity() const { return m_activity; }
@@ -215,6 +216,7 @@ class PartyClient : public QObject {
     bool m_allowOffline = false;
     QSet<QString> m_uploadedCapes;
     Badge m_badge;
+    quint64 m_badgeSave = 0;  // the newest change sent
     void applyBadge(const QJsonObject& badge);
     void fetchMemberCosmetics();
     /** Gets running games what they need for quickhacks, now and then a new one. */

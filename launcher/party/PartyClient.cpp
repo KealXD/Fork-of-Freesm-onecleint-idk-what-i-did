@@ -841,16 +841,20 @@ void PartyClient::applyBadge(const QJsonObject& badge)
         m_badge.premium = badge.value("premium").toBool();
         m_badge.style = badge.value("style").toString() == "v" ? "v" : "star";
         m_badge.stars = badge.value("stars").toBool(true);
+        m_badge.nametag = badge.value("nametag").toString();
         // others only get to see it when it's certain who you are
-        Cosmetics::setOwnBadge(m_me.uuid, cosmeticsSyncable() ? m_badge.picture() : QString());
+        Cosmetics::setOwnBadge(m_me.uuid, cosmeticsSyncable() ? m_badge.picture() : QString(), m_badge.nametag);
     }
     emit badgeChanged();
 }
 
-void PartyClient::setBadge(const QString& style, bool stars, ReplyCallback callback)
+void PartyClient::setBadge(const QString& style, bool stars, const QString& nametag, ReplyCallback callback)
 {
-    call("PUT", "/v1/badge", { { "style", style }, { "stars", stars } }, true,
-         [this, callback, gen = m_generation](bool ok, const QJsonObject& reply, const QString& error) {
+    call("PUT", "/v1/badge", { { "style", style }, { "stars", stars }, { "nametag", nametag } }, true,
+         [this, callback, gen = m_generation, save = ++m_badgeSave](bool ok, const QJsonObject& reply, const QString& error) {
+             // an answer that a newer change has overtaken would only undo that one on screen
+             if (save != m_badgeSave)
+                 return;
              if (ok && gen == m_generation)
                  applyBadge(reply.value("badge").toObject());
              callback(ok, reply, error);

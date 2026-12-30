@@ -38,6 +38,7 @@ public final class Badges {
     /** A name over a head, `distance` blocks from the camera. */
     public static Component overHead(UUID id, String account, Component name, double distance) {
         String badge = of(id, account);
+        name = colours("tag", id, account, name);
         if (badge.isEmpty()) return name;
         Minecraft mc = Minecraft.getInstance();
         // names are drawn at 1/40 of a block to the pixel
@@ -49,7 +50,15 @@ public final class Badges {
     /** A name in the player list. */
     public static Component inList(UUID id, String account, Component name) {
         String badge = of(id, account);
+        name = colours("list", id, account, name);
         return badge.isEmpty() ? name : with(badge, LIST, size(LIST * (double) Minecraft.getInstance().getWindow().getGuiScale()), name);
+    }
+
+    /** The name in the colours its player picked, if they have premium and did. */
+    private static Component colours(String place, UUID id, String account, Component name) {
+        CosmeticsStore store = BrthrhdCosmeticsCommon.store();
+        String colours = store == null ? "" : store.nametag(id, account);
+        return colours.isEmpty() ? name : NameTags.coloured(place, id, account, name, colours);
     }
 
     private static String of(UUID id, String account) {

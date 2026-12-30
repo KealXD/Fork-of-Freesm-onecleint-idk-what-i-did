@@ -501,7 +501,7 @@ test('badges: only while playing, the V only with the code', async () => {
 
     // the launcher being open isn't playing
     assert.deepEqual((await look()).badges, {});
-    assert.deepEqual((await a.call('GET', '/v1/badge')).body.badge, { premium: false, style: 'star', stars: true });
+    assert.deepEqual((await a.call('GET', '/v1/badge')).body.badge, { premium: false, style: 'star', stars: true, nametag: '' });
 
     // a game that says hello itself, and one the launcher watches
     const { ticket } = (await a.call('POST', '/v1/game/ticket', {})).body;
@@ -517,16 +517,37 @@ test('badges: only while playing, the V only with the code', async () => {
 
     // premium
     assert.equal((await b.call('PUT', '/v1/badge', { style: 'v' })).body.error, 'not_premium');
+    assert.equal((await b.call('PUT', '/v1/badge', { nametag: 'ff8800' })).body.error, 'not_premium');
     assert.equal((await b.call('PUT', '/v1/badge', { style: 'crown' })).status, 400);
     assert.equal((await b.call('POST', '/v1/badge/activate', { code: 'nope' })).body.error, 'wrong_code');
     assert.equal((await b.call('POST', '/v1/badge/activate', {})).body.error, 'wrong_code');
     const on = await b.call('POST', '/v1/badge/activate', { code: ' brthrhd test-test testtest ' });
-    assert.deepEqual(on.body.badge, { premium: true, style: 'v', stars: true });
+    assert.deepEqual(on.body.badge, { premium: true, style: 'v', stars: true, nametag: '' });
     assert.equal((await look()).badges[uuids[1]], 'v_stars');
     await b.call('PUT', '/v1/badge', { stars: false });
     assert.equal((await look()).badges[uuids[1]], 'v');
     assert.equal((await b.call('PUT', '/v1/badge', { style: 'star' })).body.badge.premium, true);
     assert.equal((await look()).badges[uuids[1]], 'star');
+
+    // name colours
+    const paint = async (nametag) => (await b.call('PUT', '/v1/badge', { nametag })).body.badge?.nametag;
+    assert.deepEqual((await look()).nametags, {});
+    assert.equal(await paint('#FF8800'), 'ff8800');
+    assert.equal(await paint('ff8800~'), 'ff8800');
+    assert.equal(await paint('rainbow~'), 'rainbow~');
+    assert.equal(await paint('ff8800-00ffcc-ffffff~'), 'ff8800-00ffcc-ffffff~');
+    seen = await look();
+    assert.deepEqual(seen.nametags, { [uuids[1]]: 'ff8800-00ffcc-ffffff~' });
+    assert.deepEqual(seen.nametags_by_name, { badgevee: 'ff8800-00ffcc-ffffff~' });
+    // the badge can change without them, and the other way round
+    assert.deepEqual((await b.call('PUT', '/v1/badge', { style: 'v' })).body.badge, { premium: true, style: 'v', stars: false, nametag: 'ff8800-00ffcc-ffffff~' });
+    // too dark to read is made lighter
+    assert.equal(await paint('000000'), '5a5a5a');
+    for (const bad of ['red', 'ff88', 'ff8800-', 'ff8800-00ffcc-ffffff-000000', '~', 7, null, 'x'.repeat(5000)]) {
+        assert.equal((await b.call('PUT', '/v1/badge', { nametag: bad })).body.error, 'unknown_nametag', String(bad).slice(0, 40));
+    }
+    assert.equal(await paint(''), '');
+    assert.deepEqual((await look()).nametags, {});
 
     // guessing gets nowhere
     const tries = await Promise.all(Array.from({ length: 14 }, (_, i) => a.call('POST', '/v1/badge/activate', { code: `guess${i}` })));

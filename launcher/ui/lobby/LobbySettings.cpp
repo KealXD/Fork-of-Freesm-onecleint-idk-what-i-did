@@ -104,7 +104,7 @@ void registerAll(SettingsObject* settings)
     for (const auto& key : keys())
         settings->registerSetting(QString::fromLatin1(key.name), key.defaultValue);
     // your accounts' badges as the party server last told, for games started without it; nothing Cancel should put back
-    settings->registerSetting("BadgeOfAccounts", "{}");
+    settings->registerSetting("BadgeOfAccounts", "{}");  // by account: the badge, and after a space the name's colours
 }
 
 QStringList sidebarSections()

@@ -30,9 +30,9 @@ public final class CosmeticsStore {
     private static final long NEWCOMER_MS = 15_000;
     private static final int KEEP = 4000;
 
-    private record Entry(Selection selection, String badge, long fetched, long due) {
-        static Entry after(Entry old, Selection selection, String badge, long now) {
-            return new Entry(selection, badge, now, now + (old == null && badge.isEmpty() ? NEWCOMER_MS : FRESH_MS));
+    private record Entry(Selection selection, String badge, String nametag, long fetched, long due) {
+        static Entry after(Entry old, Selection selection, String badge, String nametag, long now) {
+            return new Entry(selection, badge, nametag, now, now + (old == null && badge.isEmpty() ? NEWCOMER_MS : FRESH_MS));
         }
     }
 
@@ -185,6 +185,14 @@ public final class CosmeticsStore {
         return e == null ? "" : e.badge;
     }
 
+    /** The colours of this player's name (see NameColours), or "" for none. Shown and hidden together with the badges. */
+    public String nametag(UUID id, String name) {
+        if (!config.enabled || !config.showBadges || id == null) return "";
+        if (id.equals(selfId)) return config.selfNametag;
+        Entry e = look(id, name);
+        return e == null ? "" : e.nametag;
+    }
+
     /** What is known about them; asks again when that is old. */
     private Entry look(UUID id, String name) {
         Entry e = cache.get(id);
@@ -267,22 +275,28 @@ public final class CosmeticsStore {
                 String n = offlineNames.get(id);
                 if ((el == null || !el.isJsonObject()) && byName != null && n != null) el = byName.get(n.toLowerCase(java.util.Locale.ROOT));
                 Selection s = el != null && el.isJsonObject() ? Selection.fromJson(el.getAsJsonObject()) : Selection.NONE;
-                String badge = badgeIn(body, "badges", id.toString().replace("-", ""));
-                if (badge.isEmpty() && n != null) badge = badgeIn(body, "badges_by_name", n.toLowerCase(java.util.Locale.ROOT));
-                cache.put(id, Entry.after(cache.get(id), s, badge, now));
+                String badge = CosmeticsConfig.badge(textIn(body, "badges", id, n));
+                String nametag = NameColours.clean(textIn(body, "nametags", id, n));
+                cache.put(id, Entry.after(cache.get(id), s, badge, nametag, now));
             }
         } catch (Exception e) {
             // keep whatever we had, try again in a minute
-            for (UUID id : batch) cache.compute(id, (k, old) -> new Entry(old == null ? Selection.NONE : old.selection, old == null ? "" : old.badge, now, now + RETRY_MS));
+            for (UUID id : batch) cache.compute(id, (k, old) -> new Entry(old == null ? Selection.NONE : old.selection, old == null ? "" : old.badge, old == null ? "" : old.nametag, now, now + RETRY_MS));
             backoffUntil = now + 30_000;
             Status.server(false, e.toString());
             BrthrhdCosmeticsCommon.LOG.debug("BRTHRHD Cosmetics: lookup failed: {}", e.toString());
         }
     }
 
-    private static String badgeIn(JsonObject body, String part, String key) {
+    /** What the answer has for this player in that part of it: by account, or else by name (null when that isn't asked about). */
+    private static String textIn(JsonObject body, String part, UUID id, String name) {
+        String s = textIn(body, part, id.toString().replace("-", ""));
+        return s.isEmpty() && name != null ? textIn(body, part + "_by_name", name.toLowerCase(java.util.Locale.ROOT)) : s;
+    }
+
+    private static String textIn(JsonObject body, String part, String key) {
         JsonElement all = body.get(part); // not there on an older party server
         JsonElement b = all != null && all.isJsonObject() ? all.getAsJsonObject().get(key) : null;
-        return b != null && b.isJsonPrimitive() ? CosmeticsConfig.badge(b.getAsString()) : "";
+        return b != null && b.isJsonPrimitive() ? b.getAsString() : "";
     }
 }

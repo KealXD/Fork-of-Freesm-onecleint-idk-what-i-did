@@ -67,6 +67,10 @@ const CAPE_CHUNK = 1024 * 1024; // SQLite values stay under 2 MB, so big capes a
 const MAX_CAPES_PER_PLAYER = 10;
 // Badges: the star next to the name of everyone who is playing on the client right now, or the V for who has activated it
 const BADGE_STYLES = new Set(['star', 'v']);
+// The colours of a premium name: "rainbow" or one to three colours with dashes between them (more than one is a gradient),
+// and a ~ at the end when they move. "" is the game's own white.
+const NAMETAG = /^(rainbow|[0-9a-f]{6}(-[0-9a-f]{6}){0,2})(~?)$/;
+const DARKEST_NAME = 90; // of 255: names stand on a dark background, and nobody gets to hide theirs in it
 const PLAYING_KINDS = new Set(['singleplayer', 'server', 'hosted_world']);
 const CODE_TRIES = 10; // wrong activation codes per player and hour
 const LOCATION_KINDS = new Set(['launcher', 'menu', 'launching', 'singleplayer', 'server', 'hosted_world']);
@@ -81,6 +85,25 @@ class ApiError extends Error {
 
 const iso = (ms) => (ms ? new Date(ms).toISOString() : null);
 const str = (v, max = 64) => (typeof v === 'string' ? v.slice(0, max) : '');
+
+/** The same colour, mixed with as much white as it takes to be readable. */
+function readable(hex) {
+    const rgb = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const light = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
+    if (light >= DARKEST_NAME) return hex;
+    const white = (DARKEST_NAME - light) / (255 - light);
+    return rgb.map((c) => Math.ceil(c + (255 - c) * white).toString(16).padStart(2, '0')).join('');
+}
+
+/** How a name's colours are kept, or null for what isn't any. */
+export function nametagOf(value) {
+    if (value === '') return '';
+    const m = typeof value === 'string' && value.length <= 32 ? NAMETAG.exec(value.toLowerCase().replaceAll('#', '')) : null;
+    if (!m) return null;
+    if (m[1] === 'rainbow') return m[0];
+    const colours = m[1].split('-').map(readable);
+    return colours.join('-') + (colours.length > 1 ? m[3] : ''); // one colour has nowhere to move
+}
 
 function json(status, body) {
     if (status === 204) {
@@ -172,6 +195,9 @@ export class Hub extends DurableObject {
             CREATE TABLE IF NOT EXISTS badges(player TEXT PRIMARY KEY, premium INTEGER DEFAULT 0, style TEXT DEFAULT 'star',
                 stars INTEGER DEFAULT 1, tries INTEGER DEFAULT 0, tries_since INTEGER DEFAULT 0);
         `);
+        if (!this.rows('PRAGMA table_info(badges)').some((c) => c.name === 'nametag')) {
+            this.sql.exec("ALTER TABLE badges ADD COLUMN nametag TEXT DEFAULT ''");
+        }
         // offline-mode / LAN worlds use name-based UUIDs, so picks are also findable by player name
         const cols = this.rows('PRAGMA table_info(cosmetics)').map((c) => c.name);
         if (!cols.includes('name_lc')) {
@@ -877,7 +903,7 @@ export class Hub extends DurableObject {
     badgeOf(me) {
         const row = this.row('SELECT * FROM badges WHERE player = ?', me);
         const premium = !!(row && row.premium);
-        return { premium, style: premium && row.style === 'v' ? 'v' : 'star', stars: row ? !!row.stars : true };
+        return { premium, style: premium && row.style === 'v' ? 'v' : 'star', stars: row ? !!row.stars : true, nametag: (premium && row.nametag) || '' };
     }
 
     /** Which picture that is: "star", "v" or "v_stars". */
@@ -892,9 +918,13 @@ export class Hub extends DurableObject {
         if (!BADGE_STYLES.has(style)) throw new ApiError(400, 'unknown_badge', 'Unknown badge.');
         if (style === 'v' && !now.premium) throw new ApiError(403, 'not_premium', 'Activate premium to wear the V.');
         const stars = typeof b.stars === 'boolean' ? b.stars : now.stars;
+        const nametag = b.nametag === undefined ? now.nametag : nametagOf(b.nametag);
+        if (nametag === null) throw new ApiError(400, 'unknown_nametag', "Those aren't colours a name can have.");
+        if (nametag && !now.premium) throw new ApiError(403, 'not_premium', 'Activate premium to colour your name.');
         this.sql.exec(
-            'INSERT INTO badges(player, style, stars) VALUES (?, ?, ?) ON CONFLICT(player) DO UPDATE SET style = excluded.style, stars = excluded.stars',
-            me, style, stars ? 1 : 0,
+            `INSERT INTO badges(player, style, stars, nametag) VALUES (?, ?, ?, ?)
+             ON CONFLICT(player) DO UPDATE SET style = excluded.style, stars = excluded.stars, nametag = excluded.nametag`,
+            me, style, stars ? 1 : 0, nametag,
         );
         return this.badgeOf(me);
     }
@@ -936,18 +966,25 @@ export class Hub extends DurableObject {
         }
     }
 
-    /** The badges of those among these players who are playing, by account UUID and by name (see lookupCosmetics). */
+    /** The badges and name colours of those among these players who are playing, by account UUID and by name (see lookupCosmetics). */
     lookupBadges(ids, names) {
         const find = (column, values) => {
-            const out = {};
+            const out = { badges: {}, nametags: {} };
             if (!values.length) return out;
             const rows = this.rows(`SELECT * FROM players WHERE ${column} IN (${values.map(() => '?').join(',')}) ORDER BY last_seen ASC`, ...values);
             for (const row of rows) {
-                if ((row.verified || this.allowOffline) && this.isPlaying(row)) out[row[column]] = this.badgeName(row.id);
+                if (!(row.verified || this.allowOffline) || !this.isPlaying(row)) continue;
+                const key = row[column];
+                const nametag = this.badgeOf(row.id).nametag;
+                out.badges[key] = this.badgeName(row.id);
+                if (nametag) out.nametags[key] = nametag;
+                else delete out.nametags[key]; // an older account of that name had colours
             }
             return out;
         };
-        return { badges: find('uuid', ids), badges_by_name: find('name_lc', names) };
+        const byId = find('uuid', ids);
+        const byName = find('name_lc', names);
+        return { badges: byId.badges, badges_by_name: byName.badges, nametags: byId.nametags, nametags_by_name: byName.nametags };
     }
 
     lookupCosmetics(list, nameList = '') {

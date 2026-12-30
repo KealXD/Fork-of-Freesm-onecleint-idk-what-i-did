@@ -11,7 +11,8 @@ import java.nio.file.Path;
  * config/brthrhd-cosmetics.json, written by the BRTHRHD Client launcher each time it starts the game:
  * { "enabled": true, "show_others": true, "sprint_smear": true, "smear_style": "classic" | "surge", "smear_fast_only": false, "server": "https://...", "self": { "cape": "ember", "head": "", "back": "" },
  *   "quickhack": { "key": "key.keyboard.h", "seconds": 3, "allow": true, "readout": true, "sound": true }, "ticket_file": "...",
- *   "show_badges": true, "badge": "star" | "v" | "v_stars" | "" }
+ *   "show_badges": true, "badge": "star" | "v" | "v_stars" | "",
+ *   "nametag": "" | "rainbow" | "ff8800-00ffcc~" (see NameColours) }
  * Re-read when it changes, so picking a cosmetic in the launcher shows up in a running game within a few seconds.
  */
 final class CosmeticsConfig {
@@ -33,6 +34,8 @@ final class CosmeticsConfig {
     /** The badges next to the names of players on the client, and which one is yours. */
     volatile boolean showBadges = true;
     volatile String selfBadge = "";
+    /** The colours of your name. */
+    volatile String selfNametag = "";
     volatile Selection self = Selection.NONE;
     /** Your own drawn cape, read from the file the launcher names ("self_cape_file"). */
     volatile byte[] selfCapePng;
@@ -69,6 +72,7 @@ final class CosmeticsConfig {
                                                                                                                        : DEFAULT_SERVER;
             showBadges = !o.has("show_badges") || o.get("show_badges").getAsBoolean();
             selfBadge = o.has("badge") ? badge(o.get("badge").getAsString()) : "";
+            selfNametag = o.has("nametag") ? NameColours.clean(o.get("nametag").getAsString()) : "";
             self = o.has("self") && o.get("self").isJsonObject() ? Selection.fromJson(o.getAsJsonObject("self")) : Selection.NONE;
             quickhack = Quickhacks.Settings.fromJson(o.has("quickhack") && o.get("quickhack").isJsonObject() ? o.getAsJsonObject("quickhack") : null);
             ticketFile = o.has("ticket_file") ? Path.of(o.get("ticket_file").getAsString()) : null;

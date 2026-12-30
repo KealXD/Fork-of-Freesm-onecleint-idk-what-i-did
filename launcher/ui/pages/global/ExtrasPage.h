@@ -24,8 +24,8 @@
 #include "ui/pages/BasePage.h"
 
 /**
- * Settings → Extras: the badge next to your name in game, and the activation code for the premium one.
- * Which badge you have is kept with your account on the party server and saved there straight away.
+ * Settings → Extras: the badge next to your name in game, your name's colours, and the activation code for premium.
+ * Both are kept with your account on the party server and saved there straight away.
  */
 class ExtrasPage : public QWidget, public BasePage {
     Q_OBJECT

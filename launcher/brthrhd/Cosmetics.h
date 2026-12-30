@@ -104,7 +104,9 @@ const QJsonObject& spec();
 QString prepareInstance(MinecraftInstance* instance);
 /** The badge the default account has next to its name in game: "star", "v", "v_stars", or "" when it can't have one. */
 QString ownBadge();
-void setOwnBadge(const QString& accountUuid, const QString& badge);
+/** The colours of the default account's name in game (see NameColours). */
+QString ownNametag();
+void setOwnBadge(const QString& accountUuid, const QString& badge, const QString& nametag);
 /** Rewrites the mod's config in games that are running now (picks, "show others"). */
 void refreshRunningGames();
 /**

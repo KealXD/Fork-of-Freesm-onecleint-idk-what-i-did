@@ -141,7 +141,10 @@ game) are the lights at the bottom right; point at one for the details. Everythi
   name a `parent` part and an `anim` (`flap`, `sway`, `spin`...), and a wearable's `res` is its texture detail.
 - **Client badges**: players on the client have a small black and white badge in front of their name, over their head
   and in the player list: the star, or the V (with or without its ring of stars) for accounts with premium. *Settings →
-  Extras* has the switch that shows or hides them, your own badge, and the field for the activation code. Your badge is
+  Extras* has the switch that shows or hides them, your own badge, and the field for the activation code. Premium names
+  can also have a colour, a gradient or the rainbow, still or moving (`NameColours` in the launcher and in the mod, which
+  come to the same colours letter by letter; `NameTags` puts them on). A name that the server gives a colour, as in team
+  games, keeps that one. Your badge and colours are
   kept with your account on the party server (`/v1/badge`), which only gives it to others while you're in a game, with a
   verified sign-in. In game it is a letter of a font of the mod's own (`Badges`), so it behaves like the rest of the name:
   behind walls, sneaking, at any GUI scale. `badges.py` draws each size for itself. Turning off "Wear cosmetics in game"

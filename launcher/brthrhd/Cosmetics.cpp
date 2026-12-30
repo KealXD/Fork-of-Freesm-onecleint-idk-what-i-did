@@ -361,26 +361,38 @@ static QString accountKey(const QString& uuid)
     return QString(uuid).remove('-').toLower();
 }
 
-QString ownBadge()
+/** Both as they are kept: the badge, then the colours if there are any. */
+static QStringList ownNameparts()
 {
     const auto account = APPLICATION->accounts()->defaultAccount();
     if (!account)
         return {};
     const auto all = QJsonDocument::fromJson(APPLICATION->settings()->get("BadgeOfAccounts").toString().toUtf8()).object();
-    return all.value(accountKey(account->profileId())).toString();
+    return all.value(accountKey(account->profileId())).toString().split(' ');
 }
 
-void setOwnBadge(const QString& accountUuid, const QString& badge)
+QString ownBadge()
 {
+    return ownNameparts().value(0);
+}
+
+QString ownNametag()
+{
+    return ownNameparts().value(1);
+}
+
+void setOwnBadge(const QString& accountUuid, const QString& badge, const QString& nametag)
+{
+    const QString kept = badge.isEmpty() || nametag.isEmpty() ? badge : badge + ' ' + nametag;
     auto settings = APPLICATION->settings();
     auto all = QJsonDocument::fromJson(settings->get("BadgeOfAccounts").toString().toUtf8()).object();
     const QString key = accountKey(accountUuid);
-    if (key.isEmpty() || all.value(key).toString() == badge)
+    if (key.isEmpty() || all.value(key).toString() == kept)
         return;
-    if (badge.isEmpty())
+    if (kept.isEmpty())
         all.remove(key);
     else
-        all.insert(key, badge);
+        all.insert(key, kept);
     settings->set("BadgeOfAccounts", QString::fromUtf8(QJsonDocument(all).toJson(QJsonDocument::Compact)));
     refreshRunningGames();
 }
@@ -393,6 +405,7 @@ static void writeConfig(MinecraftInstance* instance)
         { "show_others", APPLICATION->settings()->get("CosmeticsShowOthers").toBool() },
         { "show_badges", APPLICATION->settings()->get("BadgesShow").toBool() },
         { "badge", ownBadge() },
+        { "nametag", ownNametag() },
         { "sprint_smear", APPLICATION->settings()->get("CosmeticsSprintSmear").toBool() },
         { "smear_style", APPLICATION->settings()->get("CosmeticsSmearStyle").toString() },
         { "smear_fast_only", APPLICATION->settings()->get("CosmeticsSmearFastOnly").toBool() },

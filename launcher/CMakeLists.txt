@@ -903,6 +903,8 @@ SET(LAUNCHER_SOURCES
     brthrhd/ModScanner.cpp
     brthrhd/Cosmetics.h
     brthrhd/Cosmetics.cpp
+    brthrhd/NameColours.h
+    brthrhd/NameColours.cpp
     brthrhd/GameKeys.h
     brthrhd/GameKeys.cpp
     brthrhd/VConfig.h

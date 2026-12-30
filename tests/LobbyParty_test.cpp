@@ -28,6 +28,7 @@
 #include <QUrlQuery>
 
 #include "brthrhd/CapeEditorDialog.h"
+#include "brthrhd/NameColours.h"
 #include "party/GameActivityMonitor.h"
 #include "party/PartyTunnels.h"
 #include "party/PartyTypes.h"
@@ -446,6 +447,26 @@ class LobbyPartyTest : public QObject {
             QCOMPARE(at(35, 5).alpha(), 255);  // and its edge, a little darker
             QVERIFY(at(35, 5).red() < 255);
         }
+    }
+
+    /** The cosmetics mod reads the same texts and must come to the same colours. */
+    void nameColours()
+    {
+        using namespace NameColours;
+        for (const QString text : { "", "rainbow", "rainbow~", "ff8800", "ff0000-0000ff", "ff0000-00ff00-0000ff~" })
+            QCOMPARE(parse(text).toString(), text);
+        for (const QString text : { "red", "ff8800-", "~", "FF8800", "ff0000-00ff00-0000ff-ffffff", "ff8800\n" })
+            QVERIFY(parse(text).plain());
+        QCOMPARE(parse("ff8800~").toString(), QString("ff8800"));  // one colour has nowhere to move
+        QCOMPARE(letters(parse(""), 2), QList<QColor>({ Qt::white, Qt::white }));
+        QCOMPARE(letters(parse("ff0000-0000ff"), 3), QList<QColor>({ QColor("#ff0000"), QColor("#800080"), QColor("#0000ff") }));
+        QCOMPARE(letters(parse("ff0000-00ff00-0000ff"), 3), QList<QColor>({ QColor("#ff0000"), QColor("#00ff00"), QColor("#0000ff") }));
+        QCOMPARE(letters(parse("ff0000-0000ff"), 1), QList<QColor>({ QColor("#ff0000") }));
+        // moving ones come round to where they began
+        const auto moving = parse("ff0000-0000ff~");
+        QCOMPARE(letters(moving, 5, 0), letters(moving, 5, 3000));
+        QCOMPARE(letters(moving, 2, 1500), QList<QColor>({ QColor("#0000ff"), QColor("#ff0000") }));
+        QCOMPARE(letters(parse("rainbow"), 1).first(), QColor("#ff5959"));
     }
 };
 
