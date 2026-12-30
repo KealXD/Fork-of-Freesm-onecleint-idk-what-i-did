@@ -2,6 +2,8 @@
 package net.brthrhd.cosmetics.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
 import java.io.InputStream;
 import java.util.HashSet;
 import java.util.Set;
@@ -34,6 +36,14 @@ final class ModTextures {
         } catch (Exception e) {
             BrthrhdCosmeticsCommon.LOG.warn("BRTHRHD Cosmetics: couldn't load texture {}: {}", file, e.toString());
         }
+    }
+
+    /** One that is shown at many sizes and blends its pixels, not picks them. */
+    static void ensureSmooth(Identifier path) {
+        if (DONE.contains(path)) return;
+        ensure(path);
+        if (Minecraft.getInstance().getTextureManager().getTexture(path) instanceof DynamicTexture t)
+            ((net.brthrhd.cosmetics.client.mixin.AbstractTextureAccessor) t).brthrhd$setSampler(RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
     }
 
     /** A cape someone drew (PNG bytes). Render thread. False if the image isn't usable as a cape. */

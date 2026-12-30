@@ -4,6 +4,9 @@
   "package": "net.brthrhd.cosmetics.client.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "AbstractTextureAccessor",
+    "FontManagerMixin",
+    "PlayerTabOverlayMixin",
     "HudMixin",
     "KeyMappingMixin",
     "MinecraftMixin",

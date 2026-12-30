@@ -7,10 +7,12 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { premiumHash } from '../src/auth.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 8790 + Math.floor(Math.random() * 100);
 const BASE = process.env.PARTY_TEST_URL || `http://127.0.0.1:${PORT}`;
+const CODE = 'BRTHRHD-TEST-TEST-TEST-TEST';
 let proc;
 let stateDir;
 
@@ -19,7 +21,7 @@ before(async () => {
     stateDir = mkdtempSync(join(tmpdir(), 'party-test-'));
     proc = spawn(
         'npx',
-        ['wrangler', 'dev', 'test/worker.js', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'ALLOW_OFFLINE:true', '--persist-to', stateDir, '--log-level', 'warn'],
+        ['wrangler', 'dev', 'test/worker.js', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'ALLOW_OFFLINE:true', '--var', `PREMIUM_CODES:${await premiumHash(CODE)}`, '--persist-to', stateDir, '--log-level', 'warn'],
         { cwd: root, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NO_PROXY: '127.0.0.1,localhost', WRANGLER_SEND_METRICS: 'false' } },
     );
     proc.stderr.on('data', (d) => process.env.DEBUG && process.stderr.write(d));
@@ -491,6 +493,55 @@ function pngHeader(w, h) {
     b[25] = 6;
     return b;
 }
+
+test('badges: only while playing, the V only with the code', async () => {
+    const [a, b] = [await player('BadgeStar'), await player('BadgeVee')];
+    const uuids = (await Promise.all([a, b].map((p) => p.call('GET', '/v1/me')))).map((r) => r.body.me.uuid);
+    const look = async () => (await api(null, 'GET', `/v1/cosmetics?uuids=${uuids.join(',')}&names=badgestar,badgevee,nobody`)).body;
+
+    // the launcher being open isn't playing
+    assert.deepEqual((await look()).badges, {});
+    assert.deepEqual((await a.call('GET', '/v1/badge')).body.badge, { premium: false, style: 'star', stars: true });
+
+    // a game that says hello itself, and one the launcher watches
+    const { ticket } = (await a.call('POST', '/v1/game/ticket', {})).body;
+    const ws = new WebSocket(`${BASE.replace('http', 'ws')}/v1/game/ws`, { headers: { Authorization: `Bearer ${ticket}` } });
+    await new Promise((resolve, reject) => {
+        ws.onopen = resolve;
+        ws.onerror = () => reject(new Error('refused'));
+    });
+    await b.call('PUT', '/v1/presence', { location: { kind: 'server', server: 'play.example.net' } });
+    let seen = await look();
+    assert.deepEqual(seen.badges, { [uuids[0]]: 'star', [uuids[1]]: 'star' });
+    assert.deepEqual(seen.badges_by_name, { badgestar: 'star', badgevee: 'star' });
+
+    // premium
+    assert.equal((await b.call('PUT', '/v1/badge', { style: 'v' })).body.error, 'not_premium');
+    assert.equal((await b.call('PUT', '/v1/badge', { style: 'crown' })).status, 400);
+    assert.equal((await b.call('POST', '/v1/badge/activate', { code: 'nope' })).body.error, 'wrong_code');
+    assert.equal((await b.call('POST', '/v1/badge/activate', {})).body.error, 'wrong_code');
+    const on = await b.call('POST', '/v1/badge/activate', { code: ' brthrhd test-test testtest ' });
+    assert.deepEqual(on.body.badge, { premium: true, style: 'v', stars: true });
+    assert.equal((await look()).badges[uuids[1]], 'v_stars');
+    await b.call('PUT', '/v1/badge', { stars: false });
+    assert.equal((await look()).badges[uuids[1]], 'v');
+    assert.equal((await b.call('PUT', '/v1/badge', { style: 'star' })).body.badge.premium, true);
+    assert.equal((await look()).badges[uuids[1]], 'star');
+
+    // guessing gets nowhere
+    const tries = await Promise.all(Array.from({ length: 14 }, (_, i) => a.call('POST', '/v1/badge/activate', { code: `guess${i}` })));
+    assert.equal(tries.filter((r) => r.status === 403).length, 10);
+    assert.equal(tries.filter((r) => r.status === 429).length, 4);
+    assert.equal((await a.call('POST', '/v1/badge/activate', { code: CODE })).status, 429);
+
+    // gone again once the game is
+    ws.close();
+    await b.call('PUT', '/v1/presence', { location: { kind: 'launcher' } });
+    for (let i = 0; i < 50 && Object.keys((seen = await look()).badges).length; i++) await new Promise((r) => setTimeout(r, 50));
+    assert.deepEqual(seen.badges, {});
+    a.ws.close();
+    b.ws.close();
+});
 
 test('custom capes: upload, wear, anyone can download; bad images are refused', async () => {
     const r = await api(null, 'POST', '/v1/auth/offline', { username: 'Painter' });

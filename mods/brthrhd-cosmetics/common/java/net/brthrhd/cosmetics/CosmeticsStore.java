@@ -26,8 +26,15 @@ public final class CosmeticsStore {
     private static final long FRESH_MS = 60_000;
     private static final long RETRY_MS = 60_000;
     private static final int BATCH = 64;
+    /** Someone seen for the first time may only just have joined, and their game not have said hello yet. */
+    private static final long NEWCOMER_MS = 15_000;
+    private static final int KEEP = 4000;
 
-    private record Entry(Selection selection, long fetched) {}
+    private record Entry(Selection selection, String badge, long fetched, long due) {
+        static Entry after(Entry old, Selection selection, String badge, long now) {
+            return new Entry(selection, badge, now, now + (old == null && badge.isEmpty() ? NEWCOMER_MS : FRESH_MS));
+        }
+    }
 
     private final Map<UUID, Entry> cache = new ConcurrentHashMap<>();
     private final Set<UUID> wanted = ConcurrentHashMap.newKeySet();
@@ -128,7 +135,6 @@ public final class CosmeticsStore {
                 capes.putLocal(picks.cape(), png);
             }
         }
-        if (!showOthers) cache.clear();
         JsonObject self = new JsonObject();
         self.addProperty("cape", picks.cape());
         self.addProperty("head", picks.head());
@@ -164,14 +170,30 @@ public final class CosmeticsStore {
         if (!config.enabled || id == null) return Selection.NONE;
         if (id.equals(selfId)) return config.self;
         if (!config.showOthers) return Selection.NONE;
+        Entry e = look(id, name);
+        return e == null ? Selection.NONE : e.selection;
+    }
+
+    /**
+     * The badge this player has next to their name: "star", "v", "v_stars", or "" for who isn't on the client right now.
+     * Render thread, for every name.
+     */
+    public String badge(UUID id, String name) {
+        if (!config.enabled || !config.showBadges || id == null) return "";
+        if (id.equals(selfId)) return config.selfBadge;
+        Entry e = look(id, name);
+        return e == null ? "" : e.badge;
+    }
+
+    /** What is known about them; asks again when that is old. */
+    private Entry look(UUID id, String name) {
         Entry e = cache.get(id);
-        long now = System.currentTimeMillis();
-        if (e == null || now - e.fetched > FRESH_MS) {
+        if (e == null || System.currentTimeMillis() > e.due) {
             // version 3 = UUID made from "OfflinePlayer:<name>" (offline-mode servers, LAN, party worlds)
             if (id.version() == 3 && name != null && !name.isEmpty()) offlineNames.put(id, name);
             wanted.add(id);
         }
-        return e == null ? Selection.NONE : e.selection;
+        return e;
     }
 
     private void run() {
@@ -182,8 +204,9 @@ public final class CosmeticsStore {
                 long now = System.currentTimeMillis();
                 if (now - lastConfig > 2000) {
                     lastConfig = now;
+                    String server = config.server;
                     if (config.reload()) {
-                        cache.clear();
+                        if (!config.server.equals(server)) cache.clear();
                         if (config.selfCapePng != null) capes.putLocal(config.self.cape(), config.selfCapePng);
                         try {
                             onReload.run();
@@ -195,12 +218,13 @@ public final class CosmeticsStore {
                 }
                 quickhacks.network();
                 if (config.enabled) capes.fetchWanted(http, config.server);
-                if (wanted.isEmpty() || now < backoffUntil || !config.enabled || !config.showOthers) continue;
+                if (wanted.isEmpty() || now < backoffUntil || !config.enabled || !config.showOthers && !config.showBadges) continue;
+                if (cache.size() > KEEP) cache.values().removeIf(e -> now - e.due > FRESH_MS);
                 List<UUID> batch = new ArrayList<>();
                 for (UUID id : wanted) {
                     wanted.remove(id);
                     Entry e = cache.get(id);
-                    if (e != null && now - e.fetched < RETRY_MS) continue;
+                    if (e != null && now < e.due) continue;
                     batch.add(id);
                     if (batch.size() >= BATCH) break;
                 }
@@ -243,14 +267,22 @@ public final class CosmeticsStore {
                 String n = offlineNames.get(id);
                 if ((el == null || !el.isJsonObject()) && byName != null && n != null) el = byName.get(n.toLowerCase(java.util.Locale.ROOT));
                 Selection s = el != null && el.isJsonObject() ? Selection.fromJson(el.getAsJsonObject()) : Selection.NONE;
-                cache.put(id, new Entry(s, now));
+                String badge = badgeIn(body, "badges", id.toString().replace("-", ""));
+                if (badge.isEmpty() && n != null) badge = badgeIn(body, "badges_by_name", n.toLowerCase(java.util.Locale.ROOT));
+                cache.put(id, Entry.after(cache.get(id), s, badge, now));
             }
         } catch (Exception e) {
             // keep whatever we had, try again in a minute
-            for (UUID id : batch) cache.compute(id, (k, old) -> new Entry(old == null ? Selection.NONE : old.selection, now - FRESH_MS + RETRY_MS));
+            for (UUID id : batch) cache.compute(id, (k, old) -> new Entry(old == null ? Selection.NONE : old.selection, old == null ? "" : old.badge, now, now + RETRY_MS));
             backoffUntil = now + 30_000;
             Status.server(false, e.toString());
             BrthrhdCosmeticsCommon.LOG.debug("BRTHRHD Cosmetics: lookup failed: {}", e.toString());
         }
+    }
+
+    private static String badgeIn(JsonObject body, String part, String key) {
+        JsonElement all = body.get(part); // not there on an older party server
+        JsonElement b = all != null && all.isJsonObject() ? all.getAsJsonObject().get(key) : null;
+        return b != null && b.isJsonPrimitive() ? CosmeticsConfig.badge(b.getAsString()) : "";
     }
 }

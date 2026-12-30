@@ -84,7 +84,7 @@ public final class Quickhacking {
             return;
         }
         lastLevel = mc.level;
-        if (mc.level.players().size() > 1) hacks.company();
+        if (mc.level.players().size() > 1 || mc.getConnection() != null && mc.getConnection().getOnlinePlayers().size() > 1) hacks.company();
         for (Event e = hacks.next(); e != null; e = hacks.next()) {
             if (e instanceof Event.Hacked h) hacked(mc, hacks, h);
             else if (e instanceof Event.Sent s) sent(s);

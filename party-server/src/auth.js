@@ -135,3 +135,8 @@ export async function sha256Hex(text) {
     const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
     return [...d].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
+
+/** What an activation code is compared by. Upper or lower case, dashes and spaces make no difference. */
+export function premiumHash(code) {
+    return sha256Hex('BRTHRHD-PREMIUM:' + String(code).toUpperCase().replace(/[^A-Z0-9]/g, ''));
+}

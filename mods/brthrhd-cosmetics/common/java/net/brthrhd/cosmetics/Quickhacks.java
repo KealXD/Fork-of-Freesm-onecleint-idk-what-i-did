@@ -187,8 +187,8 @@ public final class Quickhacks {
     /** Connects while there's a reason to and lets go when there isn't. */
     void network() {
         long now = System.currentTimeMillis();
-        // hacking needs the implant, being hacked needs only to be allowed
-        boolean want = config.enabled && now - lastCompany < IDLE_MS && (armed() || config.quickhack.allow());
+        // being connected is also what tells the others that you are on the client: they see your badge (CosmeticsStore)
+        boolean want = config.enabled && now - lastCompany < IDLE_MS;
         WebSocket ws = socket;
         if (ws != null) {
             if (!want || !connectedTo.equals(config.server) || now - lastHeard > PING_MS * 2 + 10_000) {

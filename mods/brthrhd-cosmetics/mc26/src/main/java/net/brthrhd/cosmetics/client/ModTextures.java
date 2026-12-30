@@ -41,6 +41,42 @@ final class ModTextures {
         }
     }
 
+    /** One that is shown at many sizes and blends its pixels, not picks them. */
+    static void ensureSmooth(Identifier path) {
+        if (!DONE.add(path)) return;
+        String file = "/assets/" + path.getNamespace() + "/" + path.getPath();
+        try (InputStream in = ModTextures.class.getResourceAsStream(file)) {
+            NativeImage image = NativeImage.read(in);
+            TextureManager manager = Minecraft.getInstance().getTextureManager();
+            if (hasProviders()) {
+                Providers.registerSmooth(manager, path, image);
+                return;
+            }
+            registerDynamic(manager, path, image);
+            Object samplers = Class.forName("com.mojang.blaze3d.systems.RenderSystem").getMethod("getSamplerCache").invoke(null);
+            for (Method m : samplers.getClass().getMethods()) {
+                if (!m.getName().equals("getClampToEdge") || m.getParameterCount() != 1) continue;
+                Object texture = texture(path);
+                java.lang.reflect.Field sampler = Class.forName("net.minecraft.client.renderer.texture.AbstractTexture").getDeclaredField("sampler");
+                sampler.setAccessible(true);
+                for (Object filter : m.getParameterTypes()[0].getEnumConstants())
+                    if (filter.toString().equals("LINEAR")) sampler.set(texture, m.invoke(samplers, filter));
+            }
+        } catch (Throwable e) {
+            BrthrhdCosmeticsCommon.LOG.warn("BRTHRHD Cosmetics: couldn't load texture {}: {}", file, e.toString());
+        }
+    }
+
+    /** What the game draws a texture from, whatever this version calls it. */
+    static Object view(Identifier path) throws ReflectiveOperationException {
+        Object texture = texture(path);
+        return texture.getClass().getMethod(hasProviders() ? "textureView" : "getTextureView").invoke(texture);
+    }
+
+    private static Object texture(Identifier path) throws ReflectiveOperationException {
+        return TextureManager.class.getMethod("getTexture", Identifier.class).invoke(Minecraft.getInstance().getTextureManager(), path);
+    }
+
     /** A cape someone drew (PNG bytes). Render thread. False if the image isn't usable as a cape. */
     static boolean ensureCape(Identifier path, byte[] png) {
         if (DONE.contains(path)) return true;
@@ -86,6 +122,13 @@ final class ModTextures {
         static void register(TextureManager manager, Identifier path, NativeImage image) {
             try (image) {
                 manager.registerProvider(path, new ExternalTextureProvider(TextureResources.from2dImage(path::toString, image)));
+            }
+        }
+
+        static void registerSmooth(TextureManager manager, Identifier path, NativeImage image) {
+            try (image) {
+                manager.registerProvider(path, new ExternalTextureProvider(TextureResources.from2dImage(
+                    path::toString, image, com.mojang.blaze3d.systems.RenderSystem.getSamplerCache().getClampToEdge(com.mojang.renderpearl.api.textures.FilterMode.LINEAR))));
             }
         }
     }

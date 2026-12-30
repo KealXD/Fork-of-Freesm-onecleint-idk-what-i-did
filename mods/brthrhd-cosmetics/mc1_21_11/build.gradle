@@ -38,6 +38,12 @@ loom {
 			runDir "run/a"
 			programArgs "--username", "Viewer", "--quickPlayMultiplayer", "127.0.0.1:25566"
 		}
+		remote {
+			client()
+			name "Remote client"
+			runDir "run/b"
+			programArgs "--username", "Remote", "--quickPlayMultiplayer", "127.0.0.1:25566"
+		}
 		server {
 			runDir "run/server"
 		}

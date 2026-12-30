@@ -26,6 +26,8 @@
 #include "InstanceList.h"
 #include "launch/LaunchTask.h"
 #include "minecraft/MinecraftInstance.h"
+#include "minecraft/auth/AccountList.h"
+#include "minecraft/auth/MinecraftAccount.h"
 #include "party/PartyClient.h"
 #include "party/PartyTypes.h"
 #include "settings/SettingsObject.h"
@@ -354,12 +356,43 @@ void setGameTicket(const QString& ticket)
     out.commit();
 }
 
+static QString accountKey(const QString& uuid)
+{
+    return QString(uuid).remove('-').toLower();
+}
+
+QString ownBadge()
+{
+    const auto account = APPLICATION->accounts()->defaultAccount();
+    if (!account)
+        return {};
+    const auto all = QJsonDocument::fromJson(APPLICATION->settings()->get("BadgeOfAccounts").toString().toUtf8()).object();
+    return all.value(accountKey(account->profileId())).toString();
+}
+
+void setOwnBadge(const QString& accountUuid, const QString& badge)
+{
+    auto settings = APPLICATION->settings();
+    auto all = QJsonDocument::fromJson(settings->get("BadgeOfAccounts").toString().toUtf8()).object();
+    const QString key = accountKey(accountUuid);
+    if (key.isEmpty() || all.value(key).toString() == badge)
+        return;
+    if (badge.isEmpty())
+        all.remove(key);
+    else
+        all.insert(key, badge);
+    settings->set("BadgeOfAccounts", QString::fromUtf8(QJsonDocument(all).toJson(QJsonDocument::Compact)));
+    refreshRunningGames();
+}
+
 static void writeConfig(MinecraftInstance* instance)
 {
     // the mod reads this at start-up and re-reads it whenever it changes
     QJsonObject config{
         { "enabled", true },
         { "show_others", APPLICATION->settings()->get("CosmeticsShowOthers").toBool() },
+        { "show_badges", APPLICATION->settings()->get("BadgesShow").toBool() },
+        { "badge", ownBadge() },
         { "sprint_smear", APPLICATION->settings()->get("CosmeticsSprintSmear").toBool() },
         { "smear_style", APPLICATION->settings()->get("CosmeticsSmearStyle").toString() },
         { "smear_fast_only", APPLICATION->settings()->get("CosmeticsSmearFastOnly").toBool() },

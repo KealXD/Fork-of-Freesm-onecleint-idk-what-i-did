@@ -102,6 +102,9 @@ const QJsonObject& spec();
  * version isn't supported) and writes its config. Returns a line for the launch log, empty when nothing applies.
  */
 QString prepareInstance(MinecraftInstance* instance);
+/** The badge the default account has next to its name in game: "star", "v", "v_stars", or "" when it can't have one. */
+QString ownBadge();
+void setOwnBadge(const QString& accountUuid, const QString& badge);
 /** Rewrites the mod's config in games that are running now (picks, "show others"). */
 void refreshRunningGames();
 /**

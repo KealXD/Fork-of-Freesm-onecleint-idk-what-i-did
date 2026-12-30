@@ -5,6 +5,7 @@ set -e
 cd "$(dirname "$0")"
 python3 designs.py
 python3 paint.py
+python3 badges.py
 python3 loadout.py
 for v in mc26 mc1_21_11; do (cd $v && rm -f build/libs/*.jar && ./gradlew --no-daemon -q build); done
 cp mc26/build/libs/brthrhd-cosmetics-*+mc26.*.jar dist/brthrhd-cosmetics-mc26.jar

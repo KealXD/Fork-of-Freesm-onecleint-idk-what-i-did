@@ -5,6 +5,7 @@ import net.brthrhd.cosmetics.BrthrhdCosmeticsCommon;
 import net.brthrhd.cosmetics.Selection;
 import net.brthrhd.cosmetics.Status;
 import net.brthrhd.cosmetics.client.Afterimages;
+import net.brthrhd.cosmetics.client.Badges;
 import net.brthrhd.cosmetics.client.BladeDeploy;
 import net.brthrhd.cosmetics.client.CosmeticsHolder;
 import net.brthrhd.cosmetics.client.CosmeticsLayer;
@@ -42,6 +43,12 @@ public abstract class AvatarRendererMixin extends LivingEntityRenderer<Avatar, A
             brthrhd$apply(entity, state);
         } catch (Throwable t) {
             ((CosmeticsHolder) state).brthrhd$setCosmetics(Selection.NONE);
+            BrthrhdCosmeticsCommon.failedOnce(t);
+        }
+        try {
+            if (state.nameTag != null && entity instanceof AbstractClientPlayer player)
+                state.nameTag = Badges.overHead(player.getUUID(), player.getGameProfile().name(), state.nameTag, Math.sqrt(state.distanceToCameraSq));
+        } catch (Throwable t) {
             BrthrhdCosmeticsCommon.failedOnce(t);
         }
     }

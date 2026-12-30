@@ -20,6 +20,9 @@ What it does:
   *Join world* when they opened their singleplayer world to LAN.
 - **World sharing without port forwarding** – the launcher tries a direct connection first (same network,
   or UPnP); otherwise the game traffic goes through a WebSocket relay on the server.
+- **Badges** – the mark next to the names of players who are on the client. A player has one while they are in a game
+  (their game or their launcher is connected and says so), and anyone who asks about their UUID or name can see it: the
+  star, or the V for accounts that have activated premium with a code (`PREMIUM_CODES`).
 - **Quickhacks** – a game whose player wears the netrunner implant can black out the screens of players near them for
   a few seconds. The launcher hands each game a ticket (`POST /v1/game/ticket`) that is good for this and nothing
   else; games connect with it to `/v1/game/ws`. The server checks the implant, caps the time at 10 seconds, allows one
@@ -73,6 +76,7 @@ Settings live in `wrangler.toml` under `[vars]`:
 | `SERVER_NAME` | `BRTHRHD Party` | Name shown in the launcher's *Test* result |
 | `ENABLED_PROVIDERS` | `elyby,msa` | Which login services are accepted |
 | `ALLOW_OFFLINE` | `false` | Accept unverified offline accounts |
+| `PREMIUM_CODES` | the BRTHRHD server's | SHA-256 hashes of the codes that activate the premium badge; `node scripts/premium-code.js` makes a code and its hash |
 
 ### What the free plan covers
 

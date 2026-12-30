@@ -10,6 +10,9 @@ SERVER_NAME = "BRTHRHD Party"
 ENABLED_PROVIDERS = "elyby,msa"
 # Never turn this on for a public server: anyone could pretend to be anyone.
 ALLOW_OFFLINE = "false"
+# Activation codes for the premium badge (the V), as SHA-256 hashes with commas between them, never the codes themselves.
+# Make one with: node scripts/premium-code.js
+PREMIUM_CODES = "35cec54522146defd5df0ed4aec4e87dbaabff82a3d3d96b6674e06de31effec"
 
 [[durable_objects.bindings]]
 name = "HUB"

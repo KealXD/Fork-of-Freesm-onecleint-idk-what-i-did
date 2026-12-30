@@ -93,6 +93,8 @@ const QList<Key>& keys()
         { "CosmeticsHackReadout", true, false },                   // whether yours show on your HUD what became of them
         { "CosmeticsHackSound", true, false },                     // whether you hear it when yours hit
         { "CosmeticsAllowHacks", true, false },                    // whether others' black out yours
+        // ---- badges next to names in game (same mod); which one is yours is kept with your account on the party server
+        { "BadgesShow", true, false },
     };
     return s_keys;
 }
@@ -101,6 +103,8 @@ void registerAll(SettingsObject* settings)
 {
     for (const auto& key : keys())
         settings->registerSetting(QString::fromLatin1(key.name), key.defaultValue);
+    // your accounts' badges as the party server last told, for games started without it; nothing Cancel should put back
+    settings->registerSetting("BadgeOfAccounts", "{}");
 }
 
 QStringList sidebarSections()

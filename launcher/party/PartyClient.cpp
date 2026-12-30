@@ -110,6 +110,8 @@ PartyClient::PartyClient(QObject* parent) : QObject(parent)
             if (id == "PartyWorldAccess" && APPLICATION->settings()->get("PartyWorldAccess").toString() == "nobody")
                 onLanWorldClosed({});
             m_presenceTimer.start();
+        } else if (id == "BadgesShow") {
+            Cosmetics::refreshRunningGames();
         } else if (id == "PartyDirectWorlds") {
             if (APPLICATION->settings()->get("PartyDirectWorlds").toBool() && m_tunnels->hostedLanPort() > 0)
                 m_upnp->map(static_cast<quint16>(m_tunnels->hostedLanPort()));
@@ -249,6 +251,7 @@ void PartyClient::clearData()
 {
     const bool hadData = m_me.isValid() || !m_friends.isEmpty() || m_party.isValid() || !m_invites.isEmpty() || !m_sentInvites.isEmpty();
     m_me = {};
+    m_badge = {};
     m_friends.clear();
     m_incoming.clear();
     m_outgoing.clear();
@@ -592,6 +595,7 @@ void PartyClient::handlePacket(const QJsonObject& packet)
         setState(State::Connected);
         pushCosmetics();
         refreshGameTicket(true);
+        applyBadge(packet.value("badge").toObject());
         emit meChanged();
         sendPresenceNow();
     } else if (type == "PartyUpdated") {
@@ -826,6 +830,39 @@ void PartyClient::refreshGameTicket(bool now)
             return;
         m_gameTicketAt = QDateTime::currentMSecsSinceEpoch();
         Cosmetics::setGameTicket(reply.value("ticket").toString());
+    });
+}
+
+void PartyClient::applyBadge(const QJsonObject& badge)
+{
+    m_badge = {};
+    if (!badge.isEmpty()) {
+        m_badge.known = true;
+        m_badge.premium = badge.value("premium").toBool();
+        m_badge.style = badge.value("style").toString() == "v" ? "v" : "star";
+        m_badge.stars = badge.value("stars").toBool(true);
+        // others only get to see it when it's certain who you are
+        Cosmetics::setOwnBadge(m_me.uuid, cosmeticsSyncable() ? m_badge.picture() : QString());
+    }
+    emit badgeChanged();
+}
+
+void PartyClient::setBadge(const QString& style, bool stars, ReplyCallback callback)
+{
+    call("PUT", "/v1/badge", { { "style", style }, { "stars", stars } }, true,
+         [this, callback, gen = m_generation](bool ok, const QJsonObject& reply, const QString& error) {
+             if (ok && gen == m_generation)
+                 applyBadge(reply.value("badge").toObject());
+             callback(ok, reply, error);
+         });
+}
+
+void PartyClient::activatePremium(const QString& code, ReplyCallback callback)
+{
+    call("POST", "/v1/badge/activate", { { "code", code } }, true, [this, callback, gen = m_generation](bool ok, const QJsonObject& reply, const QString& error) {
+        if (ok && gen == m_generation)  // still the same account
+            applyBadge(reply.value("badge").toObject());
+        callback(ok, reply, error);
     });
 }
 

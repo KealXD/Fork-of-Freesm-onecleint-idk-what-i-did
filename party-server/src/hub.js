@@ -21,6 +21,7 @@ import {
     isPlausibleUsername,
     randomHex,
     sha256Hex,
+    premiumHash,
     normalizeUuid,
 } from './auth.js';
 
@@ -64,6 +65,10 @@ const MAX_CAPE_BYTES = 12 * 1024 * 1024; // up to 4096x2048 ("4K")
 const MAX_CAPE_WIDTH = 4096;
 const CAPE_CHUNK = 1024 * 1024; // SQLite values stay under 2 MB, so big capes are stored in pieces
 const MAX_CAPES_PER_PLAYER = 10;
+// Badges: the star next to the name of everyone who is playing on the client right now, or the V for who has activated it
+const BADGE_STYLES = new Set(['star', 'v']);
+const PLAYING_KINDS = new Set(['singleplayer', 'server', 'hosted_world']);
+const CODE_TRIES = 10; // wrong activation codes per player and hour
 const LOCATION_KINDS = new Set(['launcher', 'menu', 'launching', 'singleplayer', 'server', 'hosted_world']);
 
 class ApiError extends Error {
@@ -127,6 +132,7 @@ export class Hub extends DurableObject {
         this.sql = ctx.storage.sql;
         this.providers = providersFor(env.ENABLED_PROVIDERS);
         this.allowOffline = String(env.ALLOW_OFFLINE || '') === 'true';
+        this.premiumCodes = new Set(String(env.PREMIUM_CODES || '').toLowerCase().split(',').map((x) => x.trim()).filter((x) => /^[0-9a-f]{64}$/.test(x)));
         this.serverName = env.SERVER_NAME || 'BRTHRHD Party';
         ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
         ctx.blockConcurrencyWhile(async () => this.migrate());
@@ -139,6 +145,7 @@ export class Hub extends DurableObject {
                 name_lc TEXT NOT NULL, skin_url TEXT, slim INTEGER DEFAULT 0, verified INTEGER DEFAULT 1,
                 created INTEGER, last_seen INTEGER, state TEXT, ip TEXT);
             CREATE INDEX IF NOT EXISTS players_name ON players(name_lc);
+            CREATE INDEX IF NOT EXISTS players_uuid ON players(uuid);
             CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, player TEXT NOT NULL, expires INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS challenges(id TEXT PRIMARY KEY, server_id TEXT NOT NULL, provider TEXT NOT NULL, expires INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS friends(a TEXT NOT NULL, b TEXT NOT NULL, since INTEGER, PRIMARY KEY(a, b));
@@ -162,6 +169,8 @@ export class Hub extends DurableObject {
             CREATE TABLE IF NOT EXISTS game_tickets(token TEXT PRIMARY KEY, player TEXT NOT NULL, expires INTEGER NOT NULL);
             CREATE INDEX IF NOT EXISTS game_tickets_player ON game_tickets(player);
             CREATE TABLE IF NOT EXISTS quickhacks(player TEXT PRIMARY KEY, at INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS badges(player TEXT PRIMARY KEY, premium INTEGER DEFAULT 0, style TEXT DEFAULT 'star',
+                stars INTEGER DEFAULT 1, tries INTEGER DEFAULT 0, tries_since INTEGER DEFAULT 0);
         `);
         // offline-mode / LAN worlds use name-based UUIDs, so picks are also findable by player name
         const cols = this.rows('PRAGMA table_info(cosmetics)').map((c) => c.name);
@@ -863,6 +872,84 @@ export class Hub extends DurableObject {
         });
     }
 
+    // ------------------------------------------------------------------ badges
+
+    badgeOf(me) {
+        const row = this.row('SELECT * FROM badges WHERE player = ?', me);
+        const premium = !!(row && row.premium);
+        return { premium, style: premium && row.style === 'v' ? 'v' : 'star', stars: row ? !!row.stars : true };
+    }
+
+    /** Which picture that is: "star", "v" or "v_stars". */
+    badgeName(me) {
+        const b = this.badgeOf(me);
+        return b.style === 'v' ? (b.stars ? 'v_stars' : 'v') : 'star';
+    }
+
+    setBadge(me, b) {
+        const now = this.badgeOf(me);
+        const style = b.style === undefined ? now.style : b.style;
+        if (!BADGE_STYLES.has(style)) throw new ApiError(400, 'unknown_badge', 'Unknown badge.');
+        if (style === 'v' && !now.premium) throw new ApiError(403, 'not_premium', 'Activate premium to wear the V.');
+        const stars = typeof b.stars === 'boolean' ? b.stars : now.stars;
+        this.sql.exec(
+            'INSERT INTO badges(player, style, stars) VALUES (?, ?, ?) ON CONFLICT(player) DO UPDATE SET style = excluded.style, stars = excluded.stars',
+            me, style, stars ? 1 : 0,
+        );
+        return this.badgeOf(me);
+    }
+
+    async activatePremium(me, b) {
+        const p = this.player(me);
+        if (!p || (!p.verified && !this.allowOffline)) {
+            throw new ApiError(403, 'not_verified', 'Sign in with a Microsoft or Ely.by account to activate premium.');
+        }
+        const right = this.premiumCodes.has(await premiumHash(str(b.code, 64)));
+        // counted after the wait above, so asking many times at once doesn't help
+        const t = Date.now();
+        const row = this.row('SELECT * FROM badges WHERE player = ?', me);
+        const recent = row && t - row.tries_since < 3600 * 1000;
+        if (recent && row.tries >= CODE_TRIES) throw new ApiError(429, 'slow_down', 'Too many wrong codes. Try again in an hour.');
+        if (!right) {
+            this.sql.exec(
+                'INSERT INTO badges(player, tries, tries_since) VALUES (?, 1, ?) ON CONFLICT(player) DO UPDATE SET tries = ?, tries_since = ?',
+                me, t, recent ? row.tries + 1 : 1, recent ? row.tries_since : t,
+            );
+            throw new ApiError(403, 'wrong_code', "That code isn't right.");
+        }
+        // the V goes on straight away
+        this.sql.exec(
+            "INSERT INTO badges(player, premium, style) VALUES (?, 1, 'v') ON CONFLICT(player) DO UPDATE SET premium = 1, style = 'v', tries = 0",
+            me,
+        );
+        return this.badgeOf(me);
+    }
+
+    /** In a game started from the launcher right now: the game says so itself, or the launcher that watches it does. */
+    isPlaying(row) {
+        if (this.gameSockets(row.id).length) return true;
+        if (!row.state || !this.isOnline(row.id)) return false;
+        try {
+            return PLAYING_KINDS.has(JSON.parse(row.state).location?.kind);
+        } catch {
+            return false;
+        }
+    }
+
+    /** The badges of those among these players who are playing, by account UUID and by name (see lookupCosmetics). */
+    lookupBadges(ids, names) {
+        const find = (column, values) => {
+            const out = {};
+            if (!values.length) return out;
+            const rows = this.rows(`SELECT * FROM players WHERE ${column} IN (${values.map(() => '?').join(',')}) ORDER BY last_seen ASC`, ...values);
+            for (const row of rows) {
+                if ((row.verified || this.allowOffline) && this.isPlaying(row)) out[row[column]] = this.badgeName(row.id);
+            }
+            return out;
+        };
+        return { badges: find('uuid', ids), badges_by_name: find('name_lc', names) };
+    }
+
     lookupCosmetics(list, nameList = '') {
         const ids = [...new Set(list.split(',').map((x) => normalizeUuid(x.trim())).filter(Boolean))];
         const names = [...new Set(nameList.split(',').map((x) => x.trim().toLowerCase()).filter((x) => /^[a-z0-9_]{1,16}$/.test(x)))];
@@ -897,7 +984,7 @@ export class Hub extends DurableObject {
         }
         // a neural implant can't be seen, so nobody gets told about it
         for (const worn of [...Object.values(out), ...Object.values(byName)]) delete worn.neural;
-        return new Response(JSON.stringify({ cosmetics: out, by_name: byName }), {
+        return new Response(JSON.stringify({ cosmetics: out, by_name: byName, ...this.lookupBadges(ids, names) }), {
             status: 200,
             headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=60' },
         });
@@ -1198,6 +1285,7 @@ export class Hub extends DurableObject {
                 JSON.stringify({
                     type: 'Hello',
                     me: this.view(me),
+                    badge: this.badgeOf(me),
                     friends: this.friendsPayload(me),
                     party: party ? this.partyPayload(party.id) : null,
                     invites: { incoming: this.incomingInvites(me), outgoing: this.outgoingInvites(me) },
@@ -1227,6 +1315,9 @@ export class Hub extends DurableObject {
         if (method === 'PUT' && path === '/v1/cosmetics/me') {
             return json(200, { cosmetics: this.setCosmetics(me, b) });
         }
+        if (method === 'GET' && path === '/v1/badge') return json(200, { badge: this.badgeOf(me) });
+        if (method === 'PUT' && path === '/v1/badge') return json(200, { badge: this.setBadge(me, b) });
+        if (method === 'POST' && path === '/v1/badge/activate') return json(200, { badge: await this.activatePremium(me, b) });
         if (method === 'POST' && path === '/v1/game/ticket') {
             return json(200, await this.issueGameTicket(me));
         }

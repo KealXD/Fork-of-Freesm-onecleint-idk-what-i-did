@@ -139,6 +139,13 @@ game) are the lights at the bottom right; point at one for the details. Everythi
   texture pixels than the model's UV layout); others keep the game's blocky look. The models come from
   `mods/brthrhd-cosmetics/designs.py` (jointed parts, packed UVs) and `paint.py` (textures); parts can
   name a `parent` part and an `anim` (`flap`, `sway`, `spin`...), and a wearable's `res` is its texture detail.
+- **Client badges**: players on the client have a small black and white badge in front of their name, over their head
+  and in the player list: the star, or the V (with or without its ring of stars) for accounts with premium. *Settings →
+  Extras* has the switch that shows or hides them, your own badge, and the field for the activation code. Your badge is
+  kept with your account on the party server (`/v1/badge`), which only gives it to others while you're in a game, with a
+  verified sign-in. In game it is a letter of a font of the mod's own (`Badges`), so it behaves like the rest of the name:
+  behind walls, sneaking, at any GUI scale. `badges.py` draws each size for itself. Turning off "Wear cosmetics in game"
+  takes the mod, and so the badges, out too.
 - **Quickhacks**: the Netrunner Implant goes in the **Neural** place, which nobody sees on you. Its key (H unless you
   change it) blacks out the screens of all players within 20 blocks in your world, for 1, 2, 3, 5, 8 or 10 seconds;
   the screen is just black for that time, with nothing on it, no fades and no sound. The implant then recharges for 15 seconds.
