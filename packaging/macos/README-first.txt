@@ -14,6 +14,8 @@ BRTHRHD Client isn't signed with a paid Apple developer certificate. To open it 
   macOS 14 and earlier:
     Right-click (or Control-click) the app in Applications, choose Open, then Open again.
 
-You only need to do this once. After that the launcher updates itself like on Windows.
+You only need to do this once.
+
+DISCONTINUED: this is the last version for macOS. It gets no more updates.
 
 Works on Apple Silicon (M1 and later) and Intel Macs, macOS 12 or later.

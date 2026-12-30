@@ -78,10 +78,15 @@ AutoUpdater::AutoUpdater(QObject* parent) : QObject(parent)
 
 void AutoUpdater::start()
 {
-    if (BuildConfig.BRTHRHD_UPDATE_URL.isEmpty())
+    if (discontinued() || BuildConfig.BRTHRHD_UPDATE_URL.isEmpty())
         return;
     QTimer::singleShot(kFirstCheckMs, this, [this] { checkNow(false); });
     m_timer.start();
+}
+
+QString AutoUpdater::discontinuedText()
+{
+    return tr("The macOS version of %1 no longer gets updates.").arg(BuildConfig.LAUNCHER_DISPLAYNAME);
 }
 
 QString AutoUpdater::packageKind()
@@ -131,6 +136,12 @@ bool AutoUpdater::parseFeed(const QByteArray& json, const QString& kind, UpdateI
 
 void AutoUpdater::checkNow(bool manual)
 {
+    if (discontinued()) {
+        emit statusChanged(discontinuedText());
+        if (manual)
+            QMessageBox::information(dialogParent(), tr("Discontinued"), discontinuedText());
+        return;
+    }
     if (m_busy || BuildConfig.BRTHRHD_UPDATE_URL.isEmpty())
         return;
     if (!manual && !APPLICATION->settings()->get("BrthrhdAutoUpdate").toBool())

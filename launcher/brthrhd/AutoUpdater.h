@@ -61,6 +61,16 @@ class AutoUpdater : public QObject {
 
     /** Which download in the feed fits this install: windows-installer, windows-portable, linux-flatpak, or empty. */
     static QString packageKind();
+    /** The macOS version is discontinued: build 66 is its last. It says so, and doesn't look for updates. */
+    static constexpr bool discontinued()
+    {
+#ifdef Q_OS_MACOS
+        return true;
+#else
+        return false;
+#endif
+    }
+    static QString discontinuedText();
     static bool parseFeed(const QByteArray& json, const QString& kind, UpdateInfo& out, QString* error = nullptr);
 
    signals:

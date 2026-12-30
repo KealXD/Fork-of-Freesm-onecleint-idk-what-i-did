@@ -9,7 +9,7 @@
 #   <notes.txt>     one improvement per line; shown to players in the update dialog
 #   <artifacts-dir> holds any of: BRTHRHD-Client-Windows-Setup.exe, BRTHRHD-Client-Windows-Portable.zip,
 #                   BRTHRHD-Client.flatpak, BRTHRHD-Client-macOS.dmg
-#                   (only the ones present are offered; packaging/fetch-macos.sh fetches the macOS ones from CI)
+#                   (only the ones present are offered; the last macOS one is kept when it isn't there)
 set -euo pipefail
 BUILD="$1"; NOTES="$(readlink -f "$2")"; ART="$(readlink -f "$3")"
 VERSION="$(sed -n 's/^set(Launcher_BRTHRHD_VERSION "\([^"]*\)".*/\1/p' "$(dirname "$(readlink -f "$0")")/../CMakeLists.txt")"
@@ -36,6 +36,15 @@ declare -A KIND=( [BRTHRHD-Client-Windows-Setup.exe]=windows-installer
                   [BRTHRHD-Client-Windows-Portable.zip]=windows-portable
                   [BRTHRHD-Client.flatpak]=linux-flatpak
                   [BRTHRHD-Client-macOS.dmg]=macos-dmg )
+# the macOS version is discontinued (its last one is build 66). That one stays in the feed as it is, so that older copies
+# still get to it: it says so in the launcher, and asks for no more updates
+MAC=BRTHRHD-Client-macOS.dmg
+if [ ! -f "$ART/$MAC" ]; then
+    curl -fsSL "$RAW/latest.json?b=$BUILD" -o "$WORK/old.json"; curl -fsSL "$RAW/$MAC?b=$BUILD" -o "$ART/$MAC"
+    want="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["downloads"]["macos-dmg"]["sha256"])' "$WORK/old.json")"
+    rm "$WORK/old.json"
+    [ "$(sha256sum "$ART/$MAC" | cut -d' ' -f1)" = "$want" ] || { rm "$ART/$MAC"; echo "the last macOS version didn't download whole; try again" >&2; exit 1; }
+fi
 DOWNLOADS=""
 for f in "${!KIND[@]}"; do
     [ -f "$ART/$f" ] || continue

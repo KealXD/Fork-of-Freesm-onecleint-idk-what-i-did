@@ -16,6 +16,7 @@
 #include <QtMath>
 
 #include "BuildConfig.h"
+#include "brthrhd/AutoUpdater.h"
 #include "brthrhd/Platinum.h"
 
 namespace {
@@ -286,6 +287,35 @@ void SplashScreen::paintEvent(QPaintEvent*)
         sc.setAlphaF(clamp01((t - 1000) / 300.0));
         p.setPen(sc);
         p.drawText(QPointF(W / 2 - sfm.horizontalAdvance(sub) / 2, H * 0.775 + H * 0.05), sub.left(shown));
+    }
+
+    // --- the last version there is for this system: stamped across the top
+    if (AutoUpdater::discontinued()) {
+        const double in = easeOutCubic((t - 1150) / 260.0);
+        const QString word = tr("DISCONTINUED");
+        QFont df = font();
+        df.setPixelSize(int(H * 0.085));
+        df.setWeight(QFont::Black);
+        df.setLetterSpacing(QFont::AbsoluteSpacing, H * 0.012);
+        const double dw = QFontMetricsF(df).horizontalAdvance(word);
+        QFont nf = font();
+        nf.setPixelSize(int(H * 0.028));
+        nf.setWeight(QFont::DemiBold);
+        const QString line = AutoUpdater::discontinuedText();
+        const double bw = qMax(dw, QFontMetricsF(nf).horizontalAdvance(line)) + H * 0.08;
+        const QRectF box(-bw / 2, -H * 0.085, bw, H * 0.17);
+        p.save();
+        p.setOpacity(in);
+        p.translate(W / 2, H * 0.13);
+        p.scale(1.5 - 0.5 * in, 1.5 - 0.5 * in);
+        p.setPen(QPen(Qt::white, H * 0.006));
+        p.setBrush(QColor(163, 21, 21, 240));
+        p.drawRoundedRect(box, H * 0.012, H * 0.012);
+        p.setFont(df);
+        p.drawText(box.adjusted(H * 0.012, 0, 0, -H * 0.05), Qt::AlignCenter, word);
+        p.setFont(nf);
+        p.drawText(box.adjusted(0, H * 0.1, 0, 0), Qt::AlignCenter, line);
+        p.restore();
     }
 
     // --- progress bar + status

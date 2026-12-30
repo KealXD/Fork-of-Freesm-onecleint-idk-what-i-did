@@ -35,7 +35,7 @@ click the newest successful run and download from **Artifacts** at the bottom:
 
 - **Windows**: `BRTHRHD-Client-Windows-MSVC-Setup-…` (installer) or `…-Windows-MSVC-Portable-…` (zip, no install)
 - **Linux**: `BRTHRHD-Client-Linux-…AppImage` or `BRTHRHD-Client-Linux-Qt6-Portable-…` (tar.gz)
-- **macOS**: `BRTHRHD-Client-macOS-…`
+- **macOS**: discontinued. The last version is build 66 (alpha1.12.4.0), on the [downloads branch](https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/tree/downloads)
 
 You need to be signed in to GitHub to download artifacts.
 

@@ -183,7 +183,8 @@ QWidget* LobbyPage::buildUpdates()
     auto v = new QVBoxLayout(w);
     auto box = new QGroupBox(tr("BRTHRHD Client updates"), w);
     auto bl = new QVBoxLayout(box);
-    bl->addWidget(check(tr("Check for updates automatically and ask before installing them"), "BrthrhdAutoUpdate"));
+    auto autoCheck = check(tr("Check for updates automatically and ask before installing them"), "BrthrhdAutoUpdate");
+    bl->addWidget(autoCheck);
     auto version = new QLabel(tr("You have %1 (build %2).").arg(BuildConfig.BRTHRHD_VERSION).arg(BuildConfig.BRTHRHD_BUILD), box);
     bl->addWidget(version);
     auto status = new QLabel(box);
@@ -195,7 +196,11 @@ QWidget* LobbyPage::buildUpdates()
     auto updater = APPLICATION->brthrhdUpdater();
     connect(updater, &AutoUpdater::statusChanged, status, &QLabel::setText);
     connect(checkButton, &QPushButton::clicked, updater, [updater] { updater->checkNow(true); });
-    if (AutoUpdater::packageKind().isEmpty())
+    if (AutoUpdater::discontinued()) {
+        autoCheck->setVisible(false);
+        checkButton->setVisible(false);
+        status->setText(tr("Discontinued. %1").arg(AutoUpdater::discontinuedText()));
+    } else if (AutoUpdater::packageKind().isEmpty())
         status->setText(tr("This copy can only tell you about new versions. Install the Flatpak (Linux) or the Windows "
                            "installer to get one-click updates."));
     v->addWidget(box);

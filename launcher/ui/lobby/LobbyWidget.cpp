@@ -37,6 +37,7 @@
 #include "Application.h"
 #include "BaseInstance.h"
 #include "BuildConfig.h"
+#include "brthrhd/AutoUpdater.h"
 #include "InstanceList.h"
 #include "LaunchMode.h"
 #include "MMCTime.h"
@@ -290,6 +291,16 @@ void LobbyWidget::buildTopBar(QVBoxLayout* root)
     bar->addWidget(m_accountButton);
 
     root->addLayout(bar);
+
+    if (AutoUpdater::discontinued()) {
+        auto notice = new QLabel(QString("<span style='font-size:17px; font-weight:800; letter-spacing:3px;'>%1</span>&nbsp;&nbsp;&nbsp;%2")
+                                     .arg(tr("DISCONTINUED"), AutoUpdater::discontinuedText().toHtmlEscaped()),
+                                 this);
+        notice->setAlignment(Qt::AlignCenter);
+        notice->setWordWrap(true);
+        notice->setStyleSheet("background: #a31515; color: white; border-radius: 8px; padding: 8px 14px; font-size: 13px;");
+        root->addWidget(notice);
+    }
 }
 
 void LobbyWidget::buildSidebar()
