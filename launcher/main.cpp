@@ -124,6 +124,7 @@ int main(int argc, char* argv[])
             Q_INIT_RESOURCE(brthrhd_art);
             Q_INIT_RESOURCE(cosmetics);
             Q_INIT_RESOURCE(vconfig);
+            Q_INIT_RESOURCE(emotes);
             Q_INIT_RESOURCE(documents);
             Q_INIT_RESOURCE(brthrhd);
 

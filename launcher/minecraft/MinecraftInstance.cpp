@@ -73,6 +73,7 @@
 #include "minecraft/launch/ReconstructAssets.h"
 #include "minecraft/launch/ScanModFolders.h"
 #include "brthrhd/Cosmetics.h"
+#include "brthrhd/Emotes.h"
 #include "brthrhd/VConfig.h"
 #include "minecraft/launch/VerifyJavaInstall.h"
 
@@ -1329,6 +1330,7 @@ LaunchTask* MinecraftInstance::createLaunchTask(AuthSessionPtr session, Minecraf
     // V Config: the bundled settings menu (a modified OneConfig) and the libraries it needs
     {
         process->appendStep(makeShared<InstallVConfig>(pptr, this));
+        process->appendStep(makeShared<InstallEmotes>(pptr, this));
     }
 
     // Scan mods folders for mods

@@ -1,0 +1,131 @@
+[
+  {
+    "minecraft": [
+      "=1.21.1"
+    ],
+    "jars": [
+      {
+        "file": "emotecraft-for-MC1.21.1-2.4.12-fabric.jar",
+        "id": "emotecraft",
+        "version": "2.4.12",
+        "nested": {
+          "bendy-lib": "5.1",
+          "playeranimator": "2.0.1+1.21.1",
+          "player-animator": "2.0.1+1.21.1"
+        },
+        "depends": {
+          "fabricloader": ">=0.14.11",
+          "fabric-api": "*",
+          "minecraft": ">=1.19.3",
+          "playeranimator": ">=2.0.0+1.21.1"
+        },
+        "breaks": {}
+      }
+    ]
+  },
+  {
+    "minecraft": [
+      "=1.21.11"
+    ],
+    "jars": [
+      {
+        "file": "emotecraft-fabric-for-MC1.21.11-3.2.0-b.build.176.jar",
+        "id": "emotecraft",
+        "version": "3.2.0-b.build.176",
+        "nested": {
+          "net_raphimc_noteblocklib": "3.4.0-20260814.211116-1",
+          "translationfallbacks": "1.1.0+mc1.21.8"
+        },
+        "depends": {
+          "fabric-command-api-v2": "*",
+          "fabric-networking-api-v1": "*",
+          "fabric-key-binding-api-v1": "*",
+          "fabric-lifecycle-events-v1": "*",
+          "fabric-rendering-v1": ">=12.5.1+fbe231d52c",
+          "minecraft": ">=1.21.11",
+          "player_animation_library": ">=1.1.10+mc.1.21.11",
+          "fabricloader": ">=0.18.3"
+        },
+        "breaks": {
+          "bendable_cuboids": "<2.0.1+mc.1.21.11",
+          "grimac": "*"
+        }
+      },
+      {
+        "file": "PlayerAnimationLibFabric-1.1.13+mc.1.21.11.jar",
+        "id": "player_animation_library",
+        "version": "1.1.13+mc.1.21.11",
+        "nested": {
+          "org_redlance_mochafloats_lexer": "6.2.0",
+          "org_redlance_mochafloats_parser": "6.2.0",
+          "org_redlance_mochafloats_runtime": "6.2.0"
+        },
+        "depends": {
+          "fabricloader": ">=0.18.3",
+          "minecraft": ">=1.21.11",
+          "fabric-resource-loader-v1": "*",
+          "fabric-command-api-v2": "*"
+        },
+        "breaks": {}
+      }
+    ]
+  },
+  {
+    "minecraft": [
+      "26.1.x",
+      "26.2.x",
+      "26.3.x",
+      "26.4.x"
+    ],
+    "jars": [
+      {
+        "file": "emotecraft-for-MC26.1-26.4-3.6.0-b.build.182.jar",
+        "id": "emotecraft",
+        "version": "3.6.0-b.build.182",
+        "nested": {
+          "translationfallbacks": "1.2.0+mc.26.1-snapshot-10",
+          "org_redlance_platformtools_common": "4.2.3",
+          "org_redlance_platformtools_referer": "4.2.3",
+          "org_redlance_emotecraftlibrary_game-sdk": "2.4.4",
+          "com_plasmoverse_concentus": "1.0.0"
+        },
+        "depends": {
+          "fabric-command-api-v2": "*",
+          "fabric-networking-api-v1": "*",
+          "fabric-key-mapping-api-v1": "*",
+          "fabric-lifecycle-events-v1": "*",
+          "fabric-message-api-v1": "*",
+          "fabric-rendering-v1": ">=12.5.1+fbe231d52c",
+          "fabric-sound-api-v1": "*",
+          "minecraft": ">=26.1",
+          "player_animation_library": ">=1.3.0",
+          "fabricloader": ">=0.19.5"
+        },
+        "breaks": {
+          "bendable_cuboids": "<2.0.4+mc.26.2",
+          "grimac": "*",
+          "online_emotes": "*"
+        }
+      },
+      {
+        "file": "PlayerAnimationLibMerged-1.3.1+mc.26.x.jar",
+        "id": "player_animation_library",
+        "version": "1.3.1+mc.26.x",
+        "nested": {
+          "org_redlance_mochafloats_runtime": "6.3.0",
+          "org_redlance_mochafloats_lexer": "6.3.0",
+          "org_redlance_common-utils_services": "1.5.3",
+          "org_redlance_smalt_smalt": "0.1.0-pal.5",
+          "org_redlance_mochafloats_parser": "6.3.0"
+        },
+        "depends": {
+          "fabricloader": ">=0.19.5",
+          "minecraft": ">=26.1",
+          "fabric-resource-loader-v1": "*",
+          "fabric-command-api-v2": "*"
+        },
+        "breaks": {}
+      }
+    ]
+  }
+]

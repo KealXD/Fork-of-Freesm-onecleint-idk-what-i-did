@@ -904,6 +904,8 @@ SET(LAUNCHER_SOURCES
     brthrhd/Cosmetics.h
     brthrhd/Cosmetics.cpp
     brthrhd/NameColours.h
+    brthrhd/Emotes.h
+    brthrhd/Emotes.cpp
     brthrhd/NameColours.cpp
     brthrhd/GameKeys.h
     brthrhd/GameKeys.cpp
@@ -1446,6 +1448,7 @@ qt_add_resources(LAUNCHER_RESOURCES
     resources/brthrhd/brthrhd_art.qrc
     resources/brthrhd/cosmetics.qrc
     resources/brthrhd/vconfig.qrc
+    resources/brthrhd/emotes.qrc
     resources/multimc/multimc.qrc
     resources/pe_dark/pe_dark.qrc
     resources/pe_light/pe_light.qrc

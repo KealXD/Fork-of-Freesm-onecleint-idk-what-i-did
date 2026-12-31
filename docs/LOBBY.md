@@ -193,6 +193,11 @@ game) are the lights at the bottom right; point at one for the details. Everythi
   `config/brthrhd-cosmetics-status.json`. The Cosmetics tab shows it as the "Last game" light, including any
   error, so it's clear whether the mod ran and drew your cosmetics.
 
+**Emotes** come with the launcher: Emotecraft (`mods/emotes`, unchanged from its makers) goes into every Fabric or Quilt
+instance on a supported version when it starts, after V Config, whose Fabric API it uses too. Press B in game for the emote
+wheel, which starts out with eight of its emotes on it. An Emotecraft you put in yourself is used instead, turning it off in the mod list keeps it off, and it is left out
+(the log says why) when something it needs is missing or too old.
+
 **Extras…** (on the Cosmetics tab) adds open-source mods to the selected instance from Modrinth, matched
 to its version and loader: Emotecraft (emote wheel) and Polyfrost's GPL mods (Chatting, VanillaHUD,
 EvergreenHUD, PolyNametag, PolySprint and CrashPatch, plus optional PolyWeather, PolyTime, PolyBlur,
