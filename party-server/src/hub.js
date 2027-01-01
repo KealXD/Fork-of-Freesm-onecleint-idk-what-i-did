@@ -24,6 +24,7 @@ import {
     premiumHash,
     normalizeUuid,
 } from './auth.js';
+import { mojangKeys, verifyProof } from './mojang.js';
 
 export const MAX_PARTY_SIZE = 8;
 const SESSION_TTL = 30 * 24 * 3600 * 1000; // sign-ins last 30 days (sliding)
@@ -154,6 +155,7 @@ export class Hub extends DurableObject {
         super(ctx, env);
         this.sql = ctx.storage.sql;
         this.providers = providersFor(env.ENABLED_PROVIDERS);
+        this.mojangKeys = mojangKeys(env.MOJANG_KEYS);
         this.allowOffline = String(env.ALLOW_OFFLINE || '') === 'true';
         this.premiumCodes = new Set(String(env.PREMIUM_CODES || '').toLowerCase().split(',').map((x) => x.trim()).filter((x) => /^[0-9a-f]{64}$/.test(x)));
         this.serverName = env.SERVER_NAME || 'BRTHRHD Party';
@@ -1229,7 +1231,7 @@ export class Hub extends DurableObject {
                 service: 'brthrhd-party',
                 version: 2,
                 name: this.serverName,
-                providers: Object.entries(this.providers).map(([id, p]) => ({ id, name: p.name })),
+                providers: Object.entries(this.providers).map(([id, p]) => ({ id, name: p.name, proof: p.proof })),
                 allow_offline: this.allowOffline,
                 max_party_size: MAX_PARTY_SIZE,
                 relay: true,
@@ -1260,9 +1262,16 @@ export class Hub extends DurableObject {
             if (!isPlausibleUsername(username)) {
                 throw new ApiError(400, 'bad_username', 'Invalid username.');
             }
-            const who = await verifyHasJoined(this.providers[c.provider], username, c.server_id);
-            if (!who) {
-                throw new ApiError(401, 'not_verified', `${this.providers[c.provider].name} didn't confirm this account. Try signing in again.`);
+            const provider = this.providers[c.provider];
+            const who =
+                provider.proof && b.proof
+                    ? await verifyProof(b.proof, url.host, c.server_id, this.mojangKeys)
+                    : await verifyHasJoined(provider, username, c.server_id);
+            if (!who?.uuid) {
+                if (provider.proof && who?.refused) {
+                    throw new ApiError(401, 'update_needed', `${provider.name} accounts need a newer version of the launcher here. Update it, then try again.`);
+                }
+                throw new ApiError(401, 'not_verified', `${provider.name} didn't confirm this account. Try signing in again.`);
             }
             return json(200, await this.issueSession(c.provider, who.uuid, who.name, who.skinUrl, who.slim, true));
         }

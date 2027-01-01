@@ -43,6 +43,16 @@ handshake against the account's own login service:
    challenge — exactly like the game does when joining an online-mode server,
 3. the party server asks the same service `…/hasJoined?username=…&serverId=…` who that was.
 
+Mojang refuses every request that comes from Cloudflare Workers (403), so step 3 can't work for **Microsoft** accounts.
+Their launcher brings what Mojang has signed instead (`src/mojang.js`):
+
+- the account's *player certificate*, the key pair the game signs chat with. Mojang signs its public half together with the
+  account's UUID. The launcher signs the challenge, and this server's address, with the private half;
+- the account's profile, signed by Mojang too, for the name and the skin.
+
+The private key and the token stay with the launcher. Mojang's public keys are in `src/mojang.js`; if Mojang ever changes them,
+set the variable `MOJANG_KEYS` to what <https://api.minecraftservices.com/publickeys> answers.
+
 Only if Ely.by or Mojang confirms it does the player get a party session. Players are identified as
 `<provider>:<uuid>`, so an Ely.by "Steve" and a Microsoft "Steve" are different people. Session tokens are
 stored only as SHA-256 hashes.
@@ -109,5 +119,6 @@ the world relay.
 | `src/worker.js` | Entry point: sends `/v1/relay/…` to a relay object, everything else to the hub |
 | `src/hub.js` | The hub Durable Object: players, sessions, friends, parties, invites, presence, WebSocket pushes |
 | `src/relay.js` | One Durable Object per world connection: pairs the host's and the guest's WebSocket and forwards bytes |
-| `src/auth.js` | Ely.by / Microsoft `hasJoined` verification and helpers |
+| `src/auth.js` | Ely.by `hasJoined` verification and helpers |
+| `src/mojang.js` | Checks the signed proof of Microsoft accounts |
 | `test/` | Integration tests against `wrangler dev` |

@@ -21,6 +21,8 @@
 
 #include "PartyClient.h"
 
+#include "MojangProof.h"
+
 #include <QJsonArray>
 #include <QFile>
 #include <QFileInfo>
@@ -410,6 +412,11 @@ void PartyClient::authenticate(quint64 gen)
         fail(error, false);
         return;
     }
+    m_byCertificate = false;
+    for (const auto& p : m_providers) {
+        if (p.toObject().value("id").toString() == m_providerId)
+            m_byCertificate = p.toObject().value("proof").toString() == MojangProof::KIND;
+    }
     requestChallenge(gen, true);
 }
 
@@ -422,7 +429,11 @@ void PartyClient::requestChallenge(quint64 gen, bool allowRefresh)
             fail(tr("Party server error: %1").arg(error), true);
             return;
         }
-        sessionJoin(gen, 0, reply.value("challenge_id").toString(), reply.value("server_id").toString(), allowRefresh, 0);
+        const auto challengeId = reply.value("challenge_id").toString(), serverId = reply.value("server_id").toString();
+        if (m_byCertificate)
+            prove(gen, challengeId, serverId, allowRefresh);
+        else
+            sessionJoin(gen, 0, challengeId, serverId, allowRefresh, 0);
     });
 }
 
@@ -434,13 +445,7 @@ void PartyClient::sessionJoin(quint64 gen,
                               int lastStatus)
 {
     if (urlIndex >= m_joinUrls.size()) {
-        if (allowRefresh && (lastStatus == 401 || lastStatus == 403)) {
-            // the stored token is probably stale: refresh the account once and try again
-            refreshAccountThen(gen, [this, gen] { requestChallenge(gen, false); });
-            return;
-        }
-        fail(tr("Your account could not be verified (HTTP %1). Try logging in to it again in Settings → Accounts.").arg(lastStatus),
-             lastStatus == 0 || lastStatus >= 500);
+        proofFailed(gen, lastStatus, allowRefresh);
         return;
     }
     QString profileId = m_account->profileId();
@@ -465,6 +470,69 @@ void PartyClient::sessionJoin(quint64 gen,
     });
 }
 
+void PartyClient::proofFailed(quint64 gen, int status, bool allowRefresh)
+{
+    if (allowRefresh && (status == 401 || status == 403)) {
+        // the stored token is probably stale: refresh the account once and try again
+        refreshAccountThen(gen, [this, gen] { requestChallenge(gen, false); });
+        return;
+    }
+    fail(tr("Your account could not be verified (HTTP %1). Try logging in to it again in Settings → Accounts.").arg(status),
+         status == 0 || status == 429 || status >= 500);
+}
+
+void PartyClient::prove(quint64 gen, const QString& challengeId, const QString& serverId, bool allowRefresh)
+{
+    const QString uuid = m_account->profileId().remove('-').toLower();
+    auto prepare = [](const QString& url) {
+        QNetworkRequest request{ QUrl(url) };
+        request.setHeader(QNetworkRequest::UserAgentHeader, APPLICATION->getUserAgent());
+        request.setTransferTimeout(15000);
+        return request;
+    };
+    auto answerOf = [](QNetworkReply* reply) {
+        return reply->error() == QNetworkReply::NoError ? QJsonDocument::fromJson(reply->readAll()).object() : QJsonObject();
+    };
+    auto statusOf = [](QNetworkReply* reply) { return reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(); };
+
+    // the certificate lasts two days, and Mojang doesn't like to be asked for it often
+    if (m_certificateOf != uuid || !MojangProof::isGood(m_certificate)) {
+        auto request = prepare("https://api.minecraftservices.com/player/certificates");
+        request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+        request.setRawHeader("Authorization", "Bearer " + m_account->accessToken().toUtf8());
+        auto reply = APPLICATION->network()->post(request, QByteArray());
+        connect(reply, &QNetworkReply::finished, this, [=, this] {
+            reply->deleteLater();
+            if (gen != m_generation)
+                return;
+            const auto certificate = answerOf(reply);
+            if (!MojangProof::isGood(certificate)) {
+                qWarning() << "[party] no player certificate:" << statusOf(reply) << reply->errorString();
+                proofFailed(gen, statusOf(reply), allowRefresh);
+                return;
+            }
+            m_certificate = certificate;
+            m_certificateOf = uuid;
+            prove(gen, challengeId, serverId, allowRefresh);
+        });
+        return;
+    }
+    auto reply = APPLICATION->network()->get(
+        prepare("https://sessionserver.mojang.com/session/minecraft/profile/" + uuid + "?unsigned=false"));
+    connect(reply, &QNetworkReply::finished, this, [=, this] {
+        reply->deleteLater();
+        if (gen != m_generation)
+            return;
+        const auto proof = MojangProof::make(m_certificate, answerOf(reply), uuid, m_base, serverId);
+        if (proof.isEmpty()) {
+            qWarning() << "[party] no signed profile:" << statusOf(reply) << reply->errorString();
+            proofFailed(gen, statusOf(reply), allowRefresh);
+            return;
+        }
+        verify(gen, challengeId, proof);
+    });
+}
+
 void PartyClient::refreshAccountThen(quint64 gen, std::function<void()> next)
 {
     auto task = m_account->refresh();
@@ -485,9 +553,11 @@ void PartyClient::refreshAccountThen(quint64 gen, std::function<void()> next)
         task->start();
 }
 
-void PartyClient::verify(quint64 gen, const QString& challengeId)
+void PartyClient::verify(quint64 gen, const QString& challengeId, const QJsonObject& proof)
 {
-    const QJsonObject body{ { "challenge_id", challengeId }, { "username", m_account->profileName() } };
+    QJsonObject body{ { "challenge_id", challengeId }, { "username", m_account->profileName() } };
+    if (!proof.isEmpty())
+        body["proof"] = proof;
     call("POST", "/v1/auth/verify", body, false, [this, gen](bool ok, const QJsonObject& reply, const QString& error) {
         if (gen != m_generation)
             return;

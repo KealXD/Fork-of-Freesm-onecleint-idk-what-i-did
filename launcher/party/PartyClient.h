@@ -190,7 +190,10 @@ class PartyClient : public QObject {
     void requestChallenge(quint64 gen, bool allowRefresh);
     void sessionJoin(quint64 gen, int urlIndex, const QString& challengeId, const QString& serverId, bool allowRefresh, int lastStatus);
     void refreshAccountThen(quint64 gen, std::function<void()> next);
-    void verify(quint64 gen, const QString& challengeId);
+    /** For a server that can't ask Mojang: fetches what Mojang signs about the account, and signs the challenge. */
+    void prove(quint64 gen, const QString& challengeId, const QString& serverId, bool allowRefresh);
+    void proofFailed(quint64 gen, int status, bool allowRefresh);
+    void verify(quint64 gen, const QString& challengeId, const QJsonObject& proof = {});
     void onAuthenticated(quint64 gen, const QJsonObject& reply);
     void openSocket(quint64 gen);
     void handlePacket(const QJsonObject& packet);
@@ -230,6 +233,9 @@ class PartyClient : public QObject {
     MinecraftAccountPtr m_account;
     QString m_providerId;
     QStringList m_joinUrls;
+    bool m_byCertificate = false;
+    QJsonObject m_certificate;    // the Microsoft account's, from Mojang
+    QString m_certificateOf;      // whose it is
     QString m_token;
     quint64 m_generation = 0;
     bool m_wantConnected = false;

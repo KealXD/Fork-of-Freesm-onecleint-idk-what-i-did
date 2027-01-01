@@ -8,6 +8,8 @@
  *   2. the launcher calls <session server>/join with its own access token and that serverId,
  *   3. the server asks <session server>/hasJoined?username=..&serverId=.. who joined.
  * If the session server confirms, the player really owns that profile.
+ *
+ * Mojang doesn't answer Cloudflare, so Microsoft accounts bring a signed proof instead: see mojang.js.
  */
 
 export const PROVIDERS = {
@@ -21,6 +23,8 @@ export const PROVIDERS = {
     },
     msa: {
         name: 'Microsoft',
+        // tells the launcher to bring the proof that mojang.js checks
+        proof: 'mojang-certificate',
         hasJoined: ['https://sessionserver.mojang.com/session/minecraft/hasJoined'],
     },
 };
@@ -81,9 +85,10 @@ export function decodeTextures(properties) {
 
 /**
  * Asks the provider's session server whether `username` joined `serverId`.
- * Returns { uuid, name, skinUrl, slim } or null.
+ * Returns { uuid, name, skinUrl, slim }, or { refused } if it didn't: whether the session server won't talk to us at all.
  */
 export async function verifyHasJoined(provider, username, serverId, fetchImpl = fetch) {
+    let refused = false;
     for (const base of provider.hasJoined) {
         const url = `${base}?username=${encodeURIComponent(username)}&serverId=${encodeURIComponent(serverId)}`;
         try {
@@ -91,6 +96,7 @@ export async function verifyHasJoined(provider, username, serverId, fetchImpl = 
                 headers: { 'User-Agent': 'brthrhd-party/2.0', Accept: 'application/json' },
                 signal: AbortSignal.timeout(10000),
             });
+            refused ||= res.status === 403;
             if (res.status !== 200) {
                 continue;
             }
@@ -107,7 +113,7 @@ export async function verifyHasJoined(provider, username, serverId, fetchImpl = 
             // network error or bad JSON: try the next endpoint
         }
     }
-    return null;
+    return { refused };
 }
 
 /** Same algorithm as Java's UUID.nameUUIDFromBytes("OfflinePlayer:" + name). */

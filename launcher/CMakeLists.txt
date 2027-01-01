@@ -885,6 +885,8 @@ SET(LAUNCHER_SOURCES
     # Lobby view (game-menu style home screen) and party / friends support
     party/PartyTypes.h
     party/PartyTypes.cpp
+    party/MojangProof.h
+    party/MojangProof.cpp
     party/PartyClient.h
     party/PartyClient.cpp
     brthrhd/CapeEditorDialog.h

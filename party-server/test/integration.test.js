@@ -3,16 +3,23 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { generateKeyPairSync, sign } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { premiumHash } from '../src/auth.js';
+import { premiumHash, PROVIDERS, verifyHasJoined } from '../src/auth.js';
+import { mojangKeys, signInText, verifyProof } from '../src/mojang.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 8790 + Math.floor(Math.random() * 100);
 const BASE = process.env.PARTY_TEST_URL || `http://127.0.0.1:${PORT}`;
 const CODE = 'BRTHRHD-TEST-TEST-TEST-TEST';
+// stands in for Mojang
+const rsa = (bits) => generateKeyPairSync('rsa', { modulusLength: bits });
+const spki = (pair) => pair.publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+const MOJANG = { certificates: rsa(2048), profiles: rsa(2048) };
+const MOJANG_KEYS = JSON.stringify({ playerCertificateKeys: [{ publicKey: spki(MOJANG.certificates) }], profilePropertyKeys: [{ publicKey: spki(MOJANG.profiles) }] });
 let proc;
 let stateDir;
 
@@ -21,7 +28,7 @@ before(async () => {
     stateDir = mkdtempSync(join(tmpdir(), 'party-test-'));
     proc = spawn(
         'npx',
-        ['wrangler', 'dev', 'test/worker.js', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'ALLOW_OFFLINE:true', '--var', `PREMIUM_CODES:${await premiumHash(CODE)}`, '--persist-to', stateDir, '--log-level', 'warn'],
+        ['wrangler', 'dev', 'test/worker.js', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'ALLOW_OFFLINE:true', '--var', `PREMIUM_CODES:${await premiumHash(CODE)}`, '--var', `MOJANG_KEYS:${MOJANG_KEYS}`, '--persist-to', stateDir, '--log-level', 'warn'],
         { cwd: root, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NO_PROXY: '127.0.0.1,localhost', WRANGLER_SEND_METRICS: 'false' } },
     );
     proc.stderr.on('data', (d) => process.env.DEBUG && process.stderr.write(d));
@@ -660,4 +667,101 @@ test('friend messages: live delivery, history, unread counts, read receipts', as
     await befriend(dana, eliAgain);
     const after = await dana.call('GET', `/v1/friends/${encodeURIComponent(eli.id)}/messages`);
     assert.deepEqual(after.body.messages, []);
+});
+
+/** What a launcher brings for a Microsoft account; `o` changes parts of it. */
+function microsoftProof(host, serverId, o = {}) {
+    const uuid = o.uuid || '4a8003706787' + '4'.repeat(20);
+    const pair = o.pair || rsa(2048);
+    const expires = o.expires || '2099-01-02T03:04:05.678912Z';
+    const time = Buffer.alloc(8);
+    time.writeBigInt64BE(BigInt(Date.parse(expires.slice(0, 23) + 'Z')));
+    const der = pair.publicKey.export({ type: 'spki', format: 'der' });
+    const profile = Buffer.from(
+        JSON.stringify({
+            timestamp: o.timestamp || Date.now(),
+            profileId: o.profileId || uuid,
+            profileName: o.name || 'Kim',
+            signatureRequired: true,
+            textures: { SKIN: { url: 'http://textures.minecraft.net/texture/abc', metadata: { model: 'slim' } } },
+        }),
+    ).toString('base64');
+    return {
+        uuid,
+        public_key: `-----BEGIN RSA PUBLIC KEY-----\n${der.toString('base64').replace(/(.{76})/g, '$1\n')}\n-----END RSA PUBLIC KEY-----\n`,
+        expires_at: expires,
+        key_signature: sign('sha1', Buffer.concat([Buffer.from(uuid, 'hex'), time, der]), (o.certificates || MOJANG.certificates).privateKey).toString('base64'),
+        signature: sign('sha256', Buffer.from(signInText(host, serverId)), (o.signer || pair).privateKey).toString('base64'),
+        profile,
+        profile_signature: sign('sha1', Buffer.from(profile), (o.profiles || MOJANG.profiles).privateKey).toString('base64'),
+    };
+}
+
+test('a Microsoft account signs in with what Mojang signed', async () => {
+    const info = await api(null, 'GET', '/v1/info');
+    assert.deepEqual(info.body.providers.map((p) => [p.id, p.proof]), [['elyby', undefined], ['msa', 'mojang-certificate']]);
+
+    const host = new URL(BASE).host;
+    const signIn = async (proof) => {
+        const c = (await api(null, 'POST', '/v1/auth/challenge', { provider: 'msa' })).body;
+        return api(null, 'POST', '/v1/auth/verify', { challenge_id: c.challenge_id, username: 'whatever', proof: proof(c.server_id) });
+    };
+    const r = await signIn((id) => microsoftProof(host, id));
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const { player: me } = r.body;
+    assert.deepEqual([me.name, me.uuid, me.provider, me.verified, me.slim], ['Kim', '4a8003706787' + '4'.repeat(20), 'msa', true, true]);
+    assert.equal(me.skin_url, 'http://textures.minecraft.net/texture/abc');
+    // and then everything that needs a verified account works: others see the name's colours and the badge
+    const on = await api(r.body.token, 'POST', '/v1/badge/activate', { code: CODE });
+    assert.equal(on.status, 200, JSON.stringify(on.body));
+    assert.equal((await api(r.body.token, 'PUT', '/v1/badge', { style: 'v', stars: false, nametag: 'rainbow' })).status, 200);
+    const ws = new WebSocket(`${BASE.replace('http', 'ws')}/v1/ws?token=${r.body.token}`);
+    await new Promise((done) => (ws.onmessage = done));
+    await api(r.body.token, 'PUT', '/v1/presence', { location: { kind: 'server', server: 'play.example.net' } });
+    const seen = await api(null, 'GET', `/v1/cosmetics?uuids=${me.uuid}`);
+    assert.match(JSON.stringify(seen.body), /rainbow/);
+    ws.close();
+
+    // another server's answer, or an old one, is no good
+    assert.equal((await signIn((id) => microsoftProof('other.example', id))).status, 401);
+    assert.equal((await signIn(() => microsoftProof(host, 'f'.repeat(40)))).status, 401);
+    assert.equal((await signIn(() => 'nonsense')).status, 401);
+});
+
+test('a proof with any part made up is refused', async () => {
+    const keys = mojangKeys(MOJANG_KEYS);
+    const check = (o, more = {}) => verifyProof({ ...microsoftProof('a', 'b', o), ...more }, 'a', 'b', keys);
+    const mine = rsa(2048);
+    assert.equal((await check({})).name, 'Kim');
+    assert.equal(await check({ signer: mine }), null, 'signed with a key that is not the certificate\'s');
+    assert.equal(await check({ certificates: mine }), null, 'a certificate Mojang did not sign');
+    assert.equal(await check({ profiles: mine }), null, 'a profile Mojang did not sign');
+    assert.equal(await check({}, { uuid: '0'.repeat(32) }), null, 'somebody else\'s UUID');
+    assert.equal(await check({ profileId: '0'.repeat(32) }), null, 'somebody else\'s profile');
+    assert.equal(await check({ expires: '2020-01-01T00:00:00.000Z' }), null, 'a certificate that has ended');
+    assert.equal(await check({}, { expires_at: '2100-01-01T00:00:00Z' }), null, 'a changed end');
+    assert.equal(await check({ timestamp: Date.now() - 3 * 24 * 3600 * 1000 }), null, 'an old profile');
+    assert.equal(await check({ timestamp: Date.now() + 3600 * 1000 }), null, 'a profile from the future');
+    assert.equal(await verifyProof({}, 'a', 'b', keys), null);
+});
+
+test('the built-in keys are Mojang\'s', async () => {
+    // a real profile with Mojang's signature: everything but the certificate can be checked with it
+    const { value, signature } = JSON.parse(readFileSync(join(root, 'test/mojang-profile.json'), 'utf8'));
+    const name = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-1' };
+    const good = [];
+    for (const key of mojangKeys().profilePropertyKeys) {
+        const k = await crypto.subtle.importKey('spki', Buffer.from(key, 'base64'), name, false, ['verify']);
+        good.push(await crypto.subtle.verify(name, k, Buffer.from(signature, 'base64'), Buffer.from(value)));
+    }
+    assert.ok(good.includes(true));
+    for (const key of mojangKeys().playerCertificateKeys) {
+        await crypto.subtle.importKey('spki', Buffer.from(key, 'base64'), name, false, ['verify']);
+    }
+});
+
+test('an older launcher is told to update when Mojang refuses the server', async () => {
+    const answer = (status) => async () => new Response(null, { status });
+    assert.deepEqual(await verifyHasJoined(PROVIDERS.msa, 'Kim', 'x', answer(403)), { refused: true });
+    assert.deepEqual(await verifyHasJoined(PROVIDERS.msa, 'Kim', 'x', answer(204)), { refused: false });
 });

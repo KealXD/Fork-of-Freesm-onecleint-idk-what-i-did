@@ -82,7 +82,8 @@ deploy `party-server/` to Cloudflare Workers (the free plan is enough, see its R
 *Settings → Lobby & Party → Party & friends*. If you build the launcher yourself, `-DLauncher_PARTY_SERVER_URL=https://…`
 makes it the default.
 
-Your identity is checked with Ely.by or Microsoft itself (the same "join server" handshake the game uses), so the
+Your identity is checked with Ely.by itself (the same "join server" handshake the game uses), or with what Mojang has
+signed for your Microsoft account (the certificate the game signs chat with), so the
 party server never sees your password or tokens, and nobody can pretend to be you.
 
 The party works like OneClient's:
