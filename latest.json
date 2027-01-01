@@ -1,0 +1,31 @@
+{
+  "build": 70,
+  "version": "alpha1.12.6.2",
+  "date": "2027-01-01",
+  "notes": [
+    "Microsoft accounts work with the party server now: parties, friends, and the badge, name colours and cosmetics that others see. Only Ely.by accounts got through before."
+  ],
+  "page": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/tree/downloads",
+  "downloads": {
+    "linux-flatpak": {
+      "url": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/raw/downloads/BRTHRHD-Client.flatpak",
+      "sha256": "2013cf16bf5d280d16754bfba8264e44676dee54d3b1b4ee7baa51e0a7d874fd"
+    },
+    "windows-installer": {
+      "url": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/raw/downloads/BRTHRHD-Client-Windows-Setup.exe",
+      "sha256": "556102b5857b854a51060ec4ce4c8a635ebb30fa257636c27d92d35ec226d456"
+    },
+    "macos-dmg": {
+      "url": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/raw/downloads/BRTHRHD-Client-macOS.dmg",
+      "sha256": "405ab6a5ae55651b89ca57e82d63303086202c1d52b7525bf669c7c132af11d8"
+    },
+    "macos-update": {
+      "url": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/raw/downloads/BRTHRHD-Client-macOS.dmg",
+      "sha256": "405ab6a5ae55651b89ca57e82d63303086202c1d52b7525bf669c7c132af11d8"
+    },
+    "windows-portable": {
+      "url": "https://github.com/KealXD/Fork-of-Freesm-onecleint-idk-what-i-did/raw/downloads/BRTHRHD-Client-Windows-Portable.zip",
+      "sha256": "a50c4f85ab82eba7be0d123b84435c57e44cd2a8bf23f4fd51131045554cf0e2"
+    }
+  }
+}
