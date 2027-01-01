@@ -78,6 +78,8 @@ void GameActivityMonitor::onLaunchTaskChanged(BaseInstance* instance, LaunchTask
     activity = Activity{};
     activity.instanceId = id;
     activity.instance = PartyInstanceInfo::fromInstance(instance);
+    // the instance already said so, when this task was made
+    activity.running = instance->isRunning();
 
     auto model = task->getLogModel();
     if (!model)
